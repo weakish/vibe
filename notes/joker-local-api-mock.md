@@ -87,13 +87,74 @@ Point the SDK base URL at `http://127.0.0.1:8080` (or similar). Implement the **
 
 **Switch when**
 
-- You need real SQL → another runtime with SQLite (e.g. Bun `bun:sqlite`)
+- You need real SQL → **Squint + SQLite** (below) or another SQLite host
 - You need Mongo-like queries or wire compatibility → ephemeral Mongo / memory server, not Bolt
-- API surface grows large (auth matrices, uploads, complex routing) → Hono/Flask/JVM Clojure/etc.
+- API surface grows large (auth matrices, uploads, complex routing) → Hono (via Squint or plain JS), Flask, JVM Clojure, etc.
 
 ---
 
-## Related options (out of scope for this note)
+## Related options (brief)
 
-- **Squint + Hono** on Node/Bun/Deno — JS-edge friendly; multi-runtime REST
 - **Cloudflare Workers** — JS/WASM isolates; **Joker cannot run there** (native Go binary). Near-edge containers (e.g. Cloudflare Containers, Fly.io) could host a Joker binary if ever needed, but that is overkill for a local SDK mock
+- **Squint + SQLite** — see alternative below
+
+---
+
+## Alternative: Squint + SQLite
+
+Same goal (local REST stand-in for an SDK), different host: **[Squint](https://github.com/squint-cljs/squint)** (CLJS syntax → small ESM/JS) plus an embedded **SQLite** file DB.
+
+### Stack sketch
+
+| Piece | Role |
+| --- | --- |
+| Squint | Compile `.cljs` handlers to JS; good npm/ESM interop |
+| HTTP (e.g. **Hono**) | Multi-runtime REST on Web Standards (`Request`/`Response`); runs on Node / Bun / Deno |
+| SQLite | Local relational store (SQL queries, migrations-lite, fixtures as SQL/seed scripts) |
+
+Architecture:
+
+```
+Local test:  SDK ──REST──▶ Squint (+ Hono) ──▶ SQLite file
+```
+
+Still no Mongo; still only the REST contract matters to the SDK.
+
+### Why choose this over Joker + Bolt
+
+- **SQL** when mock data is relational or you already think in tables/queries
+- **Hono** (or plain Fetch handlers) if you want routing/middleware and optional Node/Bun/Deno portability
+- Squint emits small JS; pairs well with local scripts and edge-shaped APIs later
+- Richer JS ecosystem (drivers, test runners, OpenAPI helpers) than Joker’s fixed stdlib
+
+### SQLite on which runtime
+
+Squint does not ship SQLite; pick a JS driver for the runtime you develop on:
+
+| Runtime | Typical SQLite path |
+| --- | --- |
+| **Bun** | Built-in `bun:sqlite` (sync, local file/memory) |
+| **Node** | `better-sqlite3`, `libsql`, etc. |
+| **Deno** | npm/compat SQLite or `libsql` |
+
+`bun:sqlite` is Bun-only — not portable to Node/Deno without a different driver. For one local mock machine, locking to Bun + `bun:sqlite` is fine. For **Node + Bun + Deno** with one codebase, prefer a portable client (e.g. **libsql**) or keep SQL behind a tiny adapter.
+
+libSQL is **not** built into Bun; use a package (`libsql` / `@libsql/client`) if you need remote Turso later. Local file SQLite is enough for the mock.
+
+### Trade-offs vs Joker
+
+| | Joker + Bolt | Squint + SQLite |
+| --- | --- | --- |
+| Install | Single native binary | Node/Bun/Deno + npm + Squint compile step |
+| Persistence | KV (JSON-in-values) | SQL tables / indexes / joins |
+| HTTP | Built-in `start-server` | Hono or hand-rolled Fetch |
+| Language feel | Clojure-like interpreter | ClojureScript syntax → JS data |
+| Best when | Tiny mock, zero JS toolchain | Want SQL or JS/Hono ecosystem |
+
+### When to prefer Squint + SQLite
+
+- Mock needs **queries** beyond get-by-id / prefix scan
+- Team already on JS tooling, or may promote the mock toward a real JS API later
+- You want **Hono** multi-runtime habits without inventing routing in Joker
+
+Stick with **Joker + Bolt** when the mock stays tiny and you want the lightest possible local binary with no npm graph.
