@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#f0eadc" />
+    <meta
+      name="description"
+      content="Take one photo. Scan the QR code to download it once."
+    />
+    <title>insta</title>
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <main class="app">
+      <h1 class="sr-only">insta</h1>
+
+      <button id="capture" class="capture" type="button">
+        <span class="capture-dot" aria-hidden="true"></span>
+        <span id="capture-label">Take photo</span>
+      </button>
+
+      <div id="card" class="card" hidden>
+        <div class="card-inner">
+          <button
+            id="photo"
+            class="photo-face"
+            type="button"
+            aria-label="Share photo"
+          >
+            <img id="photo-image" alt="Your photo" draggable="false" />
+          </button>
+
+          <section class="qr-face" aria-label="Photo QR code">
+            <img id="qr-code" alt="QR code to download the photo" hidden />
+            <p
+              id="qr-status"
+              class="qr-status"
+              role="status"
+              aria-live="polite"
+            >
+              Uploading…
+            </p>
+            <p id="qr-hint" class="qr-hint" hidden>
+              Scan to download
+              <span>one time</span>
+            </p>
+          </section>
+        </div>
+      </div>
+
+      <p id="message" class="message" role="status" aria-live="polite"></p>
+      <video id="camera" playsinline muted aria-hidden="true"></video>
+      <noscript>
+        <p class="message">This camera needs JavaScript.</p>
+      </noscript>
+    </main>
+
+    <script type="module" src="/app.js"></script>
+  </body>
+</html>

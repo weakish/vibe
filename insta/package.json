@@ -1,0 +1,23 @@
+{
+  "name": "insta",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Take one photo, share it by QR code, delete it after download.",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js",
+    "test": "npm run test:server && npm run test:e2e",
+    "test:server": "node --test test/server.test.js",
+    "test:e2e": "playwright test"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "qrcode": "^1.5.4"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.63.0"
+  }
+}
