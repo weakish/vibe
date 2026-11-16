@@ -1,0 +1,45 @@
+:root { color-scheme: light dark; }
+* { box-sizing: border-box; }
+/* Zoom buttons set a fixed height plus a border and expect content-box. */
+.leaflet-container,
+.leaflet-container * { box-sizing: content-box; }
+body { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; margin: 0; line-height: 1.45; }
+header { padding: 12px 16px; border-bottom: 1px solid #ccc; display: flex; gap: 12px; align-items: baseline; flex-wrap: wrap; }
+header h1 { margin: 0; font-size: 1.3rem; }
+header p { margin: 0; opacity: 0.8; }
+main {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  grid-template-areas:
+    "map form"
+    "list form";
+  gap: 12px;
+  padding: 12px 16px;
+}
+.map-column { grid-area: map; }
+.form-column { grid-area: form; }
+.recent-reports { grid-area: list; }
+@media (max-width: 900px) {
+  main {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      "map"
+      "form"
+      "list";
+  }
+}
+#map { min-height: 420px; border: 1px solid #999; border-radius: 8px; }
+#online-dot[data-state="online"] { color: green; }
+#online-dot[data-state="offline"] { color: red; }
+form, section.panel { border: 1px solid #ccc; border-radius: 8px; padding: 12px; margin-bottom: 12px; }
+label { display: block; margin: 8px 0; }
+select, textarea, button { font: inherit; }
+textarea { width: 100%; min-height: 64px; }
+#report-list { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 8px; }
+#report-list li { display: flex; gap: 8px; border: 1px solid #ddd; border-radius: 8px; padding: 8px; min-width: 0; }
+#report-list .meta,
+#report-list .note { overflow-wrap: anywhere; }
+.marker { width: 32px; height: 32px; display: grid; place-items: center; border: 3px solid #666; border-radius: 50%; flex: none; }
+.actions { display: flex; gap: 8px; margin-top: 6px; flex-wrap: wrap; }
+.empty { opacity: 0.7; }
+footer { padding: 12px 16px; opacity: 0.8; font-size: 0.9rem; }

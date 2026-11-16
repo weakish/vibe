@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Barkmap — aggressive-dog sightings</title>
+  <link rel="stylesheet" href="./src/styles.css" />
+</head>
+<body>
+<header>
+  <h1>🐶 Barkmap</h1>
+  <p>Crowdsourced aggressive-dog sightings — protect humans, cats, and other dogs. Website reports only in v1.</p>
+  <span id="online-dot" data-state="online">● online</span>
+</header>
+<main>
+  <div class="map-column">
+    <div id="map" role="application" aria-label="Aggressive dog report map"></div>
+    <p>
+      <button id="locate-me" type="button">Locate me (report stays in this browser)</button>
+      <a id="mode-link" href="?text=1">Text-only mode</a>
+    </p>
+    <section class="panel" aria-label="Filters">
+      <strong>Show:</strong>
+      <label><input type="checkbox" data-filter-target="human" checked /> human-directed 🧍</label>
+      <label><input type="checkbox" data-filter-target="dog" checked /> dog-directed 🐕</label>
+      <label><input type="checkbox" data-filter-target="cat" checked /> cat-directed 🐈</label>
+      <label><input type="checkbox" data-filter-severity="warning" checked /> warning</label>
+      <label><input type="checkbox" data-filter-severity="chase" checked /> chase</label>
+      <label><input type="checkbox" data-filter-severity="bite" checked /> bite/attack</label>
+    </section>
+  </div>
+  <div class="form-column">
+    <form id="report-form">
+      <h2>Warn others</h2>
+      <p id="pending-location">Pending: none — click the map or use Locate me.</p>
+      <p id="duplicate-warning" role="status"></p>
+      <label>Directed at
+        <select name="target" required>
+          <option value="human">human 🧍</option>
+          <option value="dog">dog 🐕</option>
+          <option value="cat">cat 🐈</option>
+        </select>
+      </label>
+      <label>Situation
+        <select name="situation" required>
+          <option value="roaming">roaming (no owner in sight)</option>
+          <option value="off-leash">off-leash with owner nearby</option>
+          <option value="leashed">leashed but lunging</option>
+          <option value="yard">yard / behind fence rushing</option>
+        </select>
+      </label>
+      <label>Severity
+        <select name="severity" required>
+          <option value="warning">warning (growl / lunge / bark)</option>
+          <option value="chase">chase</option>
+          <option value="bite">bite / attack</option>
+        </select>
+      </label>
+      <label>Note (optional, max 280 chars, no names/addresses)
+        <textarea name="note" maxlength="280" placeholder="e.g. large black dog rushes fence at corner"></textarea>
+      </label>
+      <button type="submit" disabled>Submit report</button>
+      <p><small>Pins are fuzzed to ~100m. Never post owner names, photos of people, or exact house numbers. False reports get removed after disputes.</small></p>
+    </form>
+    <section class="panel">
+      <h2>How it works (HKmap.live model)</h2>
+      <ul>
+        <li id="how-pin">Click / tap map to place intel — low bandwidth, coordinates only.</li>
+        <li>Reports expire after 24h; “Still there” extends 24h.</li>
+        <li>“Gone / false” disputes remove after 3+ disputes with margin 2. Admins later; Telegram bot later.</li>
+      </ul>
+    </section>
+  </div>
+  <section class="panel recent-reports" aria-label="Recent reports">
+    <h2>Recent (max 100, 24h expiry)</h2>
+    <ol id="report-list"></ol>
+  </section>
+</main>
+<footer>
+  Barkmap v1 stores reports in your browser (localStorage) only — no server yet.
+  For emergencies call local animal control. Avoid the area; do not confront owners.
+</footer>
+<script type="module">
+  import { initBarkmap } from "./src/app.js";
+
+  const leafletCdn = "https://unpkg.com/leaflet@1.9.4/dist";
+  const LEAFLET_LOAD_TIMEOUT_MS = 15_000;
+  const params = new URLSearchParams(location.search);
+  const textMode = params.get("text") === "1";
+  const map = document.getElementById("map");
+
+  function loadHeadElement(element, hrefOrSrc, failureMessage) {
+    return new Promise((resolve, reject) => {
+      element.onload = () => resolve();
+      element.onerror = () => reject(new Error(failureMessage));
+      document.head.appendChild(element);
+      if (element.tagName === "LINK") element.href = hrefOrSrc;
+      else element.src = hrefOrSrc;
+    });
+  }
+
+  function loadLeaflet() {
+    const css = document.createElement("link");
+    css.rel = "stylesheet";
+    css.integrity = "sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=";
+    css.crossOrigin = "anonymous";
+    const script = document.createElement("script");
+    script.integrity = "sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=";
+    script.crossOrigin = "anonymous";
+    return Promise.all([
+      loadHeadElement(css, `${leafletCdn}/leaflet.css`, "failed to load Leaflet CSS"),
+      loadHeadElement(script, `${leafletCdn}/leaflet.js`, "failed to load Leaflet"),
+    ]);
+  }
+
+  function withTimeout(promise, timeoutMs, message) {
+    return new Promise((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error(message)), timeoutMs);
+      promise.then(
+        (value) => {
+          clearTimeout(timer);
+          resolve(value);
+        },
+        (error) => {
+          clearTimeout(timer);
+          reject(error);
+        },
+      );
+    });
+  }
+
+  function showMapFallback(message) {
+    map.textContent = message;
+    map.removeAttribute("role");
+  }
+
+  let api;
+  try {
+    api = initBarkmap({ textMode });
+  } catch (error) {
+    showMapFallback(`Reports failed to load (${error.message}).`);
+    throw error;
+  }
+  if (textMode) {
+    showMapFallback("Text-only mode: use Locate me to set a pin. Map tiles disabled for low bandwidth.");
+  } else {
+    try {
+      await withTimeout(loadLeaflet(), LEAFLET_LOAD_TIMEOUT_MS, "timed out loading Leaflet");
+      if (typeof window.L === "undefined") throw new Error("Leaflet did not load");
+      api.attachMap();
+    } catch (error) {
+      showMapFallback(`Map failed to load (${error.message}). Use the list and Locate me.`);
+    }
+  }
+</script>
+</body>
+</html>

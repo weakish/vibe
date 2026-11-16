@@ -1,0 +1,11 @@
+{
+  "name": "bark-map",
+  "private": true,
+  "type": "module",
+  "version": "0.1.0",
+  "description": "Barkmap: crowdsourced map of aggressive-dog sightings (HKmap.live rebuild for real dogs, website submissions only in v1)",
+  "scripts": {
+    "test": "node --test test/*.test.js",
+    "check": "for f in src/*.js test/*.js; do node --check \"$f\" || exit 1; done"
+  }
+}
