@@ -19,7 +19,7 @@ import { MAX_ATTACHMENT_BYTES, MAX_ATTACHMENTS } from '../shared/limits.js';
 import { AttachmentError, parseAttachments } from './attachments.js';
 import { listConversationFiles, listWorkdirFiles, readStashFile, readWorkdirFileForOwner } from './file-view.js';
 import { buildConversationOverview, overviewPathForState, readOverviewStory } from './overview.js';
-import { GROK } from './backends.js';
+import { GROK, PI } from './backends.js';
 import { ConfigError, DEFAULT_BUN_BIN, DEFAULT_REPO_BRANCH } from './config.js';
 import { BusyError, ChoiceError, MembershipError, checkedPasskeyLabel } from './conversation.js';
 import { GROK_USAGE_REFRESH_FAILED, createGrokUsage } from './grok-usage.js';
@@ -1601,12 +1601,22 @@ function sendJson(res, status, body, { close = false } = {}) {
   });
 }
 
+function conversationShowsGrokUsage(conversation) {
+  return conversation.agent !== PI;
+}
+
 async function handleUsageGet(res, context, url) {
+  if (!conversationShowsGrokUsage(context.conversation)) {
+    return sendJson(res, 200, { grok: null });
+  }
   const fresh = url.searchParams.get('fresh') === '1';
   return sendJson(res, 200, await context.readGrokUsage({ fresh }));
 }
 
 async function handleUsageRefresh(res, context) {
+  if (!conversationShowsGrokUsage(context.conversation)) {
+    return sendJson(res, 200, { grok: null });
+  }
   try {
     return sendJson(res, 200, await context.refreshGrokUsage());
   } catch (error) {

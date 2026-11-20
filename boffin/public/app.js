@@ -865,6 +865,10 @@ function paintStaticAssetsStatus() {
   el.staticAssetsStatus.hidden = !text;
 }
 
+function showsGrokUsage() {
+  return Boolean(state.you?.inConversation && state.agent !== 'pi');
+}
+
 function resetGrokUsage() {
   grokUsageGeneration += 1;
   grokUsageRefresh = null;
@@ -875,7 +879,7 @@ function resetGrokUsage() {
 }
 
 function requestGrokUsage({ fresh = false } = {}) {
-  if (!sessionToken || !state.you?.inConversation) {
+  if (!sessionToken || !showsGrokUsage()) {
     return;
   }
   // A refresh owns the quota line until it finishes. Opening Settings (a
@@ -962,7 +966,7 @@ function paintUsage() {
   if (!el.usageLine || !el.usageBar || !el.usageFill || !el.usageTip) {
     return;
   }
-  const show = grokUsageLoaded && grokUsage !== null;
+  const show = showsGrokUsage() && grokUsageLoaded && grokUsage !== null;
   el.usageLine.hidden = !show;
   if (el.usageRefresh) {
     el.usageRefresh.hidden = !show;
@@ -995,7 +999,7 @@ function paintUsage() {
 }
 
 async function refreshGrokUsageFromServer() {
-  if (!sessionToken || !state.you?.inConversation || grokUsageFetchInFlight) {
+  if (!sessionToken || !showsGrokUsage() || grokUsageFetchInFlight) {
     return;
   }
   grokUsageFetchInFlight = true;
@@ -1715,7 +1719,10 @@ function applySessionIdentity(session) {
   if (el.updateField) {
     el.updateField.hidden = !state.canManage;
   }
-  if (!state.you?.inConversation) {
+  if (session.home !== 'list') {
+    state.agent = session.agent ?? 'cursor';
+  }
+  if (!showsGrokUsage()) {
     resetGrokUsage();
   }
   requestStaticAssets({ ifMissing: true });
@@ -2421,7 +2428,6 @@ function showChat(session) {
     el.input.closest('.composer').hidden = false;
   }
   applySessionIdentity(session);
-  state.agent = session.agent ?? 'cursor';
   state.model = session.model ?? '';
   state.thinking = session.thinking ?? '';
   state.piDefaults = session.piDefaults && typeof session.piDefaults === 'object' ? session.piDefaults : { model: '', thinking: '' };

@@ -1153,6 +1153,47 @@ test('hides Grok usage when that CLI is not enabled', async (t) => {
   assert.deepEqual(await response.json(), { grok: null });
 });
 
+test('hides Grok usage when the conversation uses Pi', async (t) => {
+  const grok = { available: true, percent: 26, period: 'weekly', resetsAt: '2026-11-15T08:53:12.261+00:00' };
+  let reads = 0;
+  let refreshes = 0;
+  const app = await startServer({
+    conversation: { agents: ['grok', 'pi'], grokBin: FAKE_AGENT, piBin: FAKE_AGENT },
+    readGrokUsage: async () => {
+      reads += 1;
+      return { grok };
+    },
+    refreshGrokUsage: async () => {
+      refreshes += 1;
+      return { grok };
+    },
+  });
+  t.after(() => app.close());
+
+  assert.equal(app.conversation.agent, 'grok');
+  const shown = await api(app.baseUrl, '/api/usage');
+  assert.equal(shown.status, 200);
+  assert.deepEqual(await shown.json(), { grok });
+  assert.equal(reads, 1);
+
+  const started = await api(app.baseUrl, '/api/new', {
+    method: 'POST',
+    body: { agent: 'pi', model: 'default' },
+  });
+  assert.equal(started.status, 200);
+  assert.equal(app.conversation.agent, 'pi');
+
+  const hidden = await api(app.baseUrl, '/api/usage');
+  assert.equal(hidden.status, 200);
+  assert.deepEqual(await hidden.json(), { grok: null });
+  assert.equal(reads, 1);
+
+  const refresh = await api(app.baseUrl, '/api/usage/refresh', { method: 'POST' });
+  assert.equal(refresh.status, 200);
+  assert.deepEqual(await refresh.json(), { grok: null });
+  assert.equal(refreshes, 0);
+});
+
 test('returns the Grok weekly quota percentage', async (t) => {
   const grok = { available: true, percent: 26, period: 'weekly', resetsAt: '2026-11-15T08:53:12.261+00:00' };
   let fresh = false;
