@@ -32,6 +32,41 @@ describe('renderWikiHtml', () => {
     expect(html).toContain('&lt;svg/onload=alert(1)&gt;')
     expect(html).not.toContain('<svg')
   })
+
+  it('escapes HTML inside rejected markdown links', () => {
+    const html = renderWikiHtml('T\n[<svg/onload=alert(1)>](javascript:alert(1))\n')
+    expect(html).toContain('&lt;svg/onload=alert(1)&gt;')
+    expect(html).not.toContain('<svg')
+  })
+
+  it('preserves literal placeholder text without colliding or throwing', () => {
+    const html = renderWikiHtml('%%WIKILINK0%%\n%%WIKILINK999%% [ok](https://example.com/a)\n')
+    expect(html).toContain('<title>%%WIKILINK0%%</title>')
+    expect(html).toContain('%%WIKILINK999%% <a href="https://example.com/a">ok</a>')
+  })
+
+  it('keeps one level of parentheses in https markdown targets', () => {
+    const html = renderWikiHtml(
+      'T\n[wiki](https://en.wikipedia.org/wiki/Foo_(bar))\n[x](https://example.com/a(b)/c)\n',
+    )
+    expect(html).toContain('<a href="https://en.wikipedia.org/wiki/Foo_(bar)">wiki</a>')
+    expect(html).toContain('<a href="https://example.com/a(b)/c">x</a>')
+  })
+
+  it('does not splice a markdown link into a preceding autolink', () => {
+    const html = renderWikiHtml(
+      'T\nhttps://example.com/a[<svg/onload=alert(1)>](https://example.com/b)\n',
+    )
+    expect(html).toContain(
+      '<a href="https://example.com/a">https://example.com/a</a><a href="https://example.com/b">&lt;svg/onload=alert(1)&gt;</a>',
+    )
+    expect(html).not.toContain('<svg')
+  })
+
+  it('links an image-style https target without a leading bang', () => {
+    const html = renderWikiHtml('T\n![logo](https://example.com/a.png)\n')
+    expect(html).toContain('<pre><a href="https://example.com/a.png">logo</a>\n</pre>')
+  })
 })
 
 describe('index.txt', () => {

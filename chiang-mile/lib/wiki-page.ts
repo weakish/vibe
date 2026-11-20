@@ -1,6 +1,6 @@
 import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
 import path from 'node:path'
-import { html } from './htm.bs.js'
+import { html as htmHtml } from './htm.bs.js'
 import type { DiffOp } from './line-diff'
 
 export function appRoot(): string {
@@ -15,8 +15,61 @@ export function escapeHtml(text: string): string {
     .replace(/"/g, '&quot;')
 }
 
+// Linkify treats "https://…)<svg…>](https://…)" as one URL. Resolving
+// [label](url) on the raw body first keeps the next link out of the href.
+// NBSP is a linkify boundary, so a bare URL glued to the token cannot swallow
+// it into that href.
+const LINKIFY_BOUNDARY = '\u00A0'
+
+function safeHttpMarkdownAnchor(label: string, href: string): string | undefined {
+  if (!/^https?:\/\/\S+$/i.test(href)) return undefined
+  return `<a href="${escapeHtml(href)}">${escapeHtml(label)}</a>`
+}
+
+function uniquePlaceholderPrefix(text: string): string {
+  let prefix = '%%WIKILINK'
+  while (text.includes(prefix)) {
+    prefix += '_'
+  }
+  return prefix
+}
+
+function protectMarkdownLinks(
+  body: string,
+  placeholderPrefix: string,
+): { text: string; anchors: string[] } {
+  const anchors: string[] = []
+  // One level of parentheses stays in the destination (`Foo_(bar)`, `a(b)/c`).
+  // A leading `!` is consumed only when the link is accepted.
+  const text = body.replace(
+    /!?\[([^\]]+)\]\(((?:[^()<]|\([^()<]*\))+)\)/g,
+    (whole, label: string, href: string) => {
+      const anchor = safeHttpMarkdownAnchor(label, href)
+      if (anchor === undefined) return whole
+      const token = `${LINKIFY_BOUNDARY}${placeholderPrefix}${anchors.length}%%`
+      anchors.push(anchor)
+      return token
+    },
+  )
+  return { text, anchors }
+}
+
 export function renderWikiHtml(text: string): string {
-  return html(text, 'html5')
+  const splitAt = text.indexOf('\n')
+  const opening = splitAt === -1 ? text : text.slice(0, splitAt + 1)
+  const body = splitAt === -1 ? '' : text.slice(splitAt + 1)
+  const placeholderPrefix = uniquePlaceholderPrefix(text)
+  const protectedBody = protectMarkdownLinks(body, placeholderPrefix)
+  let doc = htmHtml(opening + protectedBody.text, 'html5')
+  if (protectedBody.anchors.length > 0) {
+    const placeholderRe = new RegExp(`${LINKIFY_BOUNDARY}${placeholderPrefix}(\\d+)%%`, 'g')
+    doc = doc.replace(placeholderRe, (_match, index: string) => {
+      const anchor = protectedBody.anchors[Number(index)]
+      if (anchor === undefined) throw new Error(`missing wiki link ${index}`)
+      return anchor
+    })
+  }
+  return doc.replace('<head>', '<head>\n  <meta name="viewport" content="width=device-width, initial-scale=1">')
 }
 
 export const FOOTER_HTML =

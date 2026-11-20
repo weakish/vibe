@@ -27,37 +27,80 @@ function extractTitle(text) {
         ];
 }
 
-function escapeHtmlText(text) {
-  return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+function escapeHtml(text) {
+  return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/\"/g, "&quot;").replace(/'/g, "&#39;");
 }
 
-function escapeAttr(text) {
-  return escapeHtmlText(text).replace(/"/g, "&quot;");
+function unescapeLinkifyText(text) {
+  return text.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, "\"").replace(/&amp;/g, "&");
 }
 
-function safeMarkdownLink(label, href) {
-  if (!/^https?:\/\/\S+$/i.test(href)) {
-    return ;
+function isSafeUrl(rawUrl) {
+  var url = rawUrl.trim();
+  if (url === "" || url.includes("\"") || url.includes("'")) {
+    return false;
   }
-  return "<a href=\"" + escapeAttr(href) + "\">" + escapeHtmlText(label) + "</a>";
+  var normalized = url.replace(/[\x00-\x20]+/g, "").split("\\").join("/").toLowerCase();
+  return !(normalized.startsWith("//") || normalized.startsWith("javascript:") || normalized.startsWith("vbscript:") || normalized.startsWith("data:"));
 }
 
 function linkIt(text) {
-  // Linkify treats "https://…)<svg…>](https://…)" as one URL. Rewriting
-  // [label](url) on that HTML splices the next link into the href and can
-  // leave the label as a real tag. Resolve markdown links on the raw text first.
-  var re = /\[([^\]]+)\]\(([^)]+)\)/g;
-  var out = "";
-  var last = 0;
-  var match = re.exec(text);
-  while (match) {
-    out += LinkifyString(text.slice(last, match.index));
-    out += safeMarkdownLink(match[1], match[2]) || LinkifyString(match[0]);
-    last = match.index + match[0].length;
-    match = re.exec(text);
-  }
-  out += LinkifyString(text.slice(last));
-  return out;
+  var local = /!?\[([^\]]+)\]\(((?:[^()<]|\([^()<]*\))+)\)/gm;
+  var inline = /!?\[([^\]]+)\]\(((?:[^)<[\n]|\)(?!\s))*)<a href=\"([^\"]+)\">([^<]*)<\/a>([^)]*)\)/gm;
+  var isSchemePrefix = function (prefix) {
+    var lead = prefix.replace(/^\s+/, "");
+    if (lead !== lead.trim()) {
+      return false;
+    }
+    var parts = lead.split(":");
+    if (parts.length !== 2) {
+      return false;
+    }
+    var name = parts[0];
+    var rest = parts[1];
+    if (/^[a-zA-Z][a-zA-Z0-9+.-]*$/.test(name)) {
+      return rest.split("/").every(function (part) {
+                  return part === "";
+                });
+    } else {
+      return false;
+    }
+  };
+  var escapeBareAmpInHrefs = function (html) {
+    return html.replace(/<a href=\"([^\"]*)\">/g, (function (_whole, href) {
+                  var fixed = href.replace(/&(?!quot;)/g, "&amp;");
+                  return "<a href=\"" + fixed + "\">";
+                }));
+  };
+  var unescapeLinkifyHref = function (href) {
+    return href.replace(/&quot;/g, "\"").replace(/&amp;/g, "&");
+  };
+  var toAnchor = function (whole, label, url) {
+    var logical = unescapeLinkifyText(url);
+    if (isSafeUrl(logical)) {
+      return "<a href=\"" + escapeHtml(logical.trim()) + "\">" + label + "</a>";
+    } else {
+      return whole;
+    }
+  };
+  var toInlineAnchor = function (whole, label, prefix, href, inner, suffix) {
+    var logicalPrefix = unescapeLinkifyText(prefix);
+    var logicalUrl = logicalPrefix.trim() === "" ? unescapeLinkifyHref(href) : logicalPrefix + unescapeLinkifyText(inner) + unescapeLinkifyText(suffix);
+    var bang = whole.startsWith("!") ? "!" : "";
+    var plain = "" + bang + "[" + label + "](" + prefix + "" + inner + "" + suffix + ")";
+    if (isSafeUrl(logicalUrl)) {
+      if (logicalPrefix.trim() === "" && suffix.trim() === "") {
+        return "<a href=\"" + escapeHtml(logicalUrl.trim()) + "\">" + label + "</a>";
+      } else if (isSchemePrefix(logicalPrefix)) {
+        return "<a href=\"" + escapeHtml(logicalUrl.trim()) + "\">" + label + "</a>";
+      } else {
+        return whole;
+      }
+    } else {
+      return plain;
+    }
+  };
+  return escapeBareAmpInHrefs(LinkifyString(text)).replace(inline, toInlineAnchor).replace(local, toAnchor);
 }
 
 function doctype(variant) {
@@ -75,11 +118,11 @@ function doctype(variant) {
 function html(text, variant) {
   var match = extractTitle(text);
   var body = match[1];
-  var title = escapeHtmlText(match[0]);
-  var tags = "<TITLE>" + title + "</TITLE><H1>" + title + "</H1>\n<PLAINTEXT>\n" + body + "";
+  var escapedTitle = escapeHtml(match[0]);
+  var tags = "<TITLE>" + escapedTitle + "</TITLE><H1>" + escapedTitle + "</H1>\n<PLAINTEXT>\n" + body + "";
   var dtd = doctype(variant);
   if (dtd !== undefined) {
-    return "" + dtd + "\n<html>\n<head>\n  <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n  <link rel=icon href=\"data:,\">\n  <title>" + title + "</title>\n</head>\n<body>\n  <h1>" + title + "</h1>\n  <pre>" + linkIt(body) + "</pre>\n</body>\n</html>";
+    return "" + dtd + "\n<html>\n<head>\n  <link rel=icon href=\"data:,\">\n  <title>" + escapedTitle + "</title>\n</head>\n<body>\n  <h1>" + escapedTitle + "</h1>\n  <pre>" + linkIt(body) + "</pre>\n</body>\n</html>";
   } else {
     return tags;
   }
@@ -92,6 +135,9 @@ function htm(text) {
 export {
   h1 ,
   extractTitle ,
+  escapeHtml ,
+  unescapeLinkifyText ,
+  isSafeUrl ,
   linkIt ,
   doctype ,
   html ,
