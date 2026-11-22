@@ -40,14 +40,14 @@ async function seedRevision(): Promise<Revision> {
     })
     .returning()
   if (!created) throw new HTTPException(500, { message: 'Failed to seed wiki' })
-  await writeHtmlCache(withChrome(htmlDoc, 'page'))
+  await writeHtmlCache(withChrome(htmlDoc, 'page'), text)
   return created
 }
 
 async function ensureSeed(): Promise<Revision> {
   const row = await latestRevision()
   if (row) {
-    await writeHtmlCache(withChrome(row.html, 'page'))
+    await writeHtmlCache(withChrome(row.html, 'page'), row.text)
     seeded = true
     return row
   }
@@ -243,7 +243,7 @@ export const routes = new Hono()
         })
         .returning()
       if (!row) throw new HTTPException(500, { message: 'Failed to save wiki' })
-      await writeHtmlCache(withChrome(htmlDoc, 'page'))
+      await writeHtmlCache(withChrome(htmlDoc, 'page'), text)
       return ctx.json(revisionJson(row))
     },
   )
@@ -274,7 +274,7 @@ export const routes = new Hono()
         })
         .returning()
       if (!row) throw new HTTPException(500, { message: 'Failed to revert wiki' })
-      await writeHtmlCache(withChrome(htmlDoc, 'page'))
+      await writeHtmlCache(withChrome(htmlDoc, 'page'), target.text)
       return ctx.json(revisionJson(row))
     },
   )

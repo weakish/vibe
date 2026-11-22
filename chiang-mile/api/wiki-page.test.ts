@@ -127,14 +127,16 @@ describe('headerHtml', () => {
 })
 
 describe('writeHtmlCache', () => {
-  it('writes both .data/wiki.html and dist/index.html', async () => {
+  it('writes .data/wiki.html, dist/index.html, and dist/llms.txt', async () => {
     const dir = mkdtempSync(path.join(tmpdir(), 'wiki-cache-'))
     const prevRoot = process.env.APP_ROOT
     process.env.APP_ROOT = dir
     try {
       const cached = '<!DOCTYPE html><title>cached</title>'
-      await writeHtmlCache(cached)
+      const liveText = '# Chiang Mai group runs\nlive body\n'
+      await writeHtmlCache(cached, liveText)
       expect(readFileSync(path.join(dir, '.data', 'wiki.html'), 'utf8')).toBe(cached)
+      expect(readFileSync(path.join(dir, 'dist', 'llms.txt'), 'utf8')).toBe(liveText)
       const indexHtml = readFileSync(path.join(dir, 'dist', 'index.html'), 'utf8')
       expect(indexHtml).toContain(cached)
       expect(indexHtml.indexOf('<meta charset="utf-8">')).toBeLessThan(indexHtml.indexOf('<script>'))
@@ -144,18 +146,24 @@ describe('writeHtmlCache', () => {
       expect(indexHtml).toContain('if (dest) location.replace(dest + location.search + location.hash)')
       expect(indexHtml).not.toContain('var dest = "/api/wiki/html"')
       expect(readdirSync(path.join(dir, 'dist')).filter((name) => name.endsWith('.tmp'))).toEqual([])
+      expect(readdirSync(path.join(dir, 'dist'))).not.toContain('llms-full.txt')
       process.env.APP_ROOT = path.join(dir, 'headed')
-      await writeHtmlCache('<!DOCTYPE html>\n<html>\n<head><title>x</title></head>\n<body>x</body>\n</html>')
+      await writeHtmlCache(
+        '<!DOCTYPE html>\n<html>\n<head><title>x</title></head>\n<body>x</body>\n</html>',
+        'headed body',
+      )
       const headed = readFileSync(path.join(dir, 'headed', 'dist', 'index.html'), 'utf8')
       expect(headed.indexOf('<head>\n<meta charset="utf-8">\n<script>')).toBeGreaterThan(-1)
       expect(headed.indexOf('<script>')).toBeLessThan(headed.indexOf('<title>'))
+      expect(readFileSync(path.join(dir, 'headed', 'dist', 'llms.txt'), 'utf8')).toBe('headed body')
       const one = '<!DOCTYPE html><head></head><body>ONE</body>'
       const two = '<!DOCTYPE html><head></head><body>TWO</body>'
-      await Promise.all([writeHtmlCache(one), writeHtmlCache(two)])
+      await Promise.all([writeHtmlCache(one, 'first'), writeHtmlCache(two, 'second')])
       expect(readFileSync(path.join(dir, 'headed', '.data', 'wiki.html'), 'utf8')).toBe(two)
       const paired = readFileSync(path.join(dir, 'headed', 'dist', 'index.html'), 'utf8')
       expect(paired).toContain('<body>TWO</body>')
       expect(paired).not.toContain('<body>ONE</body>')
+      expect(readFileSync(path.join(dir, 'headed', 'dist', 'llms.txt'), 'utf8')).toBe('second')
     } finally {
       if (prevRoot === undefined) delete process.env.APP_ROOT
       else process.env.APP_ROOT = prevRoot

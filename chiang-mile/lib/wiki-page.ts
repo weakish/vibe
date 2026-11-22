@@ -115,6 +115,7 @@ export async function readSeedText(): Promise<string> {
 }
 
 // Speed serves dist/index.html for / and for the old /edit and /history paths.
+// dist/llms.txt is the live wiki body for agents that probe /llms.txt.
 const STATIC_ROOT_ROUTER_SCRIPT = `<script>
 var path = location.pathname.replace(/\\/+$/, "") || "/"
 if (path === "/index.html") path = "/"
@@ -156,7 +157,7 @@ function htmlDocumentWithStaticRootRouter(htmlDoc: string): string {
 
 let htmlCacheWrite: Promise<void> = Promise.resolve()
 
-async function writeHtmlCacheFiles(htmlDoc: string): Promise<void> {
+async function writeHtmlCacheFiles(htmlDoc: string, text: string): Promise<void> {
   const root = appRoot()
   const dataDir = path.join(root, '.data')
   const distDir = path.join(root, 'dist')
@@ -164,10 +165,11 @@ async function writeHtmlCacheFiles(htmlDoc: string): Promise<void> {
   await mkdir(distDir, { recursive: true })
   await replaceFileAtomically(path.join(dataDir, 'wiki.html'), htmlDoc)
   await replaceFileAtomically(path.join(distDir, 'index.html'), htmlDocumentWithStaticRootRouter(htmlDoc))
+  await replaceFileAtomically(path.join(distDir, 'llms.txt'), text)
 }
 
-export function writeHtmlCache(htmlDoc: string): Promise<void> {
-  const run = htmlCacheWrite.then(() => writeHtmlCacheFiles(htmlDoc))
+export function writeHtmlCache(htmlDoc: string, text: string): Promise<void> {
+  const run = htmlCacheWrite.then(() => writeHtmlCacheFiles(htmlDoc, text))
   // A rejected write must not pin the queue. Callers still see `run` reject.
   htmlCacheWrite = run.then(
     () => undefined,
