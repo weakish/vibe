@@ -73,7 +73,7 @@ export function renderWikiHtml(text: string): string {
 }
 
 export const FOOTER_HTML =
-  '<hr>\n<p>100% vibe, 0% code review by humans, proudly hosted in <a href="https://speed.so">Chiang Mai</a></p>'
+  '<hr>\n<p>100% vibe, 0% code review by humans, proudly hosted in <a href="https://speed.so">Chiang Mai</a></p>\n<p>Edits and accounts: a save or revert stores your Speed user id with the revision and shows your Speed display name on <a href="/api/wiki/history">History</a>. Speed holds the login. Unsaved drafts stay in this browser tab until you save or discard them. Reading the schedule does not need an account.</p>'
 
 export type ChromeView = 'page' | 'history' | 'edit'
 

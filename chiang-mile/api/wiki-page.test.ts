@@ -2,7 +2,7 @@ import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { headerHtml, normalizeNote, renderWikiHtml, toolPage, withChrome, writeHtmlCache } from '../lib/wiki-page'
+import { FOOTER_HTML, headerHtml, normalizeNote, renderWikiHtml, toolPage, withChrome, writeHtmlCache } from '../lib/wiki-page'
 import { editPageHtml, historyPageHtml } from '../lib/wiki-views'
 
 describe('renderWikiHtml', () => {
@@ -106,6 +106,17 @@ describe('withChrome', () => {
     expect(footerAt).toBeGreaterThan(textAt)
     expect(closeAt).toBeGreaterThan(footerAt)
     expect(out.slice(closeAt)).toBe('</body>\n</html>')
+    const noteAt = out.indexOf('Edits and accounts:')
+    expect(noteAt).toBeGreaterThan(footerAt)
+    expect(noteAt).toBeLessThan(closeAt)
+  })
+
+  it('tells editors that saves publish their Speed name', () => {
+    expect(FOOTER_HTML).toContain('Edits and accounts:')
+    expect(FOOTER_HTML).toContain('Speed user id')
+    expect(FOOTER_HTML).toContain('Speed display name')
+    expect(FOOTER_HTML).toContain('href="/api/wiki/history"')
+    expect(FOOTER_HTML).toContain('Speed holds the login')
   })
 
   it('inserts chrome after the real body when the title contains <body>', () => {
