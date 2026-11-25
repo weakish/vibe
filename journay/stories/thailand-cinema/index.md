@@ -207,7 +207,7 @@ For tokusatsu fans who come for the suits, transformations and live-action stunt
 
 Director: Kazuya Kamihoriuchi. Cinematography: unconfirmed. [Japan Academy film credits](https://www.japan-academy-prize.jp/films/8222)
 
-[Showtimes](https://cinematic.asia/movie/masked-rider-zeztz-the-movie-farewell-mission) · [Poster](https://cinematic.asia/p_posters/masked-rider-zeztz-the-movie-farewell-mission.jpg) · [Trailer on YouTube](https://www.youtube.com/watch?v=4C35Inp829w)
+[Showtimes](https://cinematic.asia/movie/masked-rider-zeztz-the-movie-farewell-mission) · [Poster](https://cinematic.asia/p_posters/masked-rider-zeztz-the-movie-farewell-mission.jpg) · [Japanese trailer for the double feature](https://www.youtube.com/watch?v=c5ys_NXfCto)
 
 ### Never After Dark
 
