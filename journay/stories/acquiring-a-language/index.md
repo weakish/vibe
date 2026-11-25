@@ -45,6 +45,16 @@ These projects offer learner-oriented videos in the language itself. Start with 
 - **Spanish:** [Dreaming Spanish](https://www.dreaming.com/spanish) offers videos ranging from beginner to advanced.
 - **Japanese:** [Natural Japanese](https://nijapanese.com/), formerly Comprehensible Japanese, offers learner videos. Creator Yuki Kimura also makes videos at [Nihongo no Jikan](https://nihongo-jikan.com/).
 
+## When beginner material is hard to find
+
+For many languages, there is no large library of beginner videos, and finding a teacher or speaker online can be difficult. A method that depends on hours of understandable listening becomes harder to use when those hours are not available. There is no easy substitute for material or people you cannot reach, but a few small starting points may help.
+
+Look for community-run language projects, local libraries, cultural organizations or public archives, and ask what they recommend for beginners. Search under the language’s own name and local names as well as its English name. Some recordings may be intended for the community or restricted to particular uses; follow the guidance attached to them.
+
+If a willing speaker is available, try sharing a few pictures or cooking a simple meal while they describe what is happening in the language. Ask them to point, repeat and keep the story simple; you can respond with gestures or, if you share one, another language. Agree on payment when appropriate, and ask permission before recording or sharing anything. A short recording you are allowed to replay can become a familiar piece of input. The [First Peoples’ Cultural Council’s mentor-apprentice toolkit](https://fpcc.ca/resource/map-toolkit/) offers ideas for learning alongside a speaker.
+
+Without a speaker, seek out short public recordings with pictures, transcripts or a story you already know. Revisit what you can follow and use a dictionary or translation when needed to make a passage understandable. These steps may take more work and still leave gaps; they do not create the same choice of material that a larger language enjoys. Where a language has few speakers or is being revitalized, let the community’s priorities guide how you participate.
+
 ## Take the language home
 
 A trip can provide the first encounters, but you do not have to stay abroad to continue. Follow a storyteller, join a local class or conversation group, or keep listening to a program you enjoy. Pick a routine small enough to return to on an ordinary week.
