@@ -57,7 +57,11 @@ Without a speaker, seek out short public recordings with pictures, transcripts o
 
 ## Can AI provide input?
 
-An AI conversation tool can offer another source of material when it supports the language well enough. Ask it to tell a very short story in the language about making tea, using simple sentences, repetition and descriptions of visible actions. Ask it to retell the story more simply if you get lost. If the tool has a voice in that language, you can listen and ask for the story again; you can also follow the text. The aim is to understand the story, not to translate every sentence or answer a quiz.
+When comprehensible input and ALG took shape, today’s widely available conversational AI tools did not exist. They offer a new possibility: material shaped around both the learner’s interests and their level.
+
+Even in a language with plenty of beginner videos, the topics you love may appear only in material intended for fluent speakers. Perhaps you want to hear about film cameras, a local railway or a particular kind of bird. A speaker who shares that interest may be hard to find too. An AI tool that supports the language well enough can try to tell you about the subject in simpler language, then adapt its explanation when you lose the thread.
+
+For example, ask it for a short story about someone using a film camera, with simple sentences, repetition and descriptions of visible actions. Ask for a simpler retelling or another story about the same subject. If the tool has a voice in that language, listen as well as read. The aim is to follow something you care about, rather than translate every sentence or answer a quiz.
 
 The difficult question is whether the input is reliable. AI can invent words, mix languages or produce unnatural sentences, and a voice may mispronounce them. Support differs by language and variety; a fluent-sounding answer does not guarantee accuracy. Where possible, compare it with community-approved materials or ask a knowledgeable speaker to check a sample. If neither is available, treat the output as uncertain and avoid relying on it as your only model of the language. Research has found substantial performance gaps on some tasks in less-resourced languages. [Research on language and AI reliability](https://aclanthology.org/2026.eacl-long.136/)
 
