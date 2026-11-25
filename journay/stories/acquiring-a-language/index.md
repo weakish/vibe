@@ -43,6 +43,7 @@ These projects offer learner-oriented videos in the language itself. Start with 
 
 - **Thai:** [Comprehensible Thai](https://www.youtube.com/channel/UCWBek-qVDuFNsvFbRClPjrA) offers listening videos at different levels.
 - **Spanish:** [Dreaming Spanish](https://www.dreaming.com/spanish) offers videos ranging from beginner to advanced.
+- **French:** [Dreaming French](https://www.dreaming.com/french) offers videos from the same team, organized by level.
 - **Japanese:** [Natural Japanese](https://nijapanese.com/), formerly Comprehensible Japanese, offers learner videos. Creator Yuki Kimura also makes videos at [Nihongo no Jikan](https://nihongo-jikan.com/).
 
 ## When beginner material is hard to find
