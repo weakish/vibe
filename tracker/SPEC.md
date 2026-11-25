@@ -6,11 +6,15 @@ Status: product specification. Research checked 25 November 2026. “Settled” 
 
 A learner wants a credible estimate of time spent acquiring selected languages from selected YouTube channels, with enough evidence to inspect and correct it. This is not a general screen-time or YouTube usage tracker. The product works locally first, with optional synchronization across web, mobile and browser extension.
 
+## First release slice
+
+The first release is a local-only web app with history-export import. It includes channel and language selection, import preview, the review queue, the library, corrections, totals and goals. It excludes synchronization, relay, encryption modes, OAuth likes import, the browser extension and playlist import; these remain required product directions, not non-goals. Whether backup and restore ships in this slice is an open decision. The feasibility and policy gates below apply to the slice, including the source of video duration. Acceptance scenarios that involve sync or the extension apply when those ship.
+
 ## Settled product requirements
 
 ### Evidence and imports
 
-The user selects channels and assigns each a language; a video can override its channel's language. Each import uses one user-selected method. The user can later switch methods to add evidence or cross-check existing records:
+The user selects channels and assigns each a language; a video can override its channel's language. Changing a channel's language asks whether to apply it to the channel's existing videos or only to future imports, and shows the affected counts first; per-video overrides are never changed by it. Each import uses one user-selected method. The user can later switch methods to add evidence or cross-check existing records:
 
 1. Manually import a YouTube history export.
 2. Authorize an OAuth import of liked videos through the YouTube API.
@@ -23,11 +27,11 @@ Preview an import before applying it. Show source, scope, proposed additions, ma
 
 ### Counting and review
 
-Count a video at most once across imports and sources. The user chooses whether history evidence alone qualifies, or whether like or playlist confirmation is required. A like or playlist entry is evidence, not proof of a complete watch. Use full video duration as an estimate, visibly labelled as such; users can adjust the credited duration. Repeated views do not add another count.
+Count a video at most once across imports and sources. The user chooses whether history evidence alone qualifies, or whether like or playlist confirmation is required. A like or playlist entry is evidence, not proof of a complete watch. Under a history-only rule, a video with only like or playlist evidence is evidence-only: visible in the library, not counted. Every library item shows one counting status: counted, evidence-only, pending review or excluded. Switching the qualification rule recomputes all totals and shows the affected counts before it is applied. Use full video duration as an estimate, visibly labelled as such; users can adjust the credited duration, which is then labelled user-adjusted. Repeated views do not add another count.
 
-Conflicting dates enter one review queue by default; do not silently choose the earliest. Pending items are excluded from dated totals until resolved. Show the competing dates and sources, permit individual resolution and bulk resolution with affected counts and exceptions, and retain the resolution and underlying evidence. Users may configure automatic rules; identify their effect and allow corrections. Missing or unreliable dates must be visible rather than invented. A source's date must not be represented as a watch date unless its meaning supports that claim.
+Each source documents its date kind (watched, liked, added to a playlist, published) and whether that meaning supports a watch claim; only a date that does may place a count on a day. Dates from different sources conflict when they differ by more than one day (calendar boundary: see open decisions). Conflicting dates enter one review queue by default; do not silently choose the earliest. Pending items are excluded from dated totals until resolved. Show the competing dates and sources, permit individual resolution and bulk resolution with affected counts and exceptions, and retain the resolution and underlying evidence. A manual resolution is not reopened by later imports; new differing evidence is recorded and flagged on the item. Users may configure automatic rules; identify their effect and allow corrections. An outcome produced by an automatic rule is re-evaluated and returns to review when later evidence differs from it. Missing or unreliable dates must be visible rather than invented. A source's date must not be represented as a watch date unless its meaning supports that claim.
 
-Provide a searchable library with evidence, date, language, duration and counting status. Users can correct records, exclude items and undo changes. Show daily, weekly and monthly totals, goals and milestones by language. Totals must reflect corrections, exclusions and resolved dates consistently and distinguish estimates from measured watch time.
+Provide a searchable library with evidence, date, language, duration and counting status. Users can correct records, exclude items and undo changes. Show daily, weekly and monthly totals, goals and milestones by language. Totals must reflect corrections, exclusions and resolved dates consistently and label credited time as estimated or user-adjusted. No source measures actual watch time.
 
 ### Deployment, privacy and continuity
 
@@ -66,6 +70,7 @@ Prototype import normalization, storage and synchronization across actual target
 - The [videos.list API](https://developers.google.com/youtube/data/reference/rest/v3/videos/list) supports an authenticated liked-video query. Verify pagination, scopes, quota, completeness and whether a trustworthy liked timestamp is available for the chosen route; do not treat publication date as like or watch date. Test revoked access and unavailable items.
 - YouTube documents that [watch history is not available via the API](https://developers.google.com/youtube/data/revision_history). Validate current export formats and coverage, and independently test what signed-in history and likes pages expose to extensions across browsers, pagination and localization. Page data and timestamps are not guaranteed; review extension-store and YouTube terms.
 - A public playlist may expose an addition date, which is not necessarily a watch date. Validate access, duplicates, metadata, quota and changes to public visibility. Handle unknown dates and unavailable videos explicitly.
+- Name the source of video duration for each import method (API metadata, page data or user entry) and verify its availability and policy status. Define handling for live streams, premieres, changed durations and unavailable videos. The standalone extension cannot assume API access.
 - The [YouTube API developer policies](https://developers.google.com/youtube/terms/developer-policies) restrict derived metrics and impose data handling obligations; the [additional derived metrics policy](https://developers.google.com/youtube/terms/derived-metrics-policy) describes an application process for certain use cases. Determine whether proposed duration estimates, aggregation, storage, source combinations and offline use are permitted for each source and deployment before release. Do not assume user consent or encryption overrides those rules.
 
 ## Acceptance scenarios
@@ -75,7 +80,12 @@ Prototype import normalization, storage and synchronization across actual target
 - Change a video's language and credited duration, exclude it, then undo: the library and all affected totals reflect each change while source evidence remains inspectable.
 - Interrupt an import or sync: show partial or failed status and actionable details; never present the attempt as complete. An offline edit remains available locally.
 - Pair two devices, sync after independent edits, and restore a backup to a fresh device: verify convergence or visible review, evidence preservation, and the chosen encryption mode. With a non-storing relay, show that delivery waits for both devices.
+- Switch the qualification rule from history-only to include likes: show affected counts before applying; like-only videos change from evidence-only to counted, and totals update.
+- Resolve a conflict manually, then import newer evidence with a different date: the resolution stays and the new evidence is flagged. Repeat with an automatic-rule outcome: the item returns to review.
+- Change a channel's language: the app asks whether to apply it to existing videos, shows counts, and leaves per-video overrides unchanged.
+- Import a history export containing deleted or unavailable videos: they are listed with the missing metadata, not counted as zero, and the import is not shown as complete if required data is missing.
+- Use the extension with no account or server: import, review and totals work locally.
 
 ## Open decisions
 
-Define calendar timezone and week boundaries, date precision and undated-item presentation; qualification semantics for likes or playlist-only evidence; rules for source removal and corrections; goal periods and milestone defaults; import limits and retry behavior; backup format and recovery UX; pairing, conflict and revocation protocols; platform scope, architecture, storage and sync library. Resolve the policy and source feasibility gates before treating any import or derived total as shippable.
+Define calendar timezone and week boundaries, date precision, and whether and how undated items enter totals; channel identity and renames, multilingual videos, and whether adding a channel re-evaluates existing evidence; whether backup and restore ships in the first slice; whether undo is a synchronized operation; qualification semantics for likes or playlist-only evidence; rules for source removal and corrections; goal periods and milestone defaults; import limits and retry behavior; backup format and recovery UX; pairing, conflict and revocation protocols; platform scope, architecture, storage and sync library. Resolve the policy and source feasibility gates before treating any import or derived total as shippable.
