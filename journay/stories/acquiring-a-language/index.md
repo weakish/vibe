@@ -5,7 +5,19 @@ byline = "Journay"
 
 In a new place, a small conversation can take surprising effort. You recognize a word at the market, miss the question that follows and hold up two fingers instead. The exchange still works. Tomorrow, the same question may sound a little more familiar.
 
-That is one way a language begins to settle in: not as a list completed before a trip, but through repeated encounters with people and things you can understand. There is room for study, too. A phrasebook can help you notice a pattern; a conversation gives you a reason to hear it again.
+That is one way a language begins to settle in: through repeated encounters with people and things you can understand. Instead of translating every sentence into English, try spending time with the new language itself, supported by what you can see, hear and experience.
+
+## Understand the message
+
+Linguist Stephen Krashen calls language you can understand **comprehensible input**. You may not know every word, but a picture, a gesture, a familiar situation or a simpler explanation helps you follow the meaning. His input hypothesis proposes that understanding messages helps us acquire language. It is an influential account of acquisition, not a promise that every learner will progress at the same speed. [Krashen on input](https://www.sdkrashen.com/content/articles/optimal_input_krashen_2020_.pdf)
+
+When Lalisa Manobal, known as Lisa of BLACKPINK, moved from Thailand to South Korea as a trainee, she faced a version of language immersion under pressure. She later said her Korean teacher wanted her to stop relying on English and use Korean in lessons. Her experience illustrates how much time a person can spend surrounded by a new language; it does not establish that a strict ban is necessary for everyone. [Lisa on learning Korean](https://www.koreaboo.com/stories/blackpink-lisa-secret-learning-korean-in-just-one-year/)
+
+## Listen first in Thailand
+
+A Thai example is **Automatic Language Growth**, or ALG, developed by linguist J. Marvin Brown through the Thai program at Bangkok’s AUA Language Center. In its listening-first classes, teachers made Thai understandable through stories, gestures, pictures and objects. Learners could concentrate on the meaning and let speech emerge rather than being required to speak from the start. [Brown on the approach](https://files.eric.ed.gov/fulltext/ED501257.pdf) · [An example of ALG teaching](https://www.youtube.com/watch?v=TB2vkFfktsc)
+
+ALG is one approach to putting understandable language at the center of learning. Its advocates place particular emphasis on a long listening period; that is a method choice, not a proven rule everyone must follow. The useful experiment for a traveler is simpler: find a story or conversation in the language, with enough context to keep following it, and see what begins to sound familiar.
 
 ## Start with what is happening
 
@@ -24,6 +36,14 @@ Seek out material you mostly understand and enjoy: a short video with pictures, 
 Try a little of the language when the moment feels welcome, and give the other person an easy way to respond in another language. A busy server may prefer to finish an order quickly; a neighbor at a community event may be happy to talk for longer. Neither exchange is a test.
 
 Pronunciation and grammar matter, and feedback can help. Ask a teacher or willing conversation partner about something you keep hearing, or practice a sound that makes a difference in meaning. You can also look up a rule when curiosity strikes. The goal is not to avoid mistakes until you are ready to speak; it is to become a little easier to understand, and to understand a little more in return.
+
+## Find something you want to follow
+
+These projects offer learner-oriented videos in the language itself. Start with a beginner video, use the visual clues and choose a subject you enjoy. If you cannot follow what is happening, try an easier one.
+
+- **Thai:** [Comprehensible Thai](https://www.youtube.com/channel/UCWBek-qVDuFNsvFbRClPjrA) offers listening videos at different levels.
+- **Spanish:** [Dreaming Spanish](https://www.dreaming.com/spanish) offers videos ranging from beginner to advanced.
+- **Japanese:** [Natural Japanese](https://nijapanese.com/), formerly Comprehensible Japanese, offers learner videos. Creator Yuki Kimura also makes videos at [Nihongo no Jikan](https://nihongo-jikan.com/).
 
 ## Take the language home
 
