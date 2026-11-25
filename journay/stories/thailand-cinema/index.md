@@ -63,7 +63,7 @@ For an action night, check the cast on the booking screen: multiple films circul
 
 Director: Renny Harlin. Cinematography: Jacques Jouffret.
 
-[Showtimes](https://cinematic.asia/movie/beast) · [Poster](https://cinematic.asia/p_posters/beast.jpg) · [Trailer on YouTube](https://www.youtube.com/watch?v=9CKu3WoMYCg) · [Crew credits](https://www.themoviedb.org/movie/1185344/cast)
+[Showtimes](https://cinematic.asia/movie/beast) · [Poster](https://cinematic.asia/p_posters/beast.jpg) · [Official teaser on YouTube](https://www.youtube.com/watch?v=A2L5wQej_es) · [Crew credits](https://www.themoviedb.org/movie/1185344/cast)
 
 ### The Cat in the Hat
 
