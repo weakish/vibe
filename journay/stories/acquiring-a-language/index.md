@@ -55,6 +55,12 @@ If a willing speaker is available, try sharing a few pictures or cooking a simpl
 
 Without a speaker, seek out short public recordings with pictures, transcripts or a story you already know. Revisit what you can follow and use a dictionary or translation when needed to make a passage understandable. These steps may take more work and still leave gaps; they do not create the same choice of material that a larger language enjoys. Where a language has few speakers or is being revitalized, let the community’s priorities guide how you participate.
 
+## Can AI provide input?
+
+An AI conversation tool can offer another source of material when it supports the language well enough. Ask it to tell a very short story in the language about making tea, using simple sentences, repetition and descriptions of visible actions. Ask it to retell the story more simply if you get lost. If the tool has a voice in that language, you can listen and ask for the story again; you can also follow the text. The aim is to understand the story, not to translate every sentence or answer a quiz.
+
+The difficult question is whether the input is reliable. AI can invent words, mix languages or produce unnatural sentences, and a voice may mispronounce them. Support differs by language and variety; a fluent-sounding answer does not guarantee accuracy. Where possible, compare it with community-approved materials or ask a knowledgeable speaker to check a sample. If neither is available, treat the output as uncertain and avoid relying on it as your only model of the language. Research has found substantial performance gaps on some tasks in less-resourced languages. [Research on language and AI reliability](https://aclanthology.org/2026.eacl-long.136/)
+
 ## Take the language home
 
 A trip can provide the first encounters, but you do not have to stay abroad to continue. Follow a storyteller, join a local class or conversation group, or keep listening to a program you enjoy. Pick a routine small enough to return to on an ordinary week.
