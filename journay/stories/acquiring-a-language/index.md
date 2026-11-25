@@ -42,7 +42,7 @@ Pronunciation and grammar matter, and feedback can help. Ask a teacher or willin
 These projects offer learner-oriented videos in the language itself. Start with a beginner video, use the visual clues and choose a subject you enjoy. If you cannot follow what is happening, try an easier one.
 
 - **Thai:** [Comprehensible Thai](https://www.youtube.com/channel/UCWBek-qVDuFNsvFbRClPjrA) offers listening videos at different levels.
-- **Spanish:** [Dreaming Spanish](https://www.dreaming.com/spanish) offers videos ranging from beginner to advanced.
+- **Spanish:** [Dreaming Spanish](https://app.dreaming.com/spanish/browse) offers videos from beginner to advanced, with speakers from places including Spain, Mexico, Colombia and Argentina. Filter by dialect and level to find what you want to hear.
 - **French:** [Dreaming French](https://www.dreaming.com/french) offers videos from the same team, organized by level.
 - **Japanese:** [Natural Japanese](https://nijapanese.com/), formerly Comprehensible Japanese, offers learner videos. Creator Yuki Kimura also makes videos at [Nihongo no Jikan](https://nihongo-jikan.com/).
 
