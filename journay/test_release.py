@@ -1,11 +1,12 @@
 """Build an isolated release; verify all editions and outbound request construction."""
+from datetime import date, datetime, timedelta, timezone
 import os
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 import xml.etree.ElementTree as XML
 
-from build import build
+from build import build, stage
 from distribute import distribution, publish
 
 
@@ -19,11 +20,16 @@ byline = "Fixture Writer"
 photos = ["station.png"]
 video = "clip.webm"
 +++
-A quiet station.
+A *quiet* *station*.
 
-![Station platform](station.png)
+![Station platform](station.png) Station platform
 
-[Journey notes](https://example.org/notes)
+- one
+- two
+
+[*Journey* *notes*](https://example.org/notes)
+
+[Archive](http://example.org/archive)
 """)
         (story / "station.png").write_bytes(b"fixture photo bytes")
         (story / "clip.webm").write_bytes(b"fixture video bytes")
@@ -42,9 +48,16 @@ A quiet station.
         if p.is_file():
             assert p.read_bytes() == (dist / "web/1" / p.relative_to(bundle)).read_bytes()
     gmi = (dist / "gemini/1/crossing/index.gmi").read_text()
+    lines = gmi.splitlines()
     for fragment in ("# Crossing", "Fixture Writer", "=> station.png Station platform",
-                     "=> ../index.gmi", "=> https://example.org/notes", "=> clip.webm"):
+                     "=> ../index.gmi", "=> https://example.org/notes Journey notes",
+                     "=> http://example.org/archive Archive", "=> clip.webm"):
         assert fragment in gmi, gmi
+    assert "A quiet station." in lines
+    assert "Station platform" in lines
+    assert lines.count("* one") == 1 and lines.count("* two") == 1
+    assert "Journey notes" not in lines and "Archive" not in lines
+    assert "\n\n\n" not in gmi
     assert (dist / "gemini/1/crossing/station.png").read_bytes() == b"fixture photo bytes"
     for document in (dist / "gemini").rglob("*.gmi"):
         for line in document.read_text().splitlines():
@@ -65,6 +78,38 @@ A quiet station.
         assert "privacy=1" in send.call_args.args[0]
 
 
+@patch("build.datetime", wraps=datetime)
+def check_release_dates(clock):
+    instant = datetime(2024, 3, 1, 12, tzinfo=timezone.utc)
+    clock.now.side_effect = instant.astimezone
+    today = date(2024, 3, 2)
+    with TemporaryDirectory() as directory:
+        root = Path(directory)
+        write_release(root, today)
+        stage(root, root / "site")
+    with TemporaryDirectory() as directory:
+        root = Path(directory)
+        write_release(root, today + timedelta(days=1))
+        try:
+            stage(root, root / "site")
+        except ValueError:
+            return
+        raise AssertionError(today)
+
+
+def write_release(root, released):
+    story = root / "stories" / "note"
+    story.mkdir(parents=True)
+    (story / "index.md").write_text('+++\ntitle = "Note"\nbyline = "Ada"\n+++\nHello.\n')
+    volume = root / "volumes" / "1"
+    volume.mkdir(parents=True)
+    (volume / "cover.png").write_bytes(b"cover")
+    (volume / "release.toml").write_text(
+        f'released = {released.isoformat()}\ncover = "cover.png"\n'
+        'cover_alt = "Cover"\nstories = ["note"]\n')
+
+
 if __name__ == "__main__":
+    check_release_dates()
     with TemporaryDirectory() as directory:
         check(Path(directory))

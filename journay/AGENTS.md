@@ -24,7 +24,8 @@ Place listed photos beside the article. Use lowercase media filenames. For a
 contributed video, add `video = "departure.mp4"` (MP4 or WebM) to the front
 matter and include the file. Omit unused media fields. Use paragraphs,
 headings, lists and descriptive Markdown links. Use local photos and absolute
-HTTPS links for external references. Avoid embedded players, raw HTML, Hugo
+http or https links for external references. Prefer https when the site offers
+it. Avoid embedded players, raw HTML, Hugo
 shortcodes and layout-dependent formatting. All editions use this single source.
 
 An editor releases a volume by adding `volumes/N/release.toml` and the cover

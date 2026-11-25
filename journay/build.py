@@ -1,6 +1,6 @@
 """Stage only released stories, render Hugo once, then derive portable editions."""
 import argparse
-from datetime import date, datetime, time, timezone
+from datetime import date, datetime, time, timedelta, timezone
 from email.utils import format_datetime
 from html.parser import HTMLParser
 import json
@@ -31,6 +31,10 @@ def page(path, metadata, body=""):
     path.write_text(json.dumps(metadata, ensure_ascii=False) + "\n" + body)
 
 
+def current_date_in_earliest_timezone():
+    return datetime.now(timezone(timedelta(hours=14))).date()
+
+
 def stage(source, site):
     seen = set()
     releases = []
@@ -40,7 +44,7 @@ def stage(source, site):
     for number, manifest in enumerate(manifests, 1):
         release = tomllib.loads(manifest.read_text())
         released = date.fromisoformat(str(release["released"]))
-        if (manifest.parent.name != str(number) or released > datetime.now(timezone.utc).date()
+        if (manifest.parent.name != str(number) or released > current_date_in_earliest_timezone()
                 or not release["stories"] or not release["cover_alt"].strip()):
             raise ValueError(f"Invalid volume number, date, cover text or stories: {manifest}")
         volume = site / "content" / str(number)
