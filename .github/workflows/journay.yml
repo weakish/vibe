@@ -1,0 +1,32 @@
+name: Journay editions
+on:
+  pull_request:
+    branches: [traveler]
+    paths: ['journay/**', '.github/workflows/journay.yml']
+  push:
+    branches: [traveler]
+    paths: ['journay/**', '.github/workflows/journay.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: journay
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.24'
+          cache: false
+      - run: go install github.com/gohugoio/hugo@v0.139.5
+      - run: python3 test_release.py
+      - run: python3 build.py --base-url "${PUBLIC_URL:-http://localhost:8000/}"
+        env:
+          PUBLIC_URL: ${{ vars.JOURNAY_PUBLIC_URL }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: journay-editions
+          path: journay/dist/

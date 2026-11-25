@@ -1,0 +1,3 @@
+{{ define "main" }}<h1>{{ .Title }}</h1><p>Published {{ .Params.released }}</p>
+<img src="{{ .Params.cover }}" alt="{{ .Params.cover_alt }}">
+<ol>{{ range .RegularPages.ByWeight }}<li><a href="{{ .File.ContentBaseName }}/index.html">{{ .Title }}</a> · {{ .Params.byline }}</li>{{ end }}</ol>{{ end }}

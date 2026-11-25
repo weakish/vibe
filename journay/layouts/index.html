@@ -1,0 +1,3 @@
+{{ define "main" }}<h1>Journay</h1><p>A traveler-contributed magazine.</p>
+{{ range sort .Sections "Weight" "desc" }}<p><a href="{{ .Params.number }}/index.html">{{ .Title }}</a> · {{ .Params.released }}</p>{{ else }}<p>The first volume is in preparation.</p>{{ end }}
+<p><a href="feed.xml">Volume feed</a></p>{{ end }}

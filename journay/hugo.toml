@@ -1,0 +1,3 @@
+title = "Journay"
+disableKinds = ["taxonomy", "term", "sitemap", "robotsTXT", "404", "RSS"]
+disableHugoGeneratorInject = true
