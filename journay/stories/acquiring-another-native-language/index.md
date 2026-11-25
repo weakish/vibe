@@ -13,7 +13,9 @@ Children ordinarily acquire the languages they can access through sustained inte
 
 Adults have acquired impressive abilities in additional languages, and researchers have documented native-like performance on particular measures. That is not the same as demonstrating that a method reliably gives an adult another native language in every respect. Nor does the absence of such a demonstration prove the goal impossible.
 
-For someone with that goal, imitating a child's environment is a hypothesis: make the language understandable, encounter it frequently, and connect it to things worth understanding. It is not a promise about the outcome.
+For someone with that goal, the outlook can feel discouraging: there is no established method that reliably gives an adult another native language. Yet children ordinarily do acquire their first languages through growing up in an accessible language environment. That makes childhood acquisition the most convincing model for this experiment, even though we do not know whether it can be reproduced in adulthood. Other approaches may prove useful, but their success at producing the same outcome has not been established either.
+
+The proposal is therefore to imitate a child's experience as closely as practical: make the language understandable, encounter it frequently, and connect it to things worth understanding. This is a reasoned choice under uncertainty, not proof that the method is superior or a promise about the outcome.
 
 ## Understanding before explaining
 
@@ -43,4 +45,4 @@ The experiment has a practical limit: we do not know whether the channel's free 
 
 Hours are useful notes, not a certificate of acquisition. Return periodically to an unfamiliar recording and notice what you understand; if speaking becomes part of the experiment, consider how to assess it separately. Comprehension, pronunciation, spontaneous speech and subtle usage are different things to observe.
 
-The most interesting question may be less about copying a child's exact timetable than about creating the conditions that make language matter: people, stories and experiences that invite understanding. Whether an adult can acquire another native language this way remains unknown. That uncertainty is the reason to observe the experiment carefully.
+The most interesting question may be less about copying a child's exact timetable than about creating the conditions that make language matter: people, stories and experiences that invite understanding. For this ambition, childhood remains the most convincing model we have chosen to follow, not because it guarantees success for adults, but because it shows language acquisition happening in a life. Whether that experience can lead an adult to another native language remains unknown. That uncertainty is the reason to observe the experiment carefully.
