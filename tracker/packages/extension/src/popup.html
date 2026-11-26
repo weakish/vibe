@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Language Tracker Extension</title>
+    <style>
+      body { font-family: system-ui, sans-serif; width: 340px; padding: 12px; }
+      button { padding: 6px 10px; margin-top: 8px; margin-right: 6px; }
+      #totals { white-space: pre-line; }
+    </style>
+  </head>
+  <body>
+    <h3>Language Time Tracker</h3>
+    <p id="mode">Standalone local-only mode (no account required)</p>
+    <div id="totals">Loading...</div>
+    <div>
+      <button id="scanBtn">Scan &amp; Preview Page</button>
+      <button id="applyBtn" disabled>Apply Previewed Import</button>
+    </div>
+    <pre id="preview" style="white-space: pre-wrap; font-size: 12px;"></pre>
+    <pre id="status" style="white-space: pre-wrap; font-size: 12px;"></pre>
+    <div id="reviewSection" style="margin-top: 12px; border-top: 1px solid #ccc; padding-top: 8px;">
+      <h4 style="margin: 0 0 6px 0;">Library Review &amp; Corrections</h4>
+      <div id="reviewList" style="font-size: 12px; max-height: 180px; overflow-y: auto;">Loading items...</div>
+    </div>
+    <script type="module" src="popup.js"></script>
+  </body>
+</html>

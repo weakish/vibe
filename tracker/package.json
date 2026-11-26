@@ -1,0 +1,18 @@
+{
+  "name": "tracker-workspace",
+  "private": true,
+  "workspaces": [
+    "packages/*"
+  ],
+  "scripts": {
+    "test": "bun test",
+    "typecheck": "bun run --filter '*' typecheck",
+    "build": "bun run --filter '@tracker/core' build && bun run --filter '@tracker/web' build && bun run --filter '@tracker/extension' build",
+    "dev:server": "bun run --filter '@tracker/server' dev",
+    "dev:web": "bun run --filter '@tracker/web' dev"
+  },
+  "devDependencies": {
+    "@types/bun": "^1.2.0",
+    "typescript": "^5.8.2"
+  }
+}

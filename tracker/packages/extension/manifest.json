@@ -1,0 +1,23 @@
+{
+  "manifest_version": 3,
+  "name": "Language Acquisition Time Tracker",
+  "version": "0.1.0",
+  "description": "Local-first YouTube language acquisition time tracker. Works standalone with no account or server.",
+  "permissions": ["storage", "activeTab"],
+  "host_permissions": ["https://www.youtube.com/*"],
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "Language Time Tracker"
+  },
+  "content_scripts": [
+    {
+      "matches": ["https://www.youtube.com/*"],
+      "js": ["content.js"],
+      "run_at": "document_idle"
+    }
+  ]
+}

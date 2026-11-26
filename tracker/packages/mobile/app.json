@@ -1,0 +1,15 @@
+{
+  "expo": {
+    "name": "Language Time Tracker",
+    "slug": "language-time-tracker",
+    "version": "0.1.0",
+    "platforms": ["ios", "android"],
+    "ios": {
+      "bundleIdentifier": "com.tracker.languageacquisition",
+      "supportsTablet": true
+    },
+    "android": {
+      "package": "com.tracker.languageacquisition"
+    }
+  }
+}
