@@ -23,6 +23,16 @@ Stephen Krashen's account of [comprehensible input](https://www.sdkrashen.com/co
 
 Automatic Language Growth, or ALG, offers a related listening-first approach. At Bangkok's AUA Thai program, teachers used stories, drawings and actions to make Thai understandable. Learners could listen without being required to speak immediately. ALG advocates have described intensive schedules: one [program discussion](https://algworld.com/so-youre-an-adult-but-can-you-do-what-the-child-does/) considers six hours a day, five days a week. That is an example of a school schedule, not proof of an optimal daily dose or of a native-language outcome.
 
+## Brown's question about the long term
+
+J. Marvin Brown, who developed ALG, made a stronger claim than simply that listening can help. In his autobiography, [*From the Outside In*](https://bradonomics.com/brown-autobiography/), he proposed that trying to speak before language emerges, consciously analyzing it, asking questions about it, using dictionaries or taking notes could cause lasting damage and lower a learner's eventual ceiling. His classes aimed to make situations understandable through engaging activities; his proposal was not simply to listen to speech without understanding anything.
+
+Brown described the first four students to complete a year-long Thai course. In his judgment, the two who avoided early speaking later became better at Thai than he was, while the two who spoke from the beginning struggled. He also described eight years of listening to Swatow Chinese without speaking, asking questions, using dictionaries or taking notes, yet not becoming fluent. He attributed that outcome to his involuntary analysis of the language as a linguist.
+
+These accounts explain why Brown took the possibility of a lasting ceiling seriously, but they do not establish its cause. The four students were not randomly assigned, and their experiences could have differed in other ways. Brown judged their outcomes against his own ability; his numerical ceiling estimates were subjective guesses, not independently validated measurements. His explanation of his own Swatow experience is likewise a hypothesis, not a controlled test of analysis.
+
+Instruction and practice can improve particular skills in the short term, as the decoding and speech-perception research discussed below illustrates. That does not settle Brown's more specific claim about ultimate native-like attainment after years of learning. Nor do his observations establish that speaking, study or analysis impose a permanent ceiling. The long-term question remains open.
+
 ## What can unfamiliar speech contribute?
 
 A learner can hear speech before understanding its message. Is that time necessarily lost? In laboratory studies, adults and infants have learned recurring sound patterns and possible word boundaries without knowing the words' meanings. Isbilen and Christiansen's meta-analysis found evidence of statistical learning across ages, although many studies used simplified materials and publication bias warrants caution. Infant segmentation reviews also differ in their tasks and findings; detecting a familiar sound sequence is not the same as understanding a word.
@@ -80,6 +90,7 @@ The most interesting question may be less about copying a child's exact timetabl
 
 The studies answer different questions; their inclusion does not imply that they test the proposed adult experiment.
 
+- J. Marvin Brown, [*From the Outside In*](https://bradonomics.com/brown-autobiography/), an autobiographical account of his language learning and development of ALG.
 - Erin S. Isbilen and Morten H. Christiansen, [“Statistical Learning of Language: A Meta-Analysis Into 25 Years of Research”](https://doi.org/10.1111/cogs.13198) (2022).
 - Elise Alexander, Stephen C. Van Hedger and Laura J. Batterink, [“Learning words without trying: Daily second language podcasts support word-form learning in adults”](https://doi.org/10.3758/s13423-022-02190-1) (2022).
 - Beverly A. Wright, Melissa M. Baese-Berk, Nicole Marrone and Ann R. Bradlow, [“Enhancing speech learning by combining task practice with periods of stimulus exposure without practice”](https://pmc.ncbi.nlm.nih.gov/articles/PMC4545053/) (2015).
