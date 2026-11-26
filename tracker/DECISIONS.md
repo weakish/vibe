@@ -6,7 +6,7 @@ These decisions supplement the product specification and supersede any conflicti
 
 Users configure which evidence qualifies a video. Options include a like alone and combinations such as a like plus history or playlist evidence. By default, a like or addition to the dedicated playlist represents a completed watch. Users can change this interpretation to match their habits, such as using likes during playback or a playlist as a bookmark. These actions are assumptions about completion, not proof of it. Preserve and label the original evidence and its event type.
 
-Count each qualifying video once. An undated qualifying video contributes to lifetime totals and goals without a period, but not daily, weekly or monthly totals. Show the undated amount separately; assigning a date updates period totals.
+Count each qualifying video once. Clearly show when a duration is unavailable or unreliable, and allow the user to correct it. An undated qualifying video contributes to lifetime totals and goals without a period, but not daily, weekly or monthly totals. Show the undated amount separately; assigning a date updates period totals.
 
 ## Dates and review
 
