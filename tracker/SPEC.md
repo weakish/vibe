@@ -23,9 +23,11 @@ Preview an import before applying it. Show source, scope, proposed additions, ma
 
 ### Counting and review
 
-Count each video at most once across imports and sources. Users configure which evidence qualifies a video, including a like alone or combinations such as a like plus history or playlist evidence. By default, a like or addition to the dedicated playlist represents a completed watch; users can change this interpretation to match their habits. These actions are assumptions, not proof of completion. Preserve and label the original evidence and event type. Show counting status and the affected counts before qualification changes are applied. Repeated views do not add another count.
+Count each video at most once across imports and sources. Users configure which evidence qualifies a video, including a like alone or combinations such as a like plus history or playlist evidence. By default, a like alone or an addition to the dedicated playlist alone qualifies as an assumed completed watch; users can change this interpretation to match their habits. These actions are assumptions, not proof of completion. Preserve and label the original evidence and event type. Show the affected counts before qualification changes are applied. Each library item has one counting status: counted (qualifies and is not pending or excluded), evidence-only (does not yet qualify), pending review (awaits resolution), or excluded (removed by the user). Repeated views do not add another count.
 
 Use full video duration as an estimate, visibly labelled as such; users can adjust credited duration, which is labelled user-adjusted. Clearly show unavailable or unreliable durations and allow correction. A qualifying undated item counts in lifetime totals and goals without a period, but not daily, weekly or monthly totals. Show the undated amount separately; assigning a date updates period totals.
+
+For each source, identify the date kind and whether it supports a watch claim under the user’s settings. Only a date supporting a recorded or assumed watch may place a count on a day; label assumed completion dates as such and never present an unsupported source date as a watch date. Show missing or unreliable dates without inventing them.
 
 A one-day spread is generally acceptable before treating evidence dates as a conflict. Handle midnight crossings, travel, time-zone shifts and daylight-saving changes carefully; preserve available time-zone or offset information and surface uncertainty when insufficient. Make the selected day and evidence inspectable and correctable. Exact comparison and day-selection rules are implementation decisions.
 
@@ -33,7 +35,7 @@ Conflicting dates enter one review queue by default. Pending items are excluded 
 
 For simultaneous imports and offline devices, preserve evidence and converge on the same outcome; users can inspect and correct it. Leave the ordering mechanism to implementation.
 
-Provide a searchable library with evidence, date, language, duration and counting status. Users can correct records, exclude items and undo changes. Show daily, weekly and monthly totals, goals and milestones by language. Totals must reflect corrections, exclusions and resolved dates consistently and label credited time as estimated or user-adjusted. No source measures actual watch time.
+Provide a searchable library with evidence, date, language, duration and counting status. Users can correct records, exclude items and undo changes. Show daily, weekly and monthly totals, goals and milestones by language. Totals must reflect corrections, exclusions and resolved dates consistently. No source measures actual watch time.
 
 ### Deployment, privacy and continuity
 
@@ -83,13 +85,15 @@ Prototype import normalization, storage and synchronization across actual target
 - Change a video's language and credited duration, exclude it, then undo: the library and all affected totals reflect each change while source evidence remains inspectable.
 - Interrupt an import or sync: show partial or failed status and actionable details; never present the attempt as complete. An offline edit remains available locally.
 - Pair two devices, sync after independent edits, and restore a backup to a fresh device: verify convergence or visible review, evidence preservation, and the chosen encryption mode. With a non-storing relay, show that delivery waits for both devices.
-- Switch the qualification rule from history-only to include likes: show affected counts before applying; like-only videos change from evidence-only to counted, and totals update.
+- Switch from a rule requiring both a like and history to one accepting a like alone: preview affected counts; a like-only video changes from evidence-only to counted, and totals update.
 - Resolve a conflict manually, then import newer evidence with a different date: the resolution stays and the new evidence is flagged. Repeat with an automatic-rule outcome: the item returns to review.
 - Change a channel's language: the app asks whether to apply it to existing videos, shows counts and totals, preserves per-video overrides, and allows undo.
 - Import a history export containing deleted or unavailable videos: they are listed with the missing metadata, not counted as zero, and the import is not shown as complete if required data is missing.
 - Use the extension with no account or server: import, review and totals work locally.
-- Verify configurable completion assumptions, undated totals, import-order and earliest-date rules, and simultaneous imports. Cover midnight crossings, travel, daylight-saving changes and missing offsets.
+- Import a qualifying undated video: show its time separately and include it in lifetime totals, but not dated totals; assigning a date updates the affected periods.
+- Import a like dated after midnight when the user treats likes as completion evidence: label the date as assumed, preserve its source, and make the attributed day correctable. Missing time-zone information is shown as uncertain.
+- Import conflicting evidence on offline devices: after synchronization, both devices show the same outcome or a review item, with evidence preserved.
 
 ## Open decisions
 
-Define calendar timezone and week boundaries and date precision; channel identity and renames, multilingual videos, and whether adding a channel re-evaluates existing evidence; whether undo is a synchronized operation; rules for source removal and corrections; goal periods and milestone defaults; import limits and retry behavior; backup format and recovery UX; pairing, conflict and revocation protocols; platform scope, architecture, storage and sync library. Resolve the policy and source feasibility gates before treating any import or derived total as shippable.
+Define the exact conflict threshold, calendar time zone, week boundaries and date precision; how qualifying videos with unknown duration appear in counts and totals; qualification combinations (all, any or a configurable mix); channel identity and renames, multilingual videos, and whether adding a channel re-evaluates existing evidence; whether undo is a synchronized operation; rules for source removal and corrections; goal periods and milestone defaults; import limits and retry behavior; backup format and recovery UX; pairing, conflict and revocation protocols; platform scope, architecture, storage and sync library. Resolve the policy and source feasibility gates before treating any import or derived total as shippable.
