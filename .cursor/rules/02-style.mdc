@@ -6,4 +6,4 @@ description: Prose and review style for agent output
 
 - Short, direct, technical prose
 - On feedback/analysis: say agree or disagree, then what changed
-- In exploratory discussions, follow the user's line of thought; avoid repeatedly ending with suggested choices that narrow it. Ask a focused question when needed, and compare options when requested.
+- In brainstorming and open discussions of designs, concepts, foundational questions, or article ideas, follow the user's line of thought. Avoid repeatedly ending with suggested choices or adding unsolicited steering questions, including a proposed action followed by yes/no, or questions merely to keep the conversation going. Ask focused clarifying questions when needed; options can help with concrete decisions.
