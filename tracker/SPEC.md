@@ -6,10 +6,6 @@ Status: product specification. Research checked 25 November 2026. “Settled” 
 
 A learner wants a credible estimate of time spent acquiring selected languages from selected YouTube channels, with enough evidence to inspect and correct it. This is not a general screen-time or YouTube usage tracker. The product works locally first, with optional synchronization across web, mobile and browser extension.
 
-## First release slice
-
-The first release is a local-only web app with history-export import. It includes channel and language selection, import preview, the review queue, the library, corrections, totals and goals. It excludes synchronization, relay, encryption modes, OAuth likes import, the browser extension and playlist import; these remain required product directions, not non-goals. Whether backup and restore ships in this slice is an open decision. The feasibility and policy gates below apply to the slice, including the source of video duration. Acceptance scenarios that involve sync or the extension apply when those ship.
-
 ## Settled product requirements
 
 ### Evidence and imports
@@ -88,4 +84,4 @@ Prototype import normalization, storage and synchronization across actual target
 
 ## Open decisions
 
-Define calendar timezone and week boundaries, date precision, and whether and how undated items enter totals; channel identity and renames, multilingual videos, and whether adding a channel re-evaluates existing evidence; whether backup and restore ships in the first slice; whether undo is a synchronized operation; qualification semantics for likes or playlist-only evidence; rules for source removal and corrections; goal periods and milestone defaults; import limits and retry behavior; backup format and recovery UX; pairing, conflict and revocation protocols; platform scope, architecture, storage and sync library. Resolve the policy and source feasibility gates before treating any import or derived total as shippable.
+Define calendar timezone and week boundaries, date precision, and whether and how undated items enter totals; channel identity and renames, multilingual videos, and whether adding a channel re-evaluates existing evidence; whether undo is a synchronized operation; qualification semantics for likes or playlist-only evidence; rules for source removal and corrections; goal periods and milestone defaults; import limits and retry behavior; backup format and recovery UX; pairing, conflict and revocation protocols; platform scope, architecture, storage and sync library. Resolve the policy and source feasibility gates before treating any import or derived total as shippable.
