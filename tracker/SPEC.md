@@ -4,18 +4,20 @@ Status: product specification. Research checked 25 November 2026. “Settled” 
 
 ## Problem and outcome
 
-A learner wants a credible estimate of time spent acquiring selected languages from selected YouTube channels, with enough evidence to inspect and correct it. This is not a general screen-time or YouTube usage tracker. The product works locally first, with optional synchronization across web, mobile and browser extension.
+A learner wants a credible estimate of time spent acquiring selected languages from YouTube videos, with enough evidence to inspect and correct it. This is not a general screen-time or YouTube usage tracker. The product works locally first, with optional synchronization across web, mobile and browser extension.
 
 ## Settled product requirements
 
 ### Evidence and imports
 
-The user selects channels and assigns each a language; a video can override its channel's language. Changing a channel's language asks whether to apply it to existing videos or only future imports, and shows affected counts and totals first. Existing videos retain their languages if the user chooses future imports only; per-video overrides are never changed. The change is undoable. Each import uses one user-selected method. The user can later switch methods to add evidence or cross-check existing records:
+Users can track selected channels or videos in selected languages across channels. For channel-based tracking, the user selects channels and assigns each a language; a video can override its channel's language. Changing a channel's language asks whether to apply it to existing videos or only future imports, and shows affected counts and totals first. Existing videos retain their languages if the user chooses future imports only; per-video overrides are never changed. The change is undoable. Each import uses one user-selected method. The user can later switch methods to add evidence or cross-check existing records:
 
 1. Manually import a YouTube history export.
 2. Authorize an OAuth import of liked videos through the YouTube API.
 3. Use a browser extension to read the signed-in user's history or likes.
 4. Import a dedicated public playlist.
+
+For language-wide tracking, show missing or uncertain video languages and let users correct them. Language metadata may be unavailable or inaccurate, and the default audio language may differ from the track actually heard.
 
 These are intended options, not claims that all required data, timestamps, permissions or uses are available. Verify feasibility and policy before committing to implementation. The extension can operate as a standalone local-only product.
 
@@ -49,10 +51,14 @@ Public multi-user deployment requires client-side encryption. A self-hosted sing
 
 ### Comparable products
 
-- [Dreaming Spanish](https://www.dreamingspanish.com/method) organizes progress around comprehensible-input hours. Its language-specific progress is a useful benchmark; this product focuses on evidence from user-selected YouTube channels instead of a curated catalog.
+- [Dreaming Spanish](https://www.dreamingspanish.com/method) organizes progress around comprehensible-input hours. Its language-specific progress is a useful benchmark; this product uses evidence from YouTube videos instead of a curated catalog.
 - [Ente Auth offline mode](https://help-content.ente.io/help/auth/features/offline-mode) offers local-only use and warns that a device-protected key may be lost during migration. It recommends an encrypted export and separately held password. Apply that lesson to explicit backup and restore testing, without assuming the same key design.
 - [Standard Notes encryption](https://www.standard-notes.com/guide/standard-notes-encryption-explained) describes client-side encryption and a key hierarchy for server-stored ciphertext. Its model illustrates why a server can synchronize data without reading it; metadata exposure and recovery still need separate analysis.
 - [Syncthing device identification](https://docs.syncthing.net/intro/getting-started.html) uses device IDs and mutual device configuration. Consider authenticated pairing with a QR code or comparison code, explicit device approval and revocation. A direct connection may require discovery or a relay; validate browser and mobile background constraints.
+
+### Possible future language detection
+
+Investigate audio-based language detection as a fallback when metadata is unavailable, using local processing or an external service with user permission, only when audio is obtained through an authorized route. Detection can be wrong and must remain correctable. This is not a committed feature: [YouTube API policies](https://developers.google.com/youtube/terms/developer-policies) prohibit API clients from downloading audiovisual content without prior written approval. Verify applicable permissions, policy, privacy and feasibility first.
 
 ### Security, recovery and offline changes
 
@@ -73,6 +79,7 @@ Prototype import normalization, storage and synchronization across actual target
 
 ## Feasibility and policy gates
 
+- The [video resource](https://developers.google.com/youtube/v3/docs/videos) documents a default audio language distinct from title and description language. Verify coverage and reliability; do not assume it reflects the audio track actually heard. Google’s [activity export documentation](https://github.com/google/takeout) does not list a video-language field; verify actual exports.
 - The [videos.list API](https://developers.google.com/youtube/data/reference/rest/v3/videos/list) supports an authenticated liked-video query. Verify pagination, scopes, quota, completeness and whether a trustworthy liked timestamp is available for the chosen route; do not treat publication date as like or watch date. Test revoked access and unavailable items.
 - Two further routes to likes dates need testing; neither is verified. The `playlistItems.list` resource documents `snippet.publishedAt` as the time an item was added to the playlist, which for the likes playlist may approximate the like time; check that it applies to the likes playlist, and how unlike and re-like, deletions and any item limit affect it. A Google Takeout liked-videos file reportedly carries a per-row timestamp; verify its columns, timestamp meaning, localization and completeness. Label each date by its verified meaning.
 - YouTube documents that [watch history is not available via the API](https://developers.google.com/youtube/data/revision_history). Validate current export formats and coverage, and independently test what signed-in history and likes pages expose to extensions across browsers, pagination and localization. Page data and timestamps are not guaranteed; review extension-store and YouTube terms.
@@ -82,6 +89,7 @@ Prototype import normalization, storage and synchronization across actual target
 
 ## Acceptance scenarios
 
+- Select language-wide tracking and import videos from multiple channels: show matching videos and allow correction of missing or uncertain language assignments.
 - Import a history export, preview it, then import likes for the same video: retain both evidence records and count at most once under the selected qualification rule.
 - Import conflicting dates: show one pending review item, exclude it from dated totals, and update totals after a user resolves it. Bulk resolution shows affected counts and exceptions; automatic rules act only when configured.
 - Change a video's language and credited duration, exclude it, then undo: the library and all affected totals reflect each change while source evidence remains inspectable.
