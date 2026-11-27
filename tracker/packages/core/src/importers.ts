@@ -26,10 +26,24 @@ export interface NormalizedImportRow {
   metadata?: VideoMetadataSnapshot;
 }
 
+export interface TakeoutHistoryFilter {
+  channelIds: ReadonlySet<string>;
+  videoIds: ReadonlySet<string>;
+}
+
+export interface TakeoutHistoryFilterSummary {
+  totalEntries: number;
+  matchedByChannel: number;
+  matchedByKnownVideo: number;
+  skippedOutsideScope: number;
+  skippedMissingChannel: number;
+}
+
 export interface ImportPayload {
   method: ImportMethod;
   scope: string;
   rows: NormalizedImportRow[];
+  filterSummary?: TakeoutHistoryFilterSummary;
   isCapped?: boolean;
   cappedReason?: string;
   missingPagesReason?: string;
@@ -42,6 +56,7 @@ export interface ImportPreview {
   scope: string;
   outcome: ImportOutcome;
   isCapped: boolean;
+  filterSummary?: TakeoutHistoryFilterSummary;
   proposedAdditions: NormalizedImportRow[];
   matches: NormalizedImportRow[];
   potentialConflictVideoIds: string[];
@@ -125,7 +140,33 @@ export interface TakeoutHistoryEntry {
   audioLanguage?: string;
 }
 
-export function parseTakeoutHistoryJson(rawJson: string, scope = 'Takeout watch-history.json'): ImportPayload {
+export function buildTakeoutHistoryFilter(state: TrackerState): TakeoutHistoryFilter {
+  const channelIds = new Set<string>();
+  for (const ch of Object.values(state.channels)) {
+    if (ch.language.trim()) channelIds.add(ch.channelId);
+  }
+  const videoIds = new Set<string>();
+  for (const ev of Object.values(state.evidenceById)) {
+    videoIds.add(ev.videoId);
+  }
+  return { channelIds, videoIds };
+}
+
+export function parseTakeoutHistoryJson(
+  rawJson: string,
+  scope = 'Takeout watch-history.json',
+  filter?: TakeoutHistoryFilter,
+): ImportPayload {
+  if (filter && filter.channelIds.size === 0 && filter.videoIds.size === 0) {
+    return {
+      method: 'takeout_history',
+      scope,
+      rows: [],
+      errorMessage:
+        'Set up at least one tracked channel (with a language) or import a playlist before importing watch history.',
+    };
+  }
+
   let entries: TakeoutHistoryEntry[];
   try {
     const parsed = JSON.parse(rawJson);
@@ -149,6 +190,11 @@ export function parseTakeoutHistoryJson(rawJson: string, scope = 'Takeout watch-
 
   const rows: NormalizedImportRow[] = [];
   let invalidEntryCount = 0;
+  let matchedByChannel = 0;
+  let matchedByKnownVideo = 0;
+  let skippedOutsideScope = 0;
+  let skippedMissingChannel = 0;
+
   for (const entry of entries) {
     if (
       !entry || typeof entry !== 'object' || Array.isArray(entry) ||
@@ -161,6 +207,22 @@ export function parseTakeoutHistoryJson(rawJson: string, scope = 'Takeout watch-
     }
     const url = entry.titleUrl ?? '';
     const videoId = extractYouTubeVideoId(url);
+    const subtitle = entry.subtitles?.[0];
+    const channelUrl = typeof subtitle?.url === 'string' ? subtitle.url : '';
+    const channelId = extractChannelIdFromUrl(channelUrl) ?? undefined;
+
+    if (filter) {
+      const byChannel = Boolean(channelId && filter.channelIds.has(channelId));
+      const byKnownVideo = Boolean(videoId && filter.videoIds.has(videoId));
+      if (!byChannel && !byKnownVideo) {
+        skippedOutsideScope += 1;
+        if (!channelId) skippedMissingChannel += 1;
+        continue;
+      }
+      if (byChannel) matchedByChannel += 1;
+      else matchedByKnownVideo += 1;
+    }
+
     const rawTitle = (entry.title ?? '').replace(/^Watched\s+/i, '').trim();
     const isDeleted =
       !videoId ||
@@ -170,9 +232,7 @@ export function parseTakeoutHistoryJson(rawJson: string, scope = 'Takeout watch-
 
     const resolvedId =
       videoId ?? `unresolvable:${rawTitle || 'unknown'}:${entry.time ?? 'undated'}:${rows.length}`;
-    const subtitle = entry.subtitles?.[0];
     const durationSeconds = normalizePositiveDurationSeconds(entry.durationSeconds);
-    const channelUrl = typeof subtitle?.url === 'string' ? subtitle.url : '';
     const availability: VideoAvailability = isDeleted
       ? rawTitle.toLowerCase().includes('private')
         ? 'private'
@@ -187,7 +247,7 @@ export function parseTakeoutHistoryJson(rawJson: string, scope = 'Takeout watch-
       sourceRef: scope,
       metadata: {
         title: rawTitle || resolvedId,
-        channelId: extractChannelIdFromUrl(channelUrl) ?? undefined,
+        channelId,
         channelTitle: typeof subtitle?.name === 'string' ? subtitle.name : undefined,
         durationSeconds,
         durationSource: durationSeconds ? 'page_data' : 'unknown',
@@ -202,6 +262,15 @@ export function parseTakeoutHistoryJson(rawJson: string, scope = 'Takeout watch-
     method: 'takeout_history',
     scope,
     rows,
+    filterSummary: filter
+      ? {
+          totalEntries: entries.length,
+          matchedByChannel,
+          matchedByKnownVideo,
+          skippedOutsideScope,
+          skippedMissingChannel,
+        }
+      : undefined,
     errorMessage:
       invalidEntryCount > 0
         ? `Skipped ${invalidEntryCount} malformed/null Takeout history entr${invalidEntryCount === 1 ? 'y' : 'ies'}.`
@@ -885,6 +954,7 @@ function prepareImport(state: TrackerState, payload: ImportPayload, batchId: str
     scope: payload.scope,
     outcome,
     isCapped: Boolean(payload.isCapped),
+    filterSummary: payload.filterSummary,
     proposedAdditions,
     matches,
     potentialConflictVideoIds,

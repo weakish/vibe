@@ -12,6 +12,7 @@ import {
   applyTakeoutSubscriptionsWithOps,
   applyTimeZoneChange,
   assignVideoDate,
+  buildTakeoutHistoryFilter,
   checkPairingOffer,
   computeTotals,
   createEncryptedKeyTransfer,
@@ -1443,5 +1444,82 @@ describe('Tracker Core — Acceptance Scenarios', () => {
     ]) {
       expect(formatDayInTimeZone(timestamp, 'UTC')).toBe(formatDayInTimeZone(timestamp, 'Etc/UTC'));
     }
+  });
+
+  test('Filtered Takeout watch history requires tracked channels or imported playlists and enriches playlist videos', () => {
+    const emptyState = createInitialState();
+    const emptyFilter = buildTakeoutHistoryFilter(emptyState);
+    const rejected = parseTakeoutHistoryJson('[]', 'watch-history.json', emptyFilter);
+    expect(rejected.errorMessage).toContain('Set up at least one tracked channel');
+    expect(previewImport(emptyState, rejected).outcome).toBe('failed');
+
+    // Seed one unassigned subscription channel, one tracked channel, and one playlist video
+    let state = emptyState;
+    const subs = parseTakeoutSubscriptionsCsv(
+      'Channel Id,Channel Url,Channel Title\nUCunassigned,https://www.youtube.com/channel/UCunassigned,English News\nUCspanish,https://www.youtube.com/channel/UCspanish,Canal ES\n',
+    );
+    state = applyTakeoutSubscriptionsWithOps(state, subs, (p) => ({
+      opId: `op-${Math.random()}`,
+      deviceId: 'dev',
+      hlc: new HlcClock('dev').tick(),
+      payload: p,
+    })).state;
+    state = applyChannelLanguageChange(state, 'UCspanish', 'es', true);
+
+    const playlist = parseTakeoutPlaylistCsv(
+      'Video ID,Playlist Video Creation Timestamp\nplVid000001,2026-11-05T12:00:00Z\n',
+    );
+    state = applyImport(state, playlist).state;
+
+    const filter = buildTakeoutHistoryFilter(state);
+    expect([...filter.channelIds]).toEqual(['UCspanish']);
+    expect([...filter.videoIds]).toEqual(['plVid000001']);
+
+    const historyJson = JSON.stringify([
+      {
+        title: 'Watched Spanish Lesson',
+        titleUrl: 'https://www.youtube.com/watch?v=esVid000001',
+        subtitles: [{ name: 'Canal ES', url: 'https://www.youtube.com/channel/UCspanish' }],
+        time: '2026-11-06T10:00:00Z',
+        durationSeconds: 600,
+      },
+      {
+        title: 'Watched Playlist Video With Real Title',
+        titleUrl: 'https://www.youtube.com/watch?v=plVid000001',
+        subtitles: [{ name: 'Other Channel', url: 'https://www.youtube.com/channel/UCother' }],
+        time: '2026-11-05T11:00:00Z',
+        durationSeconds: 900,
+      },
+      {
+        title: 'Watched Unassigned Subscription Video',
+        titleUrl: 'https://www.youtube.com/watch?v=unVid000001',
+        subtitles: [{ name: 'English News', url: 'https://www.youtube.com/channel/UCunassigned' }],
+        time: '2026-11-06T11:00:00Z',
+      },
+      {
+        title: 'Watched a video that has been removed',
+        time: '2026-11-06T12:00:00Z',
+      },
+    ]);
+
+    const payload = parseTakeoutHistoryJson(historyJson, 'watch-history.json', filter);
+    expect(payload.rows.map((r) => r.videoId)).toEqual(['esVid000001', 'plVid000001']);
+    expect(payload.filterSummary).toEqual({
+      totalEntries: 4,
+      matchedByChannel: 1,
+      matchedByKnownVideo: 1,
+      skippedOutsideScope: 2,
+      skippedMissingChannel: 1,
+    });
+
+    const preview = previewImport(state, payload);
+    expect(preview.filterSummary).toEqual(payload.filterSummary);
+    state = applyImport(state, payload).state;
+
+    const byId = new Map(projectLibrary(state).map((i) => [i.videoId, i]));
+    expect(byId.size).toBe(2);
+    expect(byId.get('esVid000001')!.language).toBe('es');
+    expect(byId.get('plVid000001')!.title).toBe('Playlist Video With Real Title');
+    expect(byId.get('plVid000001')!.dateLabel).toBe('recorded_watch');
   });
 });

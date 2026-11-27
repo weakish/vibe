@@ -8,6 +8,7 @@ import {
   applyTakeoutSubscriptionsWithOps,
   applyTimeZoneChange,
   assignVideoDate,
+  buildTakeoutHistoryFilter,
   computeTotals,
   createHttpEncryptedRelayClient,
   createInitialState,
@@ -340,6 +341,9 @@ export function App() {
         : [],
     [state.channels, view],
   );
+  const takeoutHistoryFilter = useMemo(() => buildTakeoutHistoryFilter(state), [state]);
+  const hasWatchHistoryScope =
+    takeoutHistoryFilter.channelIds.size > 0 || takeoutHistoryFilter.videoIds.size > 0;
   const lastImport = state.importBatches.at(-1);
   const dislikedVideosQualify = state.settings.qualificationRule.clauses.some(
     (clause) => clause.length === 1 && clause[0] === 'dislike',
@@ -353,7 +357,7 @@ export function App() {
   };
 
   const handlePreviewImport = async () => {
-    if (importSource === 'takeout_history' && !selectedFile) return;
+    if (importSource === 'takeout_history' && (!selectedFile || !hasWatchHistoryScope)) return;
     setPreviewingImport(true);
     clearImportPreview();
     setStatusMsg('');
@@ -371,7 +375,11 @@ export function App() {
       }
       let payload: ImportPayload;
       if (importSource === 'takeout_history') {
-        payload = parseTakeoutHistoryJson(importText);
+        payload = parseTakeoutHistoryJson(
+          importText,
+          selectedFile?.name || undefined,
+          takeoutHistoryFilter,
+        );
       } else if (importSource === 'takeout_playlist' || importSource === 'takeout_likes') {
         payload = parseTakeoutPlaylistCsv(importText, {
           kind: importSource === 'takeout_likes' ? 'likes' : 'playlist',
@@ -761,10 +769,24 @@ export function App() {
                       <option value="public_playlist">Public Playlist JSON</option>
                       <option value="extension_history">Extension Scrape JSON</option>
                     </select>
+                    {importSource === 'takeout_history' && (
+                      hasWatchHistoryScope ? (
+                        <p className="muted">
+                          Only entries matching your{' '}
+                          <strong>{takeoutHistoryFilter.channelIds.size}</strong> tracked channel(s) or{' '}
+                          <strong>{takeoutHistoryFilter.videoIds.size}</strong> imported playlist/library video(s) will be imported.
+                        </p>
+                      ) : (
+                        <div className="notice">
+                          Set up at least one tracked channel (import <strong>Google Takeout Subscriptions CSV</strong> and assign a language in <a href="#settings">Settings</a>) or import a playlist first. Watch history is filtered to channels and playlists you track.
+                        </div>
+                      )
+                    )}
                     <label htmlFor="import-file">Choose a {isCsvImportSource(importSource) ? 'CSV' : 'JSON'} file</label>
                     <input
                       id="import-file"
                       type="file"
+                      disabled={importSource === 'takeout_history' && !hasWatchHistoryScope}
                       accept={isCsvImportSource(importSource) ? '.csv,text/csv' : '.json,application/json'}
                       onChange={(e) => {
                         const file = e.currentTarget.files?.[0];
@@ -801,7 +823,11 @@ export function App() {
                     )}
                     <div className="actions">
                       <button
-                        disabled={importSource === 'takeout_history' ? !selectedFile : (!selectedFile && !rawImport.trim())}
+                        disabled={
+                          importSource === 'takeout_history'
+                            ? (!selectedFile || !hasWatchHistoryScope)
+                            : (!selectedFile && !rawImport.trim())
+                        }
                         onClick={() => runWorkspaceAction(handlePreviewImport)}
                       >
                         Preview import
@@ -836,6 +862,17 @@ export function App() {
                       {importPreview.proposedAdditions.length} | Matches: {importPreview.matches.length} |
                       Conflicts: {importPreview.potentialConflictVideoIds.length} | Problems:{' '}
                       {importPreview.problems.length} | Excluded: {importPreview.excludedVideoIds.length}
+                      {importPreview.filterSummary && (
+                        <p>
+                          Filtered {importPreview.filterSummary.totalEntries} history entries:{' '}
+                          <strong>{importPreview.filterSummary.matchedByChannel + importPreview.filterSummary.matchedByKnownVideo}</strong>{' '}
+                          matched ({importPreview.filterSummary.matchedByChannel} by tracked channel,{' '}
+                          {importPreview.filterSummary.matchedByKnownVideo} by imported playlist/video) ·{' '}
+                          {importPreview.filterSummary.skippedOutsideScope} skipped outside scope
+                          {importPreview.filterSummary.skippedMissingChannel > 0 &&
+                            ` (${importPreview.filterSummary.skippedMissingChannel} had no channel info)`}
+                        </p>
+                      )}
                       {importPreview.problems.length > 0 && (
                         <details>
                           <summary>

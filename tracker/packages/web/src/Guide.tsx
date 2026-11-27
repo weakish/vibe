@@ -14,11 +14,11 @@ export function TrackerGuide() {
           <li>Deselect all products, then select <strong>YouTube and YouTube Music</strong>. Under <strong>All YouTube data included</strong>, keep <strong>history</strong>, <strong>playlists</strong>, and <strong>subscriptions</strong> selected.</li>
           <li>Under <strong>Multiple formats</strong>, choose <strong>JSON</strong> for history. Playlists and subscriptions export as CSV.</li>
           <li>Choose <strong>Next step</strong>, create a one-time export, and download and extract the archive when it is ready.</li>
-          <li>In <a href="#import">Import</a>, preview and apply the files you want:
+          <li>In <a href="#import">Import</a>, set up the channels and playlists you care about first, then import watch history:
             <ul>
-              <li><code>history/watch-history.json</code> — choose <strong>Google Takeout Watch History JSON</strong>.</li>
-              <li><code>playlists/*.csv</code> (custom study playlists or <code>Liked videos.csv</code> when included) — choose <strong>Google Takeout Playlist CSV</strong> or <strong>Google Takeout Liked Videos CSV</strong>.</li>
-              <li><code>subscriptions/subscriptions.csv</code> — choose <strong>Google Takeout Subscriptions CSV</strong> to seed your channel list, then assign languages in <a href="#settings">Settings</a>.</li>
+              <li><code>subscriptions/subscriptions.csv</code> — choose <strong>Google Takeout Subscriptions CSV</strong> to seed your channel list, then assign languages to your study channels in <a href="#settings">Settings</a>.</li>
+              <li><code>playlists/*.csv</code> (custom study playlists or <code>Liked videos.csv</code> when included) — choose <strong>Google Takeout Playlist CSV</strong> or <strong>Google Takeout Liked Videos CSV</strong> to import all videos in those playlists.</li>
+              <li><code>history/watch-history.json</code> — choose <strong>Google Takeout Watch History JSON</strong>. Tracker imports only watched entries matching your tracked channels or videos already in your imported playlists, skipping unrelated history.</li>
             </ul>
           </li>
         </ol>
