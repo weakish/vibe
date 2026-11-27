@@ -9,6 +9,7 @@ import {
   applyImport,
   applyImportWithOps,
   applyQualificationChange,
+  applyTakeoutSubscriptionsWithOps,
   applyTimeZoneChange,
   assignVideoDate,
   checkPairingOffer,
@@ -30,11 +31,14 @@ import {
   parseExtensionScrape,
   parsePublicPlaylist,
   parseTakeoutHistoryJson,
+  parseTakeoutPlaylistCsv,
+  parseTakeoutSubscriptionsCsv,
   parseYouTubeApiRatings,
   previewBulkConflictResolution,
   previewChannelLanguageChange,
   previewImport,
   previewQualificationChange,
+  previewTakeoutSubscriptions,
   previewTimeZoneChange,
   projectLibrary,
   restoreBackupAndMerge,
@@ -1197,5 +1201,234 @@ describe('Tracker Core — Acceptance Scenarios', () => {
       { ...r1.restoreCert, newDeviceId: 'other-dev', recoverySignatureHex: 'not-valid-hex' },
     );
     expect(() => decryptOpEnvelope(badEnv, vault)).toThrow(/approvedDevices/);
+  });
+
+  test('Takeout playlist and liked-videos CSVs parse timestamps, handle malformed rows, and merge with watch history', () => {
+    let state = createInitialState();
+    const history = parseTakeoutHistoryJson(
+      JSON.stringify([
+        {
+          title: 'Watched Comprehensible Japanese',
+          titleUrl: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+          subtitles: [{ name: 'Nihongo', url: 'https://www.youtube.com/channel/UCjp1' }],
+          time: '2026-07-06T07:30:00Z',
+          durationSeconds: 600,
+          audioLanguage: 'ja',
+        },
+      ]),
+    );
+    state = applyImport(state, history).state;
+
+    const playlistCsv = [
+      '\uFEFFPlaylist ID,Channel ID,Time Created',
+      'PLstudyJP,UCme,2026-01-01T00:00:00+00:00',
+      '',
+      'Video ID,Playlist Video Creation Timestamp',
+      'dQw4w9WgXcQ,2026-07-06T07:37:02+00:00',
+      'jNQXAC9IVRw,2026-07-08 00:42:19 +01:00',
+      'not-a-valid-id,2026-07-08T00:00:00Z',
+    ].join('\r\n');
+    const playlistPayload = parseTakeoutPlaylistCsv(playlistCsv);
+    expect(playlistPayload.method).toBe('takeout_playlist');
+    expect(playlistPayload.scope).toBe('Takeout playlist PLstudyJP');
+    expect(playlistPayload.rows).toHaveLength(2);
+    expect(playlistPayload.errorMessage).toContain('Skipped 1 malformed');
+
+    const playlistResult = applyImport(state, playlistPayload);
+    expect(playlistResult.batch.outcome).toBe('partial');
+    state = playlistResult.state;
+
+    const likesCsv = [
+      'Video ID,Playlist Video Creation Timestamp',
+      'jNQXAC9IVRw,2026-07-07T23:45:00Z',
+    ].join('\n');
+    const likesPayload = parseTakeoutPlaylistCsv(likesCsv, { kind: 'likes' });
+    expect(likesPayload.method).toBe('takeout_likes');
+    expect(likesPayload.rows[0]!.eventType).toBe('like');
+    expect(likesPayload.rows[0]!.dateKind).toBe('assumed_completion_like');
+    state = applyImport(state, likesPayload).state;
+
+    const byId = new Map(projectLibrary(state).map((i) => [i.videoId, i]));
+    const first = byId.get('dQw4w9WgXcQ')!;
+    expect(first.title).toBe('Comprehensible Japanese');
+    expect(first.evidence.map((e) => e.method)).toEqual(['takeout_history', 'takeout_playlist']);
+    expect(computeTotals(state).byLanguage['ja']!.countedVideos).toBe(1);
+
+    const second = byId.get('jNQXAC9IVRw')!;
+    expect(second.attributedDay).toBe('2026-07-07');
+    expect(second.dateUncertain).toBe(false);
+    expect(second.dateLabel).toBe('assumed_completion');
+    expect(second.evidence.map((e) => e.eventType)).toEqual(['playlist_addition', 'like']);
+    expect(second.evidence[0]).toMatchObject({
+      timestamp: '2026-07-07T23:42:19.000Z',
+      hasTimeZone: true,
+      originalOffset: '+01:00',
+    });
+
+    const badHeader = parseTakeoutPlaylistCsv('Foo,Bar\n1,2\n');
+    expect(previewImport(state, badHeader).outcome).toBe('failed');
+  });
+
+  test('Takeout CSVs reject malformed quotes and playlist evidence preserves known availability', () => {
+    const state = applyImport(createInitialState(), parseTakeoutHistoryJson(JSON.stringify([{
+      title: 'Watched Private video',
+      titleUrl: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+    }]))).state;
+    const header = 'Video ID,Playlist Video Creation Timestamp';
+    const valid = parseTakeoutPlaylistCsv(`${header}\ndQw4w9WgXcQ,"2026-07-07 23:42:19 UTC"`);
+    const imported = applyImport(state, valid).state;
+    const [item] = projectLibrary(imported);
+    expect(item?.availability).toBe('private');
+    expect(item?.evidence[1]).toMatchObject({
+      timestamp: '2026-07-07T23:42:19.000Z',
+      hasTimeZone: true,
+      originalOffset: 'UTC',
+    });
+    const malformedPlaylist = parseTakeoutPlaylistCsv(`${header}\n"dQw4w9WgXcQ"x,\n`);
+    expect(previewImport(state, malformedPlaylist).outcome).toBe('failed');
+    const malformedSubscriptions = parseTakeoutSubscriptionsCsv('Channel ID,Channel Title\nUC1,"Unclosed');
+    expect(malformedSubscriptions.channels).toHaveLength(0);
+    expect(malformedSubscriptions.errorMessage).toContain('CSV record 2');
+  });
+
+  test('Takeout subscriptions CSV seeds channels, preserves existing languages, and syncs via op-log', () => {
+    const clock = new HlcClock('dev-sub');
+    const makeOp = (payload: OpEnvelope['payload']): OpEnvelope => {
+      const hlc = clock.tick();
+      return { opId: `op-${hlc}`, deviceId: clock.deviceId, hlc, payload };
+    };
+
+    let state = createInitialState('dev-sub');
+    state.settings.trackingMode = 'channels';
+    state = applyChannelLanguageChange(state, 'UCes1', 'es', true);
+    const initialOps: OpEnvelope[] = [
+      makeOp({
+        type: 'set_channel_language',
+        channel: state.channels['UCes1']!,
+        applyToExisting: true,
+      }),
+    ];
+
+    const subsCsv = [
+      '\uFEFFChannel Id,Channel Url,Channel Title',
+      'UCes1,http://www.youtube.com/channel/UCes1,"Canal Español, Oficial"',
+      ',http://www.youtube.com/channel/UCfr2,Français Facile',
+      'UCfr2,http://www.youtube.com/channel/UCfr2,Duplicate Ignored',
+      ',,Missing Both',
+    ].join('\n');
+
+    const payload = parseTakeoutSubscriptionsCsv(subsCsv);
+    expect(payload.channels).toHaveLength(2);
+    expect(payload.skippedCount).toBe(1);
+
+    const preview = previewTakeoutSubscriptions(state, payload);
+    expect(preview.newChannels.map((c) => c.channelId)).toEqual(['UCfr2']);
+    expect(preview.existingChannels.map((c) => c.channelId)).toEqual(['UCes1']);
+    expect(preview.updatedTitleCount).toBe(1);
+
+    const applied = applyTakeoutSubscriptionsWithOps(state, payload, makeOp);
+    expect(applied.addedCount).toBe(1);
+    expect(applied.updatedCount).toBe(1);
+    expect(applied.state.channels['UCes1']!.language).toBe('es');
+    expect(applied.state.channels['UCes1']!.channelTitle).toBe('Canal Español, Oficial');
+    expect(applied.state.channels['UCfr2']!.language).toBe('');
+    expect(applied.state.channels['UCfr2']!.channelTitle).toBe('Français Facile');
+
+    // Unassigned subscription channel must not count in channels-only mode until given a language
+    const history = parseTakeoutHistoryJson(
+      JSON.stringify([
+        {
+          title: 'Watched French Video',
+          titleUrl: 'https://www.youtube.com/watch?v=frSubVid001',
+          subtitles: [{ name: 'Français Facile', url: 'https://www.youtube.com/channel/UCfr2' }],
+          time: '2026-11-10T10:00:00Z',
+          durationSeconds: 600,
+        },
+      ]),
+    );
+    const withVid = applyImport(applied.state, history).state;
+    expect(projectLibrary(withVid)[0]!.status).toBe('evidence-only');
+
+    // Assigning a language for future imports only keeps existing videos on the unassigned channel untouched
+    const futureOnly = applyChannelLanguageChange(withVid, 'UCfr2', 'fr', false);
+    expect(projectLibrary(futureOnly)[0]!.status).toBe('evidence-only');
+    expect(projectLibrary(futureOnly)[0]!.language).toBeNull();
+
+    const withLang = applyChannelLanguageChange(withVid, 'UCfr2', 'fr', true);
+    expect(projectLibrary(withLang)[0]!.status).toBe('counted');
+    expect(projectLibrary(withLang)[0]!.language).toBe('fr');
+
+    // Op-log replay preserves both channels and titles
+    const replayed = materializeOpLog([...initialOps, ...applied.ops], 'dev-sub');
+    expect(replayed.channels['UCes1']!.channelTitle).toBe('Canal Español, Oficial');
+    expect(replayed.channels['UCes1']!.language).toBe('es');
+    expect(replayed.channels['UCfr2']!.channelTitle).toBe('Français Facile');
+  });
+
+  test('A subscription refresh preserves concurrent language edits and leaves video assignments alone', () => {
+    const channelId = 'UCstudy';
+    const clockA = new HlcClock('A');
+    const makeOp = (clock: HlcClock, time: number, payload: OpEnvelope['payload']): OpEnvelope => {
+      const hlc = clock.tick(time);
+      return { opId: hlc, deviceId: clock.deviceId, hlc, payload };
+    };
+    const initial = makeOp(clockA, 1000, {
+      type: 'set_channel_language',
+      channel: { channelId, language: 'es', channelTitle: 'Original', updatedAt: '2026-11-01T00:00:00Z' },
+      applyToExisting: true,
+    });
+    const shared = applyImportWithOps(materializeOpLog([initial], 'A'), parseExtensionScrape('history', [
+      { videoId: 'keepVid0001', channelId, audioLanguage: 'es', durationSeconds: 600 },
+    ]), (payload) => makeOp(clockA, 2000, payload));
+    const ops = [initial, ...shared.ops];
+    const refresh = applyTakeoutSubscriptionsWithOps(
+      shared.state,
+      parseTakeoutSubscriptionsCsv('Channel ID,Channel Title\nUCstudy,Renamed'),
+      (payload) => makeOp(clockA, 4000, payload),
+    );
+    expect(refresh.state.videoOverrides).toEqual(shared.state.videoOverrides);
+
+    for (const time of [3000, 5000]) {
+      const clockB = new HlcClock('B');
+      const peerState = applyChannelLanguageChange(shared.state, channelId, 'fr', true);
+      const { language, updatedAt } = peerState.channels[channelId]!;
+      const peerEdit = makeOp(clockB, time, {
+        type: 'set_channel_language',
+        channel: { channelId, language, updatedAt },
+        applyToExisting: true,
+        baseHlc: initial.hlc,
+      });
+      const merged = mergeOpLogs([...ops, ...refresh.ops], [peerEdit]);
+      const replayed = materializeOpLog(merged, 'B');
+      expect(replayed.channels[channelId]).toMatchObject({ channelTitle: 'Renamed', language: 'fr' });
+      expect(replayed.deviceConflicts).toHaveLength(0);
+      expect(projectLibrary(replayed)[0]?.language).toBe('fr');
+      expect(getLatestFieldHlc(merged, 'channel', channelId, 'language')).toBe(peerEdit.hlc);
+
+      replayed.undoStack = peerState.undoStack;
+      const undone = undoLastChange(replayed, clockB, merged);
+      expect(undone.state.channels[channelId]).toMatchObject({ channelTitle: 'Renamed', language: 'es' });
+      expect(materializeOpLog([...merged, ...undone.compensatingOps], 'B').channels).toEqual(undone.state.channels);
+    }
+  });
+
+  test('Channel language previews count tracking-scope changes even when the language is unchanged', () => {
+    const channelId = 'UCstudy';
+    const videoId = 'scopeVid001';
+    const initial = createInitialState();
+    initial.settings.trackingMode = 'channels';
+    const state = applyImport(initial, parseExtensionScrape('history', [
+      { videoId, channelId, audioLanguage: 'es', durationSeconds: 600 },
+    ])).state;
+    const preview = previewChannelLanguageChange(state, channelId, 'es', true);
+    expect(preview.affectedVideoCount).toBe(1);
+    expect(preview.totalsBefore.byLanguage.es?.lifetimeMinutes).toBe(0);
+    expect(preview.totalsAfter.byLanguage.es?.lifetimeMinutes).toBe(10);
+
+    state.settings.trackingMode = 'both';
+    state.settings.trackedLanguages = ['fr'];
+    const overridden = setVideoLanguageOverride(state, videoId, 'es');
+    const futureOnly = applyChannelLanguageChange(overridden, channelId, 'es', false);
+    expect(projectLibrary(futureOnly)[0]).toMatchObject({ language: 'es', status: 'evidence-only' });
   });
 });

@@ -3,6 +3,7 @@ import { getLatestFieldHlc, type HlcClock, type OpEnvelope } from './oplog.ts';
 import { daysBetween, formatDayInTimeZone, formatMonthFromDay, isCalendarDay, maxDaySpread, validateTimeZone } from './time.ts';
 import type {
   ChannelConfig,
+  ChannelSubscription,
   CompetingDateCandidate,
   ConflictResolutionPolicy,
   CountingStatus,
@@ -379,9 +380,8 @@ export function projectLibrary(state: TrackerState): LibraryItem[] {
   for (const [videoId, evidence] of byVideo.entries()) {
     const override: VideoUserOverrides | undefined = state.videoOverrides[videoId];
     const meta = getLatestMetadata(evidence);
-    const channelCfg: ChannelConfig | undefined = meta.channelId
-      ? state.channels[meta.channelId]
-      : undefined;
+    const channelLanguage = override?.assignedChannelLanguage ??
+      (meta.channelId ? state.channels[meta.channelId]?.language : undefined);
 
     // Language resolution order:
     // 1. Per-video explicit override (never overwritten by channel change)
@@ -395,11 +395,8 @@ export function projectLibrary(state: TrackerState): LibraryItem[] {
     if (override?.languageOverridden && override.language) {
       language = override.language;
       languageSource = 'video_override';
-    } else if (override?.assignedChannelLanguage) {
-      language = override.assignedChannelLanguage;
-      languageSource = 'channel_default';
-    } else if (channelCfg?.language) {
-      language = channelCfg.language;
+    } else if (channelLanguage) {
+      language = channelLanguage;
       languageSource = 'channel_default';
     } else if (meta.audioLanguage) {
       language = meta.audioLanguage;
@@ -520,13 +517,11 @@ export function projectLibrary(state: TrackerState): LibraryItem[] {
     const { trackingMode, trackedLanguages } = state.settings;
     let inTrackingScope = true;
     if (trackingMode === 'channels') {
-      inTrackingScope = Boolean(
-        (meta.channelId && state.channels[meta.channelId]) || override?.languageOverridden,
-      );
+      inTrackingScope = Boolean(channelLanguage || override?.languageOverridden);
     } else if (trackingMode === 'languages' && trackedLanguages.length > 0) {
       inTrackingScope = language === null || trackedLanguages.includes(language);
     } else if (trackingMode === 'both' && trackedLanguages.length > 0) {
-      const onTrackedChannel = Boolean(meta.channelId && state.channels[meta.channelId]);
+      const onTrackedChannel = Boolean(channelLanguage);
       inTrackingScope =
         onTrackedChannel || language === null || trackedLanguages.includes(language);
     }
@@ -577,7 +572,10 @@ export function projectLibrary(state: TrackerState): LibraryItem[] {
 }
 
 export function computeTotals(state: TrackerState, referenceDay?: string): TotalsReport {
-  const items = projectLibrary(state);
+  return computeLibraryTotals(state, projectLibrary(state), referenceDay);
+}
+
+function computeLibraryTotals(state: TrackerState, items: LibraryItem[], referenceDay?: string): TotalsReport {
   const byLanguage: Record<string, LanguageTotals> = Object.create(null);
   const today = referenceDay ?? formatDayInTimeZone(new Date().toISOString(), state.settings.timeZone);
   const thisMonth = formatMonthFromDay(today);
@@ -754,21 +752,19 @@ export function previewChannelLanguageChange(
   newLanguage: string,
   applyToExisting: boolean,
 ): ChannelLanguageChangePreview {
-  const totalsBefore = computeTotals(state);
   const simulated = setChannelLanguage(state, channelWithLanguage(state, channelId, newLanguage), applyToExisting);
-  const totalsAfter = computeTotals(simulated);
-
   const itemsBefore = projectLibrary(state);
+  const itemsAfter = projectLibrary(simulated);
+  const previousByVideo = new Map(itemsBefore.map((item) => [item.videoId, item]));
   let affectedVideoCount = 0;
   let preservedOverrideCount = 0;
-  for (const item of itemsBefore) {
+  for (const item of itemsAfter) {
     if (item.channelId !== channelId) continue;
-    const override = state.videoOverrides[item.videoId];
-    if (override?.languageOverridden) {
+    if (state.videoOverrides[item.videoId]?.languageOverridden) {
       preservedOverrideCount += 1;
-    } else if (applyToExisting && item.language !== newLanguage) {
-      affectedVideoCount += 1;
     }
+    const previous = previousByVideo.get(item.videoId);
+    if (previous?.language !== item.language || previous.status !== item.status) affectedVideoCount += 1;
   }
 
   return {
@@ -778,13 +774,24 @@ export function previewChannelLanguageChange(
     applyToExisting,
     affectedVideoCount,
     preservedOverrideCount,
-    totalsBefore,
-    totalsAfter,
+    totalsBefore: computeLibraryTotals(state, itemsBefore),
+    totalsAfter: computeLibraryTotals(simulated, itemsAfter),
   };
 }
 
 function channelWithLanguage(state: TrackerState, channelId: string, language: string): ChannelConfig {
   return { channelId, channelTitle: state.channels[channelId]?.channelTitle, language, updatedAt: new Date().toISOString() };
+}
+
+export function mergeChannelSubscription(
+  subscription: ChannelSubscription,
+  existing?: ChannelConfig,
+): ChannelConfig {
+  return {
+    ...subscription,
+    channelTitle: subscription.channelTitle ?? existing?.channelTitle,
+    language: existing?.language ?? '',
+  };
 }
 
 export function setChannelLanguage(
@@ -796,33 +803,31 @@ export function setChannelLanguage(
   const prevChannel = state.channels[channelId];
   const nextOverrides: Record<string, VideoUserOverrides> = structuredClone(state.videoOverrides);
 
-  // If applying to future imports only, freeze existing non-overridden videos on this channel
-  // to their previous channel language so they retain their languages.
-  if (!applyToExisting && prevChannel?.language) {
+  // A frozen empty default preserves the unassigned channel and its tracking scope.
+  if (!applyToExisting) {
+    const priorLanguage = prevChannel?.language ?? '';
     const items = projectLibrary(state);
     for (const item of items) {
       if (item.channelId !== channelId) continue;
       const existing = nextOverrides[item.videoId];
-      if (existing?.languageOverridden) continue;
-      if (!existing?.assignedChannelLanguage) {
+      if (existing?.assignedChannelLanguage === undefined) {
         nextOverrides[item.videoId] = {
           videoId: item.videoId,
           languageOverridden: false,
           excluded: existing?.excluded ?? false,
           ...existing,
-          assignedChannelLanguage: prevChannel.language,
+          assignedChannelLanguage: priorLanguage,
         };
       }
     }
   }
 
-  // If applying to existing videos, clear frozen channel snapshots (but NEVER per-video overrides).
   if (applyToExisting) {
     const items = projectLibrary(state);
     for (const item of items) {
       if (item.channelId !== channelId) continue;
       const existing = nextOverrides[item.videoId];
-      if (existing && !existing.languageOverridden && existing.assignedChannelLanguage) {
+      if (existing?.assignedChannelLanguage !== undefined) {
         delete existing.assignedChannelLanguage;
       }
     }
@@ -830,7 +835,10 @@ export function setChannelLanguage(
 
   return {
     ...state,
-    channels: { ...state.channels, [channelId]: channel },
+    channels: {
+      ...state.channels,
+      [channelId]: { ...channel, channelTitle: channel.channelTitle ?? prevChannel?.channelTitle },
+    },
     videoOverrides: nextOverrides,
   };
 }
@@ -842,8 +850,12 @@ export function restoreChannelLanguage(
   assignments: Record<string, string | null>,
 ): TrackerState {
   const channels = { ...state.channels };
-  if (channel) channels[channelId] = channel;
-  else delete channels[channelId];
+  if (channel) {
+    const channelTitle = state.channels[channelId]?.channelTitle ?? channel.channelTitle;
+    channels[channelId] = { ...channel, channelTitle };
+  } else {
+    delete channels[channelId];
+  }
 
   const videoOverrides = { ...state.videoOverrides };
   for (const [videoId, language] of Object.entries(assignments)) {

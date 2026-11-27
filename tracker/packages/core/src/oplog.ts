@@ -1,7 +1,8 @@
-import { createInitialState, restoreChannelLanguage, setChannelLanguage } from './engine.ts';
+import { createInitialState, mergeChannelSubscription, restoreChannelLanguage, setChannelLanguage } from './engine.ts';
 import { mergeEvidenceMetadata } from './evidence.ts';
 import type {
   ChannelConfig,
+  ChannelSubscription,
   DateResolution,
   DeviceEditConflict,
   EvidenceRecord,
@@ -79,6 +80,7 @@ type TrackerEdit =
   | { type: 'set_video_excluded'; videoId: string; excluded: boolean; tombstone: true; baseHlc?: string }
   | { type: 'set_video_date_resolution'; videoId: string; resolution: DateResolution | null; baseHlc?: string }
   | { type: 'set_channel_language'; channel: ChannelConfig; applyToExisting: boolean; baseHlc?: string }
+  | { type: 'upsert_channel_subscription'; subscription: ChannelSubscription }
   | {
       type: 'restore_channel_language';
       channelId: string;
@@ -278,6 +280,16 @@ function replayOpLog(ops: OpEnvelope[], deviceId = 'local-device') {
       case 'set_channel_language': {
         trackFieldWrite('channel', p.channel.channelId, 'language', op, p.channel.language, p.baseHlc);
         state = setChannelLanguage(state, p.channel, p.applyToExisting);
+        break;
+      }
+      case 'upsert_channel_subscription': {
+        const { subscription } = p;
+        const { channelId } = subscription;
+        const existing = Object.hasOwn(state.channels, channelId) ? state.channels[channelId] : undefined;
+        state.channels = {
+          ...state.channels,
+          [channelId]: mergeChannelSubscription(subscription, existing),
+        };
         break;
       }
       case 'restore_channel_language': {

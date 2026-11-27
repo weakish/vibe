@@ -2,8 +2,10 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   advanceClockFromOps,
   applyBulkConflictResolution,
+  applyChannelLanguageChange,
   applyImportWithOps,
   applyQualificationChange,
+  applyTakeoutSubscriptionsWithOps,
   applyTimeZoneChange,
   assignVideoDate,
   computeTotals,
@@ -16,10 +18,14 @@ import {
   parseExtensionScrape,
   parsePublicPlaylist,
   parseTakeoutHistoryJson,
+  parseTakeoutPlaylistCsv,
+  parseTakeoutSubscriptionsCsv,
   parseYouTubeApiRatings,
   previewBulkConflictResolution,
+  previewChannelLanguageChange,
   previewImport,
   previewQualificationChange,
+  previewTakeoutSubscriptions,
   previewTimeZoneChange,
   restoreBackupAndMerge,
   searchLibrary,
@@ -36,6 +42,7 @@ import {
   createWebSocketSignalingTransport,
   undoLastChange,
   type BulkResolutionPreview,
+  type ChannelLanguageChangePreview,
   type DeviceIdentity,
   type ExtensionScrapedVideo,
   type ImportPayload,
@@ -47,6 +54,8 @@ import {
   type PublicPlaylistItem,
   type QualificationRule,
   type RuleChangePreview,
+  type TakeoutSubscriptionsPayload,
+  type TakeoutSubscriptionsPreview,
   type TimeZoneChangePreview,
   type TrackerState,
   type VaultKeyBundle,
@@ -59,7 +68,46 @@ import './tracker.css';
 const storage = new IndexedDbStorage();
 type LoadedTracker = Awaited<ReturnType<IndexedDbStorage['load']>>;
 
-type ImportSourceUi = 'takeout_history' | 'youtube_api_likes' | 'youtube_api_dislikes' | 'public_playlist' | 'extension_history';
+type ImportSourceUi =
+  | 'takeout_history'
+  | 'takeout_playlist'
+  | 'takeout_likes'
+  | 'takeout_subscriptions'
+  | 'youtube_api_likes'
+  | 'youtube_api_dislikes'
+  | 'public_playlist'
+  | 'extension_history';
+
+function isCsvImportSource(source: ImportSourceUi): boolean {
+  return source === 'takeout_playlist' || source === 'takeout_likes' || source === 'takeout_subscriptions';
+}
+
+function ChannelTotalsPreview({ preview }: { preview: ChannelLanguageChangePreview }) {
+  const before = preview.totalsBefore.byLanguage;
+  const after = preview.totalsAfter.byLanguage;
+  const affectedLanguages = [preview.previousLanguage || 'unassigned', preview.newLanguage];
+  const changes = [...new Set([...affectedLanguages, ...Object.keys(before), ...Object.keys(after)])]
+    .sort()
+    .map((language) => ({
+      language,
+      previousMinutes: before[language]?.lifetimeMinutes ?? 0,
+      nextMinutes: after[language]?.lifetimeMinutes ?? 0,
+    }))
+    .filter(({ language, previousMinutes, nextMinutes }) =>
+      affectedLanguages.includes(language) || previousMinutes !== nextMinutes,
+    );
+
+  return (
+    <ul>
+      {changes.map(({ language, previousMinutes, nextMinutes }) => (
+        <li key={language}>
+          {language === 'unassigned' ? 'Unassigned language' : language}
+          {' · '}{previousMinutes.toFixed(1)} → {nextMinutes.toFixed(1)} credited minutes
+        </li>
+      ))}
+    </ul>
+  );
+}
 
 const views = {
   overview: 'Overview',
@@ -111,15 +159,20 @@ export function App() {
   const [search, setSearch] = useState('');
   const [importSource, setImportSource] = useState<ImportSourceUi>('takeout_history');
   const [rawImport, setRawImport] = useState('');
+  const [importFileName, setImportFileName] = useState('');
   const [readingImport, setReadingImport] = useState(false);
   const [pendingPayload, setPendingPayload] = useState<ImportPayload | null>(null);
   const [importPreview, setImportPreview] = useState<ImportPreview | null>(null);
+  const [pendingSubsPayload, setPendingSubsPayload] = useState<TakeoutSubscriptionsPayload | null>(null);
+  const [subsPreview, setSubsPreview] = useState<TakeoutSubscriptionsPreview | null>(null);
 
   const [tzDraft, setTzDraft] = useState('UTC');
   const [tzPreview, setTzPreview] = useState<TimeZoneChangePreview | null>(null);
   const [ruleDraft, setRuleDraft] = useState<QualificationRule | null>(null);
   const [rulePreview, setRulePreview] = useState<RuleChangePreview | null>(null);
   const [bulkPreview, setBulkPreview] = useState<BulkResolutionPreview | null>(null);
+  const [channelLangEdits, setChannelLangEdits] = useState<Record<string, string>>({});
+  const [channelPreview, setChannelPreview] = useState<ChannelLanguageChangePreview | null>(null);
 
   const [langEdits, setLangEdits] = useState<Record<string, string>>({});
   const [durEdits, setDurEdits] = useState<Record<string, string>>({});
@@ -203,6 +256,8 @@ export function App() {
   const clearImportPreview = () => {
     setPendingPayload(null);
     setImportPreview(null);
+    setPendingSubsPayload(null);
+    setSubsPreview(null);
   };
 
   const clearEditPreviews = () => {
@@ -211,6 +266,7 @@ export function App() {
     setRulePreview(null);
     setRuleDraft(null);
     setBulkPreview(null);
+    setChannelPreview(null);
   };
 
   const persistOps = async (
@@ -234,6 +290,7 @@ export function App() {
     clearEditPreviews();
     setLangEdits({});
     setDurEdits({});
+    setChannelLangEdits({});
   };
 
   const makeOp = (payload: OpEnvelope['payload']): OpEnvelope => {
@@ -260,6 +317,7 @@ export function App() {
   const handleReadImport = async (file: File) => {
     setReadingImport(true);
     setRawImport('');
+    setImportFileName(file.name);
     clearImportPreview();
     setStatusMsg('');
     try {
@@ -274,9 +332,21 @@ export function App() {
   const handlePreviewImport = () => {
     clearImportPreview();
     try {
+      if (importSource === 'takeout_subscriptions') {
+        const payload = parseTakeoutSubscriptionsCsv(rawImport, importFileName || undefined);
+        setPendingSubsPayload(payload);
+        setSubsPreview(previewTakeoutSubscriptions(state, payload));
+        setStatusMsg('');
+        return;
+      }
       let payload: ImportPayload;
       if (importSource === 'takeout_history') {
         payload = parseTakeoutHistoryJson(rawImport);
+      } else if (importSource === 'takeout_playlist' || importSource === 'takeout_likes') {
+        payload = parseTakeoutPlaylistCsv(rawImport, {
+          kind: importSource === 'takeout_likes' ? 'likes' : 'playlist',
+          scope: importFileName || undefined,
+        });
       } else if (importSource === 'youtube_api_likes' || importSource === 'youtube_api_dislikes') {
         const { parsed, items } = parseItemsEnvelope(rawImport, 'id', 'Ratings');
         const pageInfo = parsed?.pageInfo && typeof parsed.pageInfo === 'object'
@@ -318,7 +388,44 @@ export function App() {
     const imported = applyImportWithOps(state, pendingPayload, makeOp);
     await persistOps([...ops, ...imported.ops], imported.state);
     setRawImport('');
+    setImportFileName('');
     setStatusMsg(`Imported ${imported.batch.addedCount} evidence records (${imported.batch.outcome}).`);
+  };
+
+  const handleApplySubscriptions = async () => {
+    if (!pendingSubsPayload) return;
+    const res = applyTakeoutSubscriptionsWithOps(state, pendingSubsPayload, makeOp);
+    await persistOps([...ops, ...res.ops], res.state);
+    setRawImport('');
+    setImportFileName('');
+    setStatusMsg(
+      `Imported ${res.addedCount} new channel(s)${res.updatedCount ? `, updated ${res.updatedCount} title(s)` : ''}. Assign languages in Settings.`,
+    );
+  };
+
+  const handleConfirmChannelLanguage = async () => {
+    if (!channelPreview) return;
+    const nextState = applyChannelLanguageChange(
+      state,
+      channelPreview.channelId,
+      channelPreview.newLanguage,
+      channelPreview.applyToExisting,
+    );
+    const updatedChannel = nextState.channels[channelPreview.channelId];
+    if (!updatedChannel) return;
+    const baseHlc = getLatestFieldHlc(ops, 'channel', channelPreview.channelId, 'language');
+    const op = makeOp({
+      type: 'set_channel_language',
+      channel: {
+        channelId: updatedChannel.channelId,
+        language: updatedChannel.language,
+        updatedAt: updatedChannel.updatedAt,
+      },
+      applyToExisting: channelPreview.applyToExisting,
+      baseHlc,
+    });
+    await persistOps([...ops, op], nextState);
+    setStatusMsg(`Set language for ${updatedChannel.channelTitle ?? updatedChannel.channelId} to ${updatedChannel.language}.`);
   };
 
   const handlePreviewTimeZone = () => {
@@ -613,27 +720,36 @@ export function App() {
                       clearImportPreview();
                     }}>
                       <option value="takeout_history">Google Takeout Watch History JSON</option>
+                      <option value="takeout_playlist">Google Takeout Playlist CSV</option>
+                      <option value="takeout_likes">Google Takeout Liked Videos CSV</option>
+                      <option value="takeout_subscriptions">Google Takeout Subscriptions CSV</option>
                       <option value="youtube_api_likes">YouTube API Likes JSON (1,000-video cap aware)</option>
                       <option value="youtube_api_dislikes">YouTube API Dislikes JSON (1,000-video cap aware)</option>
                       <option value="public_playlist">Public Playlist JSON</option>
                       <option value="extension_history">Extension Scrape JSON</option>
                     </select>
-                    <label htmlFor="import-file">Choose a JSON file</label>
-                    <input id="import-file" type="file" accept=".json,application/json" onChange={(e) => {
-                      const file = e.currentTarget.files?.[0];
-                      e.currentTarget.value = '';
-                      if (file) void handleReadImport(file);
-                    }} />
-                    <label htmlFor="import-json">JSON contents</label>
+                    <label htmlFor="import-file">Choose a {isCsvImportSource(importSource) ? 'CSV' : 'JSON'} file</label>
+                    <input
+                      id="import-file"
+                      type="file"
+                      accept={isCsvImportSource(importSource) ? '.csv,text/csv' : '.json,application/json'}
+                      onChange={(e) => {
+                        const file = e.currentTarget.files?.[0];
+                        e.currentTarget.value = '';
+                        if (file) void handleReadImport(file);
+                      }}
+                    />
+                    <label htmlFor="import-json">{isCsvImportSource(importSource) ? 'CSV' : 'JSON'} contents</label>
                     <textarea
                       id="import-json"
                       rows={6}
                       value={rawImport}
                       onChange={(e) => {
                         setRawImport(e.target.value);
+                        setImportFileName('');
                         clearImportPreview();
                       }}
-                      placeholder="Choose a file above or paste its JSON here"
+                      placeholder={`Choose a file above or paste its ${isCsvImportSource(importSource) ? 'CSV' : 'JSON'} here`}
                     />
                     <div className="actions">
                       <button disabled={!rawImport.trim()} onClick={handlePreviewImport}>Preview import</button>
@@ -642,9 +758,25 @@ export function App() {
                           Apply Import ({importPreview.proposedAdditions.length} new, {importPreview.outcome})
                         </button>
                       )}
+                      {subsPreview && (subsPreview.newChannels.length > 0 || subsPreview.updatedTitleCount > 0) && (
+                        <button className="primary" onClick={() => runMutation(handleApplySubscriptions)}>
+                          Apply Channels ({subsPreview.newChannels.length} new{subsPreview.updatedTitleCount ? `, ${subsPreview.updatedTitleCount} updated` : ''})
+                        </button>
+                      )}
                     </div>
                   </fieldset>
                   {readingImport && <p role="status">Reading the file…</p>}
+                  {subsPreview && (
+                    <div className="notice">
+                      {subsPreview.scope} | New channels: <strong>{subsPreview.newChannels.length}</strong> | Already listed:{' '}
+                      {subsPreview.existingChannels.length} | Title updates: {subsPreview.updatedTitleCount}
+                      {subsPreview.skippedCount > 0 && <> | Skipped rows: {subsPreview.skippedCount}</>}
+                      {subsPreview.errorMessage && <p>{subsPreview.errorMessage}</p>}
+                      {(subsPreview.newChannels.length > 0 || subsPreview.updatedTitleCount > 0) && (
+                        <p><a href="#settings">Assign channel languages in Settings</a> after applying.</p>
+                      )}
+                    </div>
+                  )}
                   {importPreview && (
                     <div className="notice">
                       {importPreview.scope} | Outcome: <strong>{importPreview.outcome}</strong> | Additions:{' '}
@@ -890,6 +1022,71 @@ export function App() {
                     <h3>Recent changes</h3>
                     {undoButton}
                   </div>
+                </section>
+                <section className="panel">
+                  <h2>Channels ({Object.keys(state.channels).length})</h2>
+                  {Object.keys(state.channels).length === 0 ? (
+                    <p>No channels yet. <a href="#import">Import Takeout subscriptions.csv</a> to seed your channel list.</p>
+                  ) : (
+                    <>
+                      <p>Assign a default language to channels you study with. Per-video overrides are preserved.</p>
+                      {channelPreview && (
+                        <div className="notice">
+                          Channel <strong>{state.channels[channelPreview.channelId]?.channelTitle ?? channelPreview.channelId}</strong>:{' '}
+                          {channelPreview.previousLanguage || 'unassigned'} → <strong>{channelPreview.newLanguage}</strong> (
+                          {channelPreview.applyToExisting
+                            ? `${channelPreview.affectedVideoCount} existing video(s) updated`
+                            : 'future imports only'}
+                          , {channelPreview.preservedOverrideCount} override(s) preserved)
+                          <ChannelTotalsPreview preview={channelPreview} />
+                          <div className="actions">
+                            <button className="primary" onClick={() => runMutation(handleConfirmChannelLanguage)}>
+                              Apply channel language
+                            </button>
+                            <button onClick={() => setChannelPreview(null)}>Cancel</button>
+                          </div>
+                        </div>
+                      )}
+                      {Object.values(state.channels)
+                        .sort((a, b) => (a.channelTitle ?? a.channelId).localeCompare(b.channelTitle ?? b.channelId))
+                        .map((ch) => (
+                          <div key={ch.channelId} className="video">
+                            <strong>{ch.channelTitle ?? ch.channelId}</strong>{' '}
+                            {ch.channelTitle && <span className="muted">({ch.channelId})</span>} — Lang:{' '}
+                            {ch.language || 'unassigned'}
+                            <div className="actions">
+                              <input
+                                aria-label={`Language for ${ch.channelTitle ?? ch.channelId}`}
+                                placeholder="lang (e.g. es)"
+                                value={channelLangEdits[ch.channelId] ?? ch.language}
+                                onChange={(e) => {
+                                  setChannelLangEdits({ ...channelLangEdits, [ch.channelId]: e.target.value });
+                                  if (channelPreview?.channelId === ch.channelId) setChannelPreview(null);
+                                }}
+                              />
+                              <button
+                                onClick={() => {
+                                  const lang = (channelLangEdits[ch.channelId] ?? ch.language).trim();
+                                  if (!lang) return;
+                                  setChannelPreview(previewChannelLanguageChange(state, ch.channelId, lang, true));
+                                }}
+                              >
+                                Preview (existing + future)
+                              </button>
+                              <button
+                                onClick={() => {
+                                  const lang = (channelLangEdits[ch.channelId] ?? ch.language).trim();
+                                  if (!lang) return;
+                                  setChannelPreview(previewChannelLanguageChange(state, ch.channelId, lang, false));
+                                }}
+                              >
+                                Preview (future only)
+                              </button>
+                            </div>
+                          </div>
+                        ))}
+                    </>
+                  )}
                 </section>
                 <section className="panel">
                   <h2>Sync and backups</h2>

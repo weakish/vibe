@@ -7,7 +7,7 @@ This project implements all four evidence import methods described in `SPEC.md`.
 - **Policy risk:** The [YouTube API Developer Policies](https://developers.google.com/youtube/terms/developer-policies) and [Additional Derived Metrics Policy](https://developers.google.com/youtube/terms/derived-metrics-policy) restrict creating derived/aggregated metrics from YouTube API data, combining API data with third-party sources, and storing API metadata indefinitely beyond cache limits.
 - **What is implemented:** Core parsers and JSON import/preview flows for YouTube Data API liked/disliked video payloads (`parseYouTubeApiRatings`) and public playlists (`parsePublicPlaylist`), ISO-8601 duration parsing, and aggregation into language acquisition totals. Live OAuth token exchange / API network fetching is left unwired until an OAuth client ID is configured.
 - **Workarounds:**
-  1. **Google Takeout manual export (`takeout_history`):** User-exported personal activity files do not use the YouTube Data API.
+  1. **Google Takeout manual export (`takeout_history`, `takeout_playlist`, `takeout_likes`, and `subscriptions.csv`):** User-exported personal activity, playlist, and subscription files do not use the YouTube Data API.
   2. **User-entered / user-adjusted durations:** Users can enter or adjust credited duration locally (`setVideoCreditedDuration`), which is user-authored data rather than API-cached metadata.
   3. **Apply for Google's derived-metrics exception** before operating a public OAuth client that persists API-derived totals.
 

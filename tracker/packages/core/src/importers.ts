@@ -1,8 +1,9 @@
-import { projectLibrary } from './engine.ts';
+import { mergeChannelSubscription, projectLibrary } from './engine.ts';
 import { mergeEvidenceMetadata } from './evidence.ts';
 import type { OpEnvelope, OpPayload } from './oplog.ts';
 import { parseTimestampInfo } from './time.ts';
 import type {
+  ChannelConfig,
   DateKind,
   DurationSource,
   EvidenceEventType,
@@ -168,7 +169,6 @@ export function parseTakeoutHistoryJson(rawJson: string, scope = 'Takeout watch-
     const subtitle = entry.subtitles?.[0];
     const durationSeconds = normalizePositiveDurationSeconds(entry.durationSeconds);
     const channelUrl = typeof subtitle?.url === 'string' ? subtitle.url : '';
-    const channelIdMatch = channelUrl.match(/\/channel\/([^/?#]+)/);
     const availability: VideoAvailability = isDeleted
       ? rawTitle.toLowerCase().includes('private')
         ? 'private'
@@ -183,7 +183,7 @@ export function parseTakeoutHistoryJson(rawJson: string, scope = 'Takeout watch-
       sourceRef: scope,
       metadata: {
         title: rawTitle || resolvedId,
-        channelId: channelIdMatch?.[1],
+        channelId: extractChannelIdFromUrl(channelUrl) ?? undefined,
         channelTitle: typeof subtitle?.name === 'string' ? subtitle.name : undefined,
         durationSeconds,
         durationSource: durationSeconds ? 'page_data' : 'unknown',
@@ -203,6 +203,357 @@ export function parseTakeoutHistoryJson(rawJson: string, scope = 'Takeout watch-
         ? `Skipped ${invalidEntryCount} malformed/null Takeout history entr${invalidEntryCount === 1 ? 'y' : 'ies'}.`
         : undefined,
   };
+}
+
+// --- RFC-4180 CSV parser shared by Takeout CSV importers ---
+
+function parseCsvRows(rawCsv: string): { rows: string[][]; errorMessage?: string } {
+  const input = rawCsv.replace(/^\uFEFF/, '');
+  const rows: string[][] = [];
+  let row: string[] = [];
+  let field = '';
+  let inQuotes = false;
+  let closedQuotedField = false;
+  const malformed = () => ({
+    rows: [],
+    errorMessage: `Malformed quoted field in CSV record ${rows.length + 1}.`,
+  });
+
+  for (let i = 0; i < input.length; i += 1) {
+    const ch = input[i]!;
+    if (inQuotes) {
+      if (ch === '"') {
+        if (input[i + 1] === '"') {
+          field += '"';
+          i += 1;
+        } else {
+          inQuotes = false;
+          closedQuotedField = true;
+        }
+      } else {
+        field += ch;
+      }
+      continue;
+    }
+    if (ch === ',') {
+      row.push(field);
+      field = '';
+      closedQuotedField = false;
+    } else if (ch === '\r' || ch === '\n') {
+      if (ch === '\r' && input[i + 1] === '\n') i += 1;
+      row.push(field);
+      rows.push(row);
+      row = [];
+      field = '';
+      closedQuotedField = false;
+    } else if (closedQuotedField) {
+      return malformed();
+    } else if (ch === '"') {
+      if (field.length > 0) return malformed();
+      inQuotes = true;
+    } else {
+      field += ch;
+    }
+  }
+
+  if (inQuotes) return malformed();
+  if (field.length > 0 || row.length > 0 || closedQuotedField) {
+    row.push(field);
+    rows.push(row);
+  }
+  return { rows };
+}
+
+function normalizeCsvHeader(header: string): string {
+  return header.trim().toLowerCase().replace(/\s+/g, ' ');
+}
+
+function isBlankCsvRow(row: string[]): boolean {
+  return row.every((cell) => cell.trim() === '');
+}
+
+// --- Source 1b: Google Takeout Playlist / Liked Videos CSV ---
+
+export interface TakeoutPlaylistCsvOptions {
+  kind?: 'playlist' | 'likes';
+  scope?: string;
+}
+
+const TAKEOUT_PLAYLIST_TIMESTAMP_HEADERS = new Set([
+  'playlist video creation timestamp',
+  'video creation timestamp',
+  'time added',
+  'timestamp',
+]);
+
+export function parseTakeoutPlaylistCsv(
+  rawCsv: string,
+  options: TakeoutPlaylistCsvOptions = {},
+): ImportPayload {
+  const kind = options.kind ?? 'playlist';
+  const method: ImportMethod = kind === 'likes' ? 'takeout_likes' : 'takeout_playlist';
+  const eventType: EvidenceEventType = kind === 'likes' ? 'like' : 'playlist_addition';
+  const defaultDateKind: DateKind =
+    kind === 'likes' ? 'assumed_completion_like' : 'assumed_completion_playlist';
+  const defaultScope = kind === 'likes' ? 'Takeout Liked videos.csv' : 'Takeout playlist CSV';
+
+  const { rows: parsedRows, errorMessage } = parseCsvRows(rawCsv);
+  let headerIndex = -1;
+  let videoIdCol = -1;
+  let timestampCol = -1;
+  let detectedPlaylistId: string | undefined;
+
+  for (let i = 0; i < parsedRows.length; i += 1) {
+    const row = parsedRows[i]!;
+    if (isBlankCsvRow(row)) continue;
+    const headers = row.map(normalizeCsvHeader);
+    const idIdx = headers.indexOf('video id');
+    if (idIdx !== -1) {
+      headerIndex = i;
+      videoIdCol = idIdx;
+      timestampCol = headers.findIndex((h) => TAKEOUT_PLAYLIST_TIMESTAMP_HEADERS.has(h));
+      break;
+    }
+    const playlistIdIdx = headers.indexOf('playlist id');
+    if (playlistIdIdx !== -1 && i + 1 < parsedRows.length) {
+      const nextRow = parsedRows[i + 1]!;
+      const value = nextRow[playlistIdIdx]?.trim();
+      if (value) detectedPlaylistId = value;
+    }
+  }
+
+  const scope = options.scope?.trim() || (detectedPlaylistId ? `Takeout playlist ${detectedPlaylistId}` : defaultScope);
+  if (errorMessage || headerIndex === -1) {
+    return {
+      method,
+      scope,
+      rows: [],
+      errorMessage: errorMessage ?? 'Takeout playlist CSV must include a "Video ID" header column.',
+    };
+  }
+
+  const rows: NormalizedImportRow[] = [];
+  let invalidRowCount = 0;
+
+  for (let i = headerIndex + 1; i < parsedRows.length; i += 1) {
+    const row = parsedRows[i]!;
+    if (isBlankCsvRow(row)) continue;
+    const rawId = row[videoIdCol]?.trim() ?? '';
+    const videoId = extractYouTubeVideoId(rawId);
+    if (!videoId) {
+      invalidRowCount += 1;
+      continue;
+    }
+    const rawTimestamp = timestampCol !== -1 ? (row[timestampCol]?.trim() || null) : null;
+    rows.push({
+      videoId,
+      eventType,
+      dateKind: rawTimestamp ? defaultDateKind : 'unknown',
+      rawTimestamp,
+      sourceRef: detectedPlaylistId ?? scope,
+    });
+  }
+
+  return {
+    method,
+    scope,
+    rows,
+    errorMessage:
+      invalidRowCount > 0
+        ? `Skipped ${invalidRowCount} malformed Takeout playlist row${invalidRowCount === 1 ? '' : 's'}.`
+        : undefined,
+  };
+}
+
+// --- Source 1c: Google Takeout Subscriptions CSV ---
+
+export interface TakeoutSubscriptionChannel {
+  channelId: string;
+  channelTitle?: string;
+  channelUrl?: string;
+}
+
+export interface TakeoutSubscriptionsPayload {
+  scope: string;
+  channels: TakeoutSubscriptionChannel[];
+  skippedCount: number;
+  errorMessage?: string;
+}
+
+export interface TakeoutSubscriptionsPreview {
+  scope: string;
+  newChannels: TakeoutSubscriptionChannel[];
+  existingChannels: TakeoutSubscriptionChannel[];
+  updatedTitleCount: number;
+  skippedCount: number;
+  errorMessage?: string;
+}
+
+function extractChannelIdFromUrl(url?: string): string | null {
+  if (!url) return null;
+  const match = url.trim().match(/\/channel\/([^/?#]+)/);
+  return match?.[1] ?? null;
+}
+
+export function parseTakeoutSubscriptionsCsv(
+  rawCsv: string,
+  scope = 'Takeout subscriptions.csv',
+): TakeoutSubscriptionsPayload {
+  const { rows: parsedRows, errorMessage } = parseCsvRows(rawCsv);
+  let headerIndex = -1;
+  let idCol = -1;
+  let urlCol = -1;
+  let titleCol = -1;
+
+  for (let i = 0; i < parsedRows.length; i += 1) {
+    const row = parsedRows[i]!;
+    if (isBlankCsvRow(row)) continue;
+    const headers = row.map(normalizeCsvHeader);
+    const foundId = headers.indexOf('channel id');
+    const foundUrl = headers.indexOf('channel url');
+    if (foundId !== -1 || foundUrl !== -1) {
+      headerIndex = i;
+      idCol = foundId;
+      urlCol = foundUrl;
+      titleCol = headers.indexOf('channel title');
+      break;
+    }
+  }
+
+  if (errorMessage || headerIndex === -1) {
+    return {
+      scope,
+      channels: [],
+      skippedCount: 0,
+      errorMessage: errorMessage ?? 'Takeout subscriptions CSV must include a "Channel Id" or "Channel Url" header column.',
+    };
+  }
+
+  const byId = new Map<string, TakeoutSubscriptionChannel>();
+  let skippedCount = 0;
+
+  for (let i = headerIndex + 1; i < parsedRows.length; i += 1) {
+    const row = parsedRows[i]!;
+    if (isBlankCsvRow(row)) continue;
+    const rawUrl = urlCol !== -1 ? row[urlCol]?.trim() : undefined;
+    const rawId = idCol !== -1 ? row[idCol]?.trim() : '';
+    const channelId = rawId || extractChannelIdFromUrl(rawUrl) || '';
+    if (!channelId) {
+      skippedCount += 1;
+      continue;
+    }
+    const rawTitle = titleCol !== -1 ? row[titleCol]?.trim() : undefined;
+    const existing = byId.get(channelId);
+    if (!existing) {
+      byId.set(channelId, {
+        channelId,
+        channelTitle: rawTitle || undefined,
+        channelUrl: rawUrl || undefined,
+      });
+    } else if (!existing.channelTitle && rawTitle) {
+      existing.channelTitle = rawTitle;
+    }
+  }
+
+  return {
+    scope,
+    channels: [...byId.values()],
+    skippedCount,
+    errorMessage:
+      skippedCount > 0
+        ? `Skipped ${skippedCount} malformed Takeout subscription row${skippedCount === 1 ? '' : 's'}.`
+        : undefined,
+  };
+}
+
+function inspectTakeoutSubscriptions(
+  state: TrackerState,
+  payload: TakeoutSubscriptionsPayload,
+) {
+  const newChannels: TakeoutSubscriptionChannel[] = [];
+  const existingChannels: TakeoutSubscriptionChannel[] = [];
+  const changedChannels: Array<{ subscription: TakeoutSubscriptionChannel; existing?: ChannelConfig }> = [];
+  let updatedTitleCount = 0;
+
+  for (const ch of payload.channels) {
+    const existing = Object.hasOwn(state.channels, ch.channelId) ? state.channels[ch.channelId] : undefined;
+    if (!existing) {
+      newChannels.push(ch);
+      changedChannels.push({ subscription: ch });
+    } else {
+      existingChannels.push(ch);
+      if (ch.channelTitle && ch.channelTitle !== existing.channelTitle) {
+        updatedTitleCount += 1;
+        changedChannels.push({ subscription: ch, existing });
+      }
+    }
+  }
+
+  return {
+    preview: {
+      scope: payload.scope,
+      newChannels,
+      existingChannels,
+      updatedTitleCount,
+      skippedCount: payload.skippedCount,
+      errorMessage: payload.errorMessage,
+    },
+    changedChannels,
+  };
+}
+
+export function previewTakeoutSubscriptions(
+  state: TrackerState,
+  payload: TakeoutSubscriptionsPayload,
+): TakeoutSubscriptionsPreview {
+  return inspectTakeoutSubscriptions(state, payload).preview;
+}
+
+export function applyTakeoutSubscriptions(
+  state: TrackerState,
+  payload: TakeoutSubscriptionsPayload,
+  nowIso = new Date().toISOString(),
+): {
+  state: TrackerState;
+  preview: TakeoutSubscriptionsPreview;
+  addedCount: number;
+  updatedCount: number;
+  changedChannels: ChannelConfig[];
+} {
+  const { preview, changedChannels: changes } = inspectTakeoutSubscriptions(state, payload);
+  const changedChannels = changes.map(({ subscription: { channelId, channelTitle }, existing }) =>
+    mergeChannelSubscription({ channelId, channelTitle, updatedAt: nowIso }, existing),
+  );
+  const nextState = changedChannels.length === 0 ? state : {
+    ...state,
+    channels: {
+      ...state.channels,
+      ...Object.fromEntries(changedChannels.map((channel) => [channel.channelId, channel])),
+    },
+  };
+  return {
+    state: nextState,
+    preview,
+    addedCount: preview.newChannels.length,
+    updatedCount: preview.updatedTitleCount,
+    changedChannels,
+  };
+}
+
+export function applyTakeoutSubscriptionsWithOps(
+  state: TrackerState,
+  payload: TakeoutSubscriptionsPayload,
+  makeOp: (payload: OpPayload) => OpEnvelope,
+  nowIso = new Date().toISOString(),
+) {
+  const result = applyTakeoutSubscriptions(state, payload, nowIso);
+  const ops = result.changedChannels.map(({ channelId, channelTitle, updatedAt }) =>
+    makeOp({
+      type: 'upsert_channel_subscription',
+      subscription: { channelId, channelTitle, updatedAt },
+    }),
+  );
+  return { ...result, ops };
 }
 
 // --- Source 2: YouTube Data API (videos.list myRating=like|dislike) ---

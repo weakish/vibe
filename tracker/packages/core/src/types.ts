@@ -1,6 +1,7 @@
 export type ImportMethod =
   | 'takeout_history'
   | 'takeout_likes'
+  | 'takeout_playlist'
   | 'youtube_api_likes'
   | 'youtube_api_dislikes'
   | 'extension_history'
@@ -123,6 +124,8 @@ export interface ChannelConfig {
   language: string;
   updatedAt: string;
 }
+
+export type ChannelSubscription = Pick<ChannelConfig, 'channelId' | 'channelTitle' | 'updatedAt'>;
 
 export interface Goal {
   id: string;

@@ -12,7 +12,7 @@ A learner wants a credible estimate of time spent acquiring selected languages f
 
 Users can track selected channels or videos in selected languages across channels. For channel-based tracking, the user selects channels and assigns each a language; a video can override its channel's language. Changing a channel's language asks whether to apply it to existing videos or only future imports, and shows affected counts and totals first. Existing videos retain their languages if the user chooses future imports only; per-video overrides are never changed. The change is undoable. Each import uses one user-selected method. The user can later switch methods to add evidence or cross-check existing records:
 
-1. Manually import a YouTube history export.
+1. Manually import a Google Takeout YouTube export (watch history JSON, playlist / liked-videos CSVs, and subscriptions CSV for seeding channels).
 2. Authorize an OAuth import of liked or disliked videos through the YouTube API.
 3. Use a browser extension to read the signed-in user's history or likes.
 4. Import a dedicated public playlist.

@@ -4,7 +4,7 @@ export interface ParsedTimestamp {
   originalOffset?: string;
 }
 
-const TZ_SUFFIX_RE = /(Z|[+-]\d{2}:?\d{2})$/i;
+const TZ_SUFFIX_RE = /(Z|[+-]\d{2}:?\d{2}|\s+UTC)$/i;
 
 export function validateTimeZone(timeZone: string): boolean {
   try {
@@ -20,9 +20,12 @@ export function parseTimestampInfo(raw?: string | null): ParsedTimestamp | null 
   const trimmed = raw.trim();
   const tzMatch = trimmed.match(TZ_SUFFIX_RE);
   const hasTimeZone = Boolean(tzMatch);
-  const originalOffset = tzMatch?.[1];
+  const originalOffset = tzMatch?.[1]?.trim();
 
-  const normalized = hasTimeZone ? trimmed : `${trimmed}Z`;
+  const dateTime = tzMatch ? trimmed.slice(0, tzMatch.index).trimEnd() : trimmed;
+  const isoBase = dateTime.replace(/^(\d{4}-\d{2}-\d{2})\s+(\d{2}:\d{2})/, '$1T$2');
+  const isoOffset = originalOffset?.toUpperCase() === 'UTC' ? 'Z' : originalOffset ?? 'Z';
+  const normalized = `${isoBase}${isoOffset}`;
   const parsed = Date.parse(normalized);
   if (Number.isNaN(parsed)) {
     const fallback = Date.parse(trimmed);

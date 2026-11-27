@@ -8,22 +8,29 @@ export function TrackerGuide() {
         <p>Set up a record of your YouTube listening and tailor it to how you study.</p>
       </div>
       <section className="panel">
-        <h2>Export your YouTube watch history</h2>
+        <h2>Export your YouTube data</h2>
         <ol>
           <li>Open <a href="https://takeout.google.com/">Google Takeout</a> with the Google account you use to watch YouTube.</li>
-          <li>Deselect all products, then select <strong>YouTube and YouTube Music</strong>. Under <strong>All YouTube data included</strong>, keep <strong>history</strong> selected.</li>
-          <li>Under <strong>Multiple formats</strong>, choose <strong>JSON</strong> for history.</li>
+          <li>Deselect all products, then select <strong>YouTube and YouTube Music</strong>. Under <strong>All YouTube data included</strong>, keep <strong>history</strong>, <strong>playlists</strong>, and <strong>subscriptions</strong> selected.</li>
+          <li>Under <strong>Multiple formats</strong>, choose <strong>JSON</strong> for history. Playlists and subscriptions export as CSV.</li>
           <li>Choose <strong>Next step</strong>, create a one-time export, and download and extract the archive when it is ready.</li>
-          <li>Find <code>watch-history.json</code> in the history folder. In <a href="#import">Import</a>, select Google Takeout watch history, choose the file, and preview it before applying.</li>
+          <li>In <a href="#import">Import</a>, preview and apply the files you want:
+            <ul>
+              <li><code>history/watch-history.json</code> — choose <strong>Google Takeout Watch History JSON</strong>.</li>
+              <li><code>playlists/*.csv</code> (custom study playlists or <code>Liked videos.csv</code> when included) — choose <strong>Google Takeout Playlist CSV</strong> or <strong>Google Takeout Liked Videos CSV</strong>.</li>
+              <li><code>subscriptions/subscriptions.csv</code> — choose <strong>Google Takeout Subscriptions CSV</strong> to seed your channel list, then assign languages in <a href="#settings">Settings</a>.</li>
+            </ul>
+          </li>
         </ol>
-        <p>Check <a href="#progress">Progress</a> for time by language. In <a href="#library">Library</a>, fill in missing languages and credited minutes or exclude videos outside your study routine. Takeout entries can arrive without duration or language.</p>
+        <p>Check <a href="#progress">Progress</a> for time by language. In <a href="#library">Library</a>, fill in missing languages and credited minutes or exclude videos outside your study routine. Takeout entries arrive without duration or language.</p>
         <p><a href="https://support.google.com/accounts/answer/3024190?hl=en">Google’s export instructions</a></p>
       </section>
       <section className="panel">
         <h2>Configure your workflow</h2>
         <ul>
           <li><strong>Watch history:</strong> Import Takeout periodically to add new activity. The preview shows records that match earlier imports.</li>
-          <li><strong>Curated videos:</strong> Use a dedicated study playlist or ratings export if you prefer to mark videos yourself. Playlist addition dates can be used as estimated completion dates.</li>
+          <li><strong>Curated videos:</strong> Import Takeout playlist CSVs (works for private study playlists and avoids the 1,000-video ratings API cap), a public playlist API export, or ratings exports. Playlist addition dates can be used as estimated completion dates.</li>
+          <li><strong>Channels:</strong> Import <code>subscriptions.csv</code> from Takeout to populate your channels in <a href="#settings">Settings</a>, then assign a default language to the channels you study with.</li>
           <li><strong>Counting rules:</strong> In <a href="#settings">Settings</a>, choose your time zone for assigning videos to calendar days and decide whether disliked videos qualify. Preview the effect before applying either change.</li>
           <li><strong>Review:</strong> In <a href="#library">Library</a>, resolve conflicting dates and adjust each video’s language, credited minutes, or inclusion. Full video durations are estimates of listening time.</li>
           <li><strong>Multiple devices:</strong> Open <a href="#settings">Settings</a> for encrypted backups, relay sync, and pairing.</li>
