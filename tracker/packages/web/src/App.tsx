@@ -53,11 +53,27 @@ import {
   type YouTubeApiVideoItem,
 } from '@tracker/core';
 import { IndexedDbStorage, StaleTrackerError } from './storage.ts';
+import { TrackerGuide } from './Guide.tsx';
+import './tracker.css';
 
 const storage = new IndexedDbStorage();
 type LoadedTracker = Awaited<ReturnType<IndexedDbStorage['load']>>;
 
 type ImportSourceUi = 'takeout_history' | 'youtube_api_likes' | 'youtube_api_dislikes' | 'public_playlist' | 'extension_history';
+
+const views = {
+  overview: 'Overview',
+  progress: 'Progress',
+  library: 'Library',
+  import: 'Import',
+  settings: 'Settings',
+  guide: 'Guide',
+} as const;
+
+function currentView(): keyof typeof views {
+  const hash = window.location.hash.slice(1);
+  return Object.hasOwn(views, hash) ? hash as keyof typeof views : 'overview';
+}
 
 function parseItemsEnvelope(
   rawJson: string,
@@ -83,16 +99,19 @@ function parseItemsEnvelope(
 }
 
 export function App() {
+  const [view, setView] = useState(currentView);
   const [ops, setOps] = useState<OpEnvelope[]>([]);
   const [state, setState] = useState<TrackerState>(() => createInitialState('web-device'));
   const [identity, setIdentity] = useState<DeviceIdentity | null>(null);
   const [vault, setVault] = useState<VaultKeyBundle | null>(null);
   const [loaded, setLoaded] = useState(false);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [busy, setBusy] = useState(false);
 
   const [search, setSearch] = useState('');
   const [importSource, setImportSource] = useState<ImportSourceUi>('takeout_history');
   const [rawImport, setRawImport] = useState('');
+  const [readingImport, setReadingImport] = useState(false);
   const [pendingPayload, setPendingPayload] = useState<ImportPayload | null>(null);
   const [importPreview, setImportPreview] = useState<ImportPreview | null>(null);
 
@@ -118,6 +137,23 @@ export function App() {
   const clockRef = useRef<HlcClock>(new HlcClock('web-device'));
   const revisionRef = useRef(0);
   const busyRef = useRef(false);
+  const viewContainer = useRef<HTMLDivElement>(null);
+  const prevView = useRef(view);
+
+  useEffect(() => {
+    const navigate = () => setView(currentView());
+    window.addEventListener('hashchange', navigate);
+    return () => window.removeEventListener('hashchange', navigate);
+  }, []);
+
+  useEffect(() => {
+    document.title = `${views[view]} | Tracker`;
+    if (prevView.current !== view) {
+      prevView.current = view;
+      viewContainer.current?.focus({ preventScroll: true });
+      window.scrollTo(0, 0);
+    }
+  }, [view]);
 
   const showLoadedTracker = ({ identity, vault, ops, clock, state, revision }: LoadedTracker) => {
     clockRef.current = clock;
@@ -135,7 +171,10 @@ export function App() {
     void storage.load().then((tracker) => {
       if (active) showLoadedTracker(tracker);
     }).catch((error: Error) => {
-      if (active) setStatusMsg(`Could not open tracker data: ${error.message}`);
+      if (active) {
+        setLoadFailed(true);
+        setStatusMsg(`Could not open tracker data: ${error.message}`);
+      }
     });
     return () => { active = false; };
   }, []);
@@ -214,6 +253,23 @@ export function App() {
     [library],
   );
   const lastImport = state.importBatches.at(-1);
+  const dislikedVideosQualify = state.settings.qualificationRule.clauses.some(
+    (clause) => clause.length === 1 && clause[0] === 'dislike',
+  );
+
+  const handleReadImport = async (file: File) => {
+    setReadingImport(true);
+    setRawImport('');
+    clearImportPreview();
+    setStatusMsg('');
+    try {
+      setRawImport(await file.text());
+    } catch (error) {
+      setStatusMsg(`Could not read the import file: ${(error as Error).message}`);
+    } finally {
+      setReadingImport(false);
+    }
+  };
 
   const handlePreviewImport = () => {
     clearImportPreview();
@@ -283,11 +339,8 @@ export function App() {
   };
 
   const handlePreviewToggleDislike = () => {
-    const hasDislike = state.settings.qualificationRule.clauses.some(
-      (c) => c.length === 1 && c[0] === 'dislike',
-    );
     const nextRule: QualificationRule = {
-      clauses: hasDislike
+      clauses: dislikedVideosQualify
         ? state.settings.qualificationRule.clauses.filter((c) => !(c.length === 1 && c[0] === 'dislike'))
         : [...state.settings.qualificationRule.clauses, ['dislike']],
     };
@@ -447,351 +500,488 @@ export function App() {
     );
   };
 
+  const undoButton = (
+    <button disabled={state.undoStack.length === 0} onClick={() => runMutation(handleUndo)}>
+      Undo ({state.undoStack.length})
+    </button>
+  );
+
   return (
-    <main style={{ fontFamily: 'system-ui, sans-serif', maxWidth: 980, margin: '0 auto', padding: 24 }}>
-      <header style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-        <h1>Language Acquisition Time Tracker</h1>
-        <button disabled={!loaded || busy || state.undoStack.length === 0} onClick={() => runMutation(handleUndo)}>
-          Undo ({state.undoStack.length})
-        </button>
+    <>
+      <header className="site-header">
+        <div className="shell header-content">
+          <a className="wordmark" href="#overview">Tracker</a>
+          <nav aria-label="Tracker">
+            {Object.entries(views).map(([key, label]) => (
+              <a key={key} href={`#${key}`} aria-current={view === key ? 'page' : undefined}>{label}</a>
+            ))}
+          </nav>
+        </div>
       </header>
-
-      <p style={{ color: '#555' }}>
-        Sync mode: <strong>{state.syncStatus.mode}</strong> | Ops: {ops.length} | Active time zone:{' '}
-        <strong>{state.settings.timeZone}</strong>. Full video durations are estimates unless user-adjusted.
-      </p>
-      <p>
-        Pending changes: {state.syncStatus.pendingChanges} · Last sync attempt: {state.syncStatus.lastAttemptAt ?? 'Never'} · Last successful sync:{' '}
-        {state.syncStatus.lastSuccessAt ?? 'Never'}
-      </p>
-      {state.syncStatus.lastError && state.syncStatus.lastError !== statusMsg && <p>{state.syncStatus.lastError}</p>}
-      {statusMsg && <p role="status" style={{ background: '#eef', padding: 8 }}>{statusMsg}</p>}
-      {state.notifications.length > 0 && (
-        <div role="alert" style={{ background: '#fff3cd', border: '1px solid #f0ad4e', padding: 8, marginBottom: 12 }}>
-          <strong>Vault Notifications:</strong>
-          {state.notifications.map((n) => (
-            <div key={n.id}>
-              [{n.occurredAt}] {n.message}
-            </div>
-          ))}
-        </div>
-      )}
-
-      <fieldset disabled={!loaded || busy} style={{ border: 0, margin: 0, padding: 0, minWidth: 0 }}>
-      <section style={{ marginTop: 20 }}>
-        <h2>Totals by Language &amp; Settings</h2>
-        <div style={{ display: 'flex', gap: 8, marginBottom: 8, flexWrap: 'wrap' }}>
-          <input value={tzDraft} onChange={(e) => {
-            setTzDraft(e.target.value);
-            setTzPreview(null);
-          }} placeholder="IANA Time Zone" />
-          <button onClick={handlePreviewTimeZone}>Preview Time Zone</button>
-          {tzPreview && (
-            <button onClick={() => runMutation(handleConfirmTimeZone)}>
-              Confirm {tzPreview.nextTimeZone} ({tzPreview.changedDayVideoIds.length} dates shift)
-            </button>
-          )}
-          <button onClick={handlePreviewToggleDislike}>Preview Toggle Dislike Qualification</button>
-          {rulePreview && (
-            <button onClick={() => runMutation(handleConfirmRule)}>
-              Confirm Rule (+{rulePreview.newlyCounted} / -{rulePreview.noLongerCounted})
-            </button>
-          )}
-        </div>
-        {Object.values(totals.byLanguage).length === 0 ? (
-          <p>No videos imported yet.</p>
-        ) : (
-          Object.values(totals.byLanguage).map((lang) => (
-            <div key={lang.language} style={{ border: '1px solid #ddd', padding: 10, marginBottom: 6 }}>
-              <strong>{lang.language}</strong> — Lifetime: {lang.lifetimeMinutes.toFixed(1)} min
-              (Undated: {lang.undatedMinutes.toFixed(1)} min) | Counted: {lang.countedVideos} |
-              Pending review: {lang.pendingReviewVideos} | Evidence-only: {lang.evidenceOnlyVideos} |
-              Excluded: {lang.excludedVideos}
-            </div>
-          ))
-        )}
-      </section>
-
-      <section style={{ marginTop: 20 }}>
-        <h2>Import &amp; Preview</h2>
-        {lastImport && <p>Last import {lastImport.startedAt} · {lastImport.scope} · {lastImport.outcome}</p>}
-        <select value={importSource} onChange={(e) => {
-          setImportSource(e.target.value as ImportSourceUi);
-          clearImportPreview();
-        }}>
-          <option value="takeout_history">Google Takeout Watch History JSON</option>
-          <option value="youtube_api_likes">YouTube API Likes JSON (1,000-video cap aware)</option>
-          <option value="youtube_api_dislikes">YouTube API Dislikes JSON (1,000-video cap aware)</option>
-          <option value="public_playlist">Public Playlist JSON</option>
-          <option value="extension_history">Extension Scrape JSON</option>
-        </select>
-        <textarea
-          rows={4}
-          style={{ width: '100%', marginTop: 6 }}
-          value={rawImport}
-          onChange={(e) => {
-            setRawImport(e.target.value);
-            clearImportPreview();
-          }}
-          placeholder="Paste JSON payload for selected import source..."
-        />
-        <div style={{ marginTop: 6 }}>
-          <button onClick={handlePreviewImport}>Preview Import</button>
-          {importPreview && (
-            <button style={{ marginLeft: 8 }} onClick={() => runMutation(handleApplyImport)}>
-              Apply Import ({importPreview.proposedAdditions.length} new, {importPreview.outcome})
-            </button>
-          )}
-        </div>
-        {importPreview && (
-          <div style={{ background: '#f8f8f8', padding: 10, marginTop: 8 }}>
-            {importPreview.scope} | Outcome: <strong>{importPreview.outcome}</strong> | Additions:{' '}
-            {importPreview.proposedAdditions.length} | Matches: {importPreview.matches.length} |
-            Conflicts: {importPreview.potentialConflictVideoIds.length} | Problems:{' '}
-            {importPreview.problems.length} | Excluded: {importPreview.excludedVideoIds.length}
-            {importPreview.problems.length > 0 && (
-              <details>
-                <summary>Import problems</summary>
-                <ul>
-                  {importPreview.problems.map((problem, index) => <li key={index}>{problem.message}</li>)}
-                </ul>
-              </details>
-            )}
-          </div>
-        )}
-      </section>
-
-      {pendingReview.length > 0 && (
-        <section style={{ marginTop: 20 }}>
-          <h2>Conflict Review Queue ({pendingReview.length})</h2>
-          <button onClick={() => {
-            setBulkPreview(previewBulkConflictResolution(
-              state,
-              pendingReview.map((item) => item.videoId),
-              'earliest_eligible_date',
-            ));
-          }}>
-            Preview Bulk Resolution (Earliest Eligible Date)
-          </button>
-          {bulkPreview && (
-            <div>
-              <p>{bulkPreview.affectedCount} can be resolved. {bulkPreview.exceptions.length} will remain in review.</p>
-              {bulkPreview.exceptions.map(({ videoId, reason }) => (
-                <p key={videoId}>{videoId} · {reason}</p>
-              ))}
-              <button
-                disabled={bulkPreview.affectedCount === 0}
-                onClick={() => runMutation(handleConfirmBulkResolution)}
-              >
-                Confirm Bulk Resolution
-              </button>
-            </div>
-          )}
-          {pendingReview.map((item) => (
-            <div key={item.videoId} style={{ border: '1px solid #f0ad4e', padding: 8, marginTop: 8 }}>
-              <strong>{item.title}</strong>
-              <div>
-                {item.dateConflict?.candidates.map((c) => (
-                  <button
-                    key={c.evidenceId}
-                    style={{ marginRight: 6 }}
-                    onClick={() => runMutation(async () => {
-                      const next = assignVideoDate(state, item.videoId, c.day, 'manual');
-                      const op = makeOp({
-                        type: 'set_video_date_resolution',
-                        videoId: item.videoId,
-                        resolution: next.videoOverrides[item.videoId]?.dateResolution ?? null,
-                        baseHlc: getLatestFieldHlc(ops, 'video', item.videoId, 'dateResolution'),
-                      });
-                      await persistOps([...ops, op], next);
-                    })}
-                  >
-                    Use {c.day} ({c.eventType}{c.isAssumed ? ', assumed' : ''})
-                  </button>
-                ))}
+      <main className="shell">
+        <div role="status" className="feedback">{statusMsg || (!loaded ? 'Opening tracker data…' : '')}</div>
+        {state.notifications.length > 0 && (
+          <div role="alert" className="notice">
+            <strong>Vault notifications</strong>
+            {state.notifications.map((n) => (
+              <div key={n.id}>
+                [{n.occurredAt}] {n.message}
               </div>
-            </div>
-          ))}
-        </section>
-      )}
-
-      <section style={{ marginTop: 20 }}>
-        <h2>Library ({library.length})</h2>
-        <input
-          value={search}
-          onChange={(e) => {
-            setSearch(e.target.value);
-            setBulkPreview(null);
-          }}
-          placeholder="Search title, channel, language, video ID..."
-          style={{ width: '100%', marginBottom: 8 }}
-        />
-        {library.map((item) => (
-          <div key={item.videoId} style={{ borderBottom: '1px solid #eee', padding: '8px 0' }}>
-            <strong>{item.title}</strong> ({item.status}) — Lang: {item.language ?? 'unknown'}
-            {item.languageUncertain ? ' (uncertain)' : ''} | Duration:{' '}
-            {item.creditedDurationSeconds !== null ? `${Math.round(item.creditedDurationSeconds / 60)}m` : 'unavailable'}{' '}
-            [{item.durationLabel}] | Day: {item.attributedDay ?? 'undated'} [{item.dateLabel}]
-            {item.dateUncertain ? ' (uncertain)' : ''}
-            <div style={{ marginTop: 4, display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-              <input
-                style={{ width: 64 }}
-                placeholder="lang"
-                value={langEdits[item.videoId] ?? item.language ?? ''}
-                onChange={(e) => setLangEdits({ ...langEdits, [item.videoId]: e.target.value })}
-              />
-              <button
-                onClick={() => runMutation(async () => {
-                  const lang = (langEdits[item.videoId] ?? '').trim();
-                  if (!lang) return;
-                  const next = setVideoLanguageOverride(state, item.videoId, lang);
-                  const baseHlc = getLatestFieldHlc(ops, 'video', item.videoId, 'language');
-                  await persistOps(
-                    [...ops, makeOp({ type: 'set_video_language', videoId: item.videoId, language: lang, baseHlc })],
-                    next,
-                  );
-                })}
-              >
-                Save Lang
-              </button>
-              <input
-                style={{ width: 72 }}
-                type="number"
-                placeholder="min"
-                value={durEdits[item.videoId] ?? (item.creditedDurationSeconds !== null ? String(Math.round(item.creditedDurationSeconds / 60)) : '')}
-                onChange={(e) => setDurEdits({ ...durEdits, [item.videoId]: e.target.value })}
-              />
-              <button
-                onClick={() => runMutation(async () => {
-                  const input = durEdits[item.videoId]?.trim();
-                  if (!input) return;
-                  const mins = Number(input);
-                  if (!Number.isFinite(mins) || mins < 0) return;
-                  const secs = Math.round(mins * 60);
-                  const next = setVideoCreditedDuration(state, item.videoId, secs);
-                  const baseHlc = getLatestFieldHlc(ops, 'video', item.videoId, 'creditedDurationSeconds');
-                  await persistOps(
-                    [...ops, makeOp({ type: 'set_video_duration', videoId: item.videoId, durationSeconds: secs, baseHlc })],
-                    next,
-                  );
-                })}
-              >
-                Save Min
-              </button>
-              <button
-                onClick={() => runMutation(async () => {
-                  const excluded = !item.excluded;
-                  const next = setVideoExcluded(state, item.videoId, excluded);
-                  const baseHlc = getLatestFieldHlc(ops, 'video', item.videoId, 'excluded');
-                  await persistOps(
-                    [...ops, makeOp({ type: 'set_video_excluded', videoId: item.videoId, excluded, tombstone: true, baseHlc })],
-                    next,
-                  );
-                })}
-              >
-                {item.excluded ? 'Restore' : 'Exclude'}
-              </button>
-              <input
-                style={{ width: 100, marginLeft: 6 }}
-                placeholder="YYYY-MM-DD"
-                value={dateEdits[item.videoId] ?? ''}
-                onChange={(e) => setDateEdits({ ...dateEdits, [item.videoId]: e.target.value })}
-              />
-              <button
-                onClick={() => runMutation(async () => {
-                  const day = (dateEdits[item.videoId] ?? '').trim();
-                  if (!day) return;
-                  const next = assignVideoDate(state, item.videoId, day, 'manual');
-                  const baseHlc = getLatestFieldHlc(ops, 'video', item.videoId, 'dateResolution');
-                  await persistOps(
-                    [...ops, makeOp({
-                      type: 'set_video_date_resolution',
-                      videoId: item.videoId,
-                      resolution: next.videoOverrides[item.videoId]?.dateResolution ?? null,
-                      baseHlc,
-                    })],
-                    next,
-                  );
-                  setDateEdits({ ...dateEdits, [item.videoId]: '' });
-                })}
-              >
-                Set Date
-              </button>
-            </div>
+            ))}
           </div>
-        ))}
-      </section>
+        )}
+        <div tabIndex={-1} ref={viewContainer} className="view">
+          {view === 'overview' && (
+            <>
+              <div className="hero">
+                <h1>Track your language immersion</h1>
+                <p>Turn your YouTube viewing into a record of time spent listening. See how much input you’re getting in each language and correct estimates to reflect what you actually watched.</p>
+                <div className="actions">
+                  <a className="button primary" href="#progress">View progress</a>
+                  <a className="button" href="#import">Import YouTube history</a>
+                </div>
+              </div>
+              <section className="overview-section">
+                <h2>Get started</h2>
+                <div className="card-grid">
+                  <article className="panel">
+                    <h3><a href="#guide">Export your history</a></h3>
+                    <p>Get your watch history from Google Takeout and preview the records before adding them.</p>
+                  </article>
+                  <article className="panel">
+                    <h3><a href="#library">Review your videos</a></h3>
+                    <p>Find videos, fill in missing languages or durations, and choose which videos to exclude.</p>
+                  </article>
+                  <article className="panel">
+                    <h3><a href="#settings">Set your counting rules</a></h3>
+                    <p>Choose the time zone for your daily log and decide if disliked videos should count.</p>
+                  </article>
+                </div>
+              </section>
+              <p className="muted">Tracker stores your records in this browser. Encrypted sync and backups are available in Settings.</p>
+            </>
+          )}
+          {view === 'guide' && <TrackerGuide />}
 
-      <section style={{ marginTop: 20 }}>
-        <h2>E2EE Relay Sync &amp; Encrypted Backup (Merge Restore)</h2>
-        <div style={{ display: 'flex', gap: 8, marginBottom: 10 }}>
-          <input value={relayUrl} onChange={(e) => setRelayUrl(e.target.value)} placeholder="Relay URL" />
-          <button onClick={() => runMutation(handleSyncRelay)}>Sync via E2EE Relay</button>
+          <fieldset className="workspace" disabled={!loaded || busy}>
+            {view === 'progress' && (
+              <section>
+                <div className="page-intro">
+                  <h1>Progress</h1>
+                  <p>See your credited listening time by language. Full video durations are estimates until you adjust them.</p>
+                </div>
+                {Object.values(totals.byLanguage).length === 0 ? (
+                  <div className="panel">
+                    <h2>{loaded ? 'Your first import starts the log' : loadFailed ? 'Could not open tracker data' : 'Loading progress'}</h2>
+                    {loaded && <p><a href="#import">Import your history</a> to start tracking listening time.</p>}
+                  </div>
+                ) : (
+                  <div className="card-grid">
+                    {Object.values(totals.byLanguage).map((lang) => (
+                      <article key={lang.language} className="panel language-card">
+                        <h2>{lang.language === 'unassigned' ? 'Unassigned language' : lang.language}</h2>
+                        <p className="metric"><strong>{lang.lifetimeMinutes.toFixed(1)}</strong> min credited</p>
+                        <dl>
+                          <dt>Undated minutes</dt><dd>{lang.undatedMinutes.toFixed(1)}</dd>
+                          <dt>Counted videos</dt><dd>{lang.countedVideos}</dd>
+                          <dt>Missing durations</dt><dd>{lang.unknownDurationCountedVideos}</dd>
+                          <dt>Pending review</dt><dd>{lang.pendingReviewVideos}</dd>
+                          <dt>Evidence only</dt><dd>{lang.evidenceOnlyVideos}</dd>
+                          <dt>Excluded</dt><dd>{lang.excludedVideos}</dd>
+                        </dl>
+                      </article>
+                    ))}
+                  </div>
+                )}
+                <p><a href="#library">Open the video library</a></p>
+              </section>
+            )}
+
+            {view === 'import' && (
+              <>
+                <div className="page-intro">
+                  <h1>Import</h1>
+                  <p>Add records to your library and inspect the proposed changes before saving them. <a href="#guide">Find export instructions</a>.</p>
+                </div>
+                <section className="panel">
+                  <h2>Choose a source</h2>
+                  {lastImport && <p>Last import {lastImport.startedAt} · {lastImport.scope} · {lastImport.outcome}</p>}
+                  <fieldset className="workspace import-form" disabled={readingImport}>
+                    <label htmlFor="import-source">Source</label>
+                    <select id="import-source" value={importSource} onChange={(e) => {
+                      setImportSource(e.target.value as ImportSourceUi);
+                      clearImportPreview();
+                    }}>
+                      <option value="takeout_history">Google Takeout Watch History JSON</option>
+                      <option value="youtube_api_likes">YouTube API Likes JSON (1,000-video cap aware)</option>
+                      <option value="youtube_api_dislikes">YouTube API Dislikes JSON (1,000-video cap aware)</option>
+                      <option value="public_playlist">Public Playlist JSON</option>
+                      <option value="extension_history">Extension Scrape JSON</option>
+                    </select>
+                    <label htmlFor="import-file">Choose a JSON file</label>
+                    <input id="import-file" type="file" accept=".json,application/json" onChange={(e) => {
+                      const file = e.currentTarget.files?.[0];
+                      e.currentTarget.value = '';
+                      if (file) void handleReadImport(file);
+                    }} />
+                    <label htmlFor="import-json">JSON contents</label>
+                    <textarea
+                      id="import-json"
+                      rows={6}
+                      value={rawImport}
+                      onChange={(e) => {
+                        setRawImport(e.target.value);
+                        clearImportPreview();
+                      }}
+                      placeholder="Choose a file above or paste its JSON here"
+                    />
+                    <div className="actions">
+                      <button disabled={!rawImport.trim()} onClick={handlePreviewImport}>Preview import</button>
+                      {importPreview && (
+                        <button className="primary" onClick={() => runMutation(handleApplyImport)}>
+                          Apply Import ({importPreview.proposedAdditions.length} new, {importPreview.outcome})
+                        </button>
+                      )}
+                    </div>
+                  </fieldset>
+                  {readingImport && <p role="status">Reading the file…</p>}
+                  {importPreview && (
+                    <div className="notice">
+                      {importPreview.scope} | Outcome: <strong>{importPreview.outcome}</strong> | Additions:{' '}
+                      {importPreview.proposedAdditions.length} | Matches: {importPreview.matches.length} |
+                      Conflicts: {importPreview.potentialConflictVideoIds.length} | Problems:{' '}
+                      {importPreview.problems.length} | Excluded: {importPreview.excludedVideoIds.length}
+                      {importPreview.problems.length > 0 && (
+                        <details>
+                          <summary>Import problems</summary>
+                          <ul>
+                            {importPreview.problems.map((problem, index) => <li key={index}>{problem.message}</li>)}
+                          </ul>
+                        </details>
+                      )}
+                    </div>
+                  )}
+                  <p><a href="#library">Open the video library</a></p>
+                </section>
+              </>
+            )}
+
+            {view === 'library' && (
+              <>
+                <div className="page-intro">
+                  <h1>Library</h1>
+                  <p>Search your imported videos, review conflicting dates, or edit how a video counts.</p>
+                </div>
+                {pendingReview.length > 0 && (
+                  <section className="panel">
+                    <h2>Conflict Review Queue ({pendingReview.length})</h2>
+                    <button onClick={() => {
+                      setBulkPreview(previewBulkConflictResolution(
+                        state,
+                        pendingReview.map((item) => item.videoId),
+                        'earliest_eligible_date',
+                      ));
+                    }}>
+                      Preview Bulk Resolution (Earliest Eligible Date)
+                    </button>
+                    {bulkPreview && (
+                      <div>
+                        <p>{bulkPreview.affectedCount} can be resolved. {bulkPreview.exceptions.length} will remain in review.</p>
+                        {bulkPreview.exceptions.map(({ videoId, reason }) => (
+                          <p key={videoId}>{videoId} · {reason}</p>
+                        ))}
+                        <button
+                          disabled={bulkPreview.affectedCount === 0}
+                          onClick={() => runMutation(handleConfirmBulkResolution)}
+                        >
+                          Confirm Bulk Resolution
+                        </button>
+                      </div>
+                    )}
+                    {pendingReview.map((item) => (
+                      <div key={item.videoId} className="review-item">
+                        <strong>{item.title}</strong>
+                        <div className="actions">
+                          {item.dateConflict?.candidates.map((c) => (
+                            <button
+                              key={c.evidenceId}
+                              onClick={() => runMutation(async () => {
+                                const next = assignVideoDate(state, item.videoId, c.day, 'manual');
+                                const op = makeOp({
+                                  type: 'set_video_date_resolution',
+                                  videoId: item.videoId,
+                                  resolution: next.videoOverrides[item.videoId]?.dateResolution ?? null,
+                                  baseHlc: getLatestFieldHlc(ops, 'video', item.videoId, 'dateResolution'),
+                                });
+                                await persistOps([...ops, op], next);
+                              })}
+                            >
+                              Use {c.day} ({c.eventType}{c.isAssumed ? ', assumed' : ''})
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    ))}
+                  </section>
+                )}
+
+                <section className="panel">
+                  <div className="section-heading">
+                    <h2>Videos ({library.length})</h2>
+                    {undoButton}
+                  </div>
+                  <label htmlFor="library-search">Search videos</label>
+                  <input
+                    id="library-search"
+                    type="search"
+                    className="full-width"
+                    value={search}
+                    onChange={(e) => {
+                      setSearch(e.target.value);
+                      setBulkPreview(null);
+                    }}
+                    placeholder="Search title, channel, language, video ID..."
+                  />
+                  {loaded && library.length === 0 && (
+                    search.trim()
+                      ? <p>No videos match your search.</p>
+                      : <p><a href="#import">Import videos</a> to build your library.</p>
+                  )}
+                  {library.map((item) => (
+                    <article key={item.videoId} className="video">
+                      <strong>{item.title}</strong> ({item.status}) — Lang: {item.language ?? 'unknown'}
+                      {item.languageUncertain ? ' (uncertain)' : ''} | Duration:{' '}
+                      {item.creditedDurationSeconds !== null ? `${Math.round(item.creditedDurationSeconds / 60)}m` : 'unavailable'}{' '}
+                      [{item.durationLabel}] | Day: {item.attributedDay ?? 'undated'} [{item.dateLabel}]
+                      {item.dateUncertain ? ' (uncertain)' : ''}
+                      <details>
+                        <summary>Edit video</summary>
+                        <div className="actions">
+                          <input
+                            aria-label="Language"
+                            placeholder="lang"
+                            value={langEdits[item.videoId] ?? item.language ?? ''}
+                            onChange={(e) => setLangEdits({ ...langEdits, [item.videoId]: e.target.value })}
+                          />
+                          <button
+                            onClick={() => runMutation(async () => {
+                              const lang = (langEdits[item.videoId] ?? '').trim();
+                              if (!lang) return;
+                              const next = setVideoLanguageOverride(state, item.videoId, lang);
+                              const baseHlc = getLatestFieldHlc(ops, 'video', item.videoId, 'language');
+                              await persistOps(
+                                [...ops, makeOp({ type: 'set_video_language', videoId: item.videoId, language: lang, baseHlc })],
+                                next,
+                              );
+                            })}
+                          >
+                            Save language
+                          </button>
+                          <input
+                            type="number"
+                            aria-label="Credited minutes"
+                            placeholder="min"
+                            value={durEdits[item.videoId] ?? (item.creditedDurationSeconds !== null ? String(Math.round(item.creditedDurationSeconds / 60)) : '')}
+                            onChange={(e) => setDurEdits({ ...durEdits, [item.videoId]: e.target.value })}
+                          />
+                          <button
+                            onClick={() => runMutation(async () => {
+                              const input = durEdits[item.videoId]?.trim();
+                              if (!input) return;
+                              const mins = Number(input);
+                              if (!Number.isFinite(mins) || mins < 0) return;
+                              const secs = Math.round(mins * 60);
+                              const next = setVideoCreditedDuration(state, item.videoId, secs);
+                              const baseHlc = getLatestFieldHlc(ops, 'video', item.videoId, 'creditedDurationSeconds');
+                              await persistOps(
+                                [...ops, makeOp({ type: 'set_video_duration', videoId: item.videoId, durationSeconds: secs, baseHlc })],
+                                next,
+                              );
+                            })}
+                          >
+                            Save minutes
+                          </button>
+                          <button
+                            onClick={() => runMutation(async () => {
+                              const excluded = !item.excluded;
+                              const next = setVideoExcluded(state, item.videoId, excluded);
+                              const baseHlc = getLatestFieldHlc(ops, 'video', item.videoId, 'excluded');
+                              await persistOps(
+                                [...ops, makeOp({ type: 'set_video_excluded', videoId: item.videoId, excluded, tombstone: true, baseHlc })],
+                                next,
+                              );
+                            })}
+                          >
+                            {item.excluded ? 'Restore' : 'Exclude'}
+                          </button>
+                          <input
+                            aria-label="Credited date (YYYY-MM-DD)"
+                            placeholder="YYYY-MM-DD"
+                            value={dateEdits[item.videoId] ?? ''}
+                            onChange={(e) => setDateEdits({ ...dateEdits, [item.videoId]: e.target.value })}
+                          />
+                          <button
+                            onClick={() => runMutation(async () => {
+                              const day = (dateEdits[item.videoId] ?? '').trim();
+                              if (!day) return;
+                              const next = assignVideoDate(state, item.videoId, day, 'manual');
+                              const baseHlc = getLatestFieldHlc(ops, 'video', item.videoId, 'dateResolution');
+                              await persistOps(
+                                [...ops, makeOp({
+                                  type: 'set_video_date_resolution',
+                                  videoId: item.videoId,
+                                  resolution: next.videoOverrides[item.videoId]?.dateResolution ?? null,
+                                  baseHlc,
+                                })],
+                                next,
+                              );
+                              setDateEdits({ ...dateEdits, [item.videoId]: '' });
+                            })}
+                          >
+                            Set Date
+                          </button>
+                        </div>
+                      </details>
+                    </article>
+                  ))}
+                </section>
+              </>
+            )}
+
+            {view === 'settings' && (
+              <>
+                <div className="page-intro">
+                  <h1>Settings</h1>
+                  <p>Set how Tracker counts your listening and manage data on other devices.</p>
+                </div>
+                <section className="panel">
+                  <h2>Counting rules</h2>
+                  <div className="setting">
+                    <label htmlFor="time-zone">Time zone</label>
+                    <p>Tracker uses <strong>{state.settings.timeZone}</strong> to group activity by day. Enter an IANA time zone such as <code>America/Toronto</code>.</p>
+                    <div className="actions">
+                      <input id="time-zone" value={tzDraft} onChange={(e) => {
+                        setTzDraft(e.target.value);
+                        setTzPreview(null);
+                      }} />
+                      <button onClick={handlePreviewTimeZone}>Preview time zone change</button>
+                      {tzPreview && (
+                        <button className="primary" onClick={() => runMutation(handleConfirmTimeZone)}>
+                          Apply {tzPreview.nextTimeZone} ({tzPreview.changedDayVideoIds.length} dates shift)
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                  <div className="setting">
+                    <h3>Disliked videos</h3>
+                    <p>Dislikes {dislikedVideosQualify ? 'can qualify' : 'are kept as evidence only'} on their own.</p>
+                    <div className="actions">
+                      <button onClick={handlePreviewToggleDislike}>
+                        Preview {dislikedVideosQualify ? 'excluding' : 'counting'} dislikes
+                      </button>
+                      {rulePreview && (
+                        <button className="primary" onClick={() => runMutation(handleConfirmRule)}>
+                          Apply rule (+{rulePreview.newlyCounted} / −{rulePreview.noLongerCounted} counted)
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                  <div className="setting">
+                    <h3>Recent changes</h3>
+                    {undoButton}
+                  </div>
+                </section>
+                <section className="panel">
+                  <h2>Sync and backups</h2>
+                  <details>
+                    <summary>Encrypted relay sync</summary>
+                    <p>Use the same relay URL on each paired device. The relay can hold encrypted changes while other devices are offline.</p>
+                    <p>Sync mode: {state.syncStatus.mode} · Operations: {ops.length} · Pending changes: {state.syncStatus.pendingChanges}</p>
+                    <p>Last attempt: {state.syncStatus.lastAttemptAt ?? 'Never'} · Last successful sync: {state.syncStatus.lastSuccessAt ?? 'Never'}</p>
+                    {state.syncStatus.lastError && state.syncStatus.lastError !== statusMsg && <p>{state.syncStatus.lastError}</p>}
+                    <label htmlFor="relay-url">Relay URL</label>
+                    <div className="actions">
+                      <input id="relay-url" value={relayUrl} onChange={(e) => setRelayUrl(e.target.value)} />
+                      <button onClick={() => runMutation(handleSyncRelay)}>Sync via E2EE Relay</button>
+                      <button onClick={() => runMutation(handleDirectSync)}>Sync While Both Devices Are Online</button>
+                    </div>
+                  </details>
+                  <details>
+                    <summary>Encrypted backup</summary>
+                    <p>Export an encrypted copy of the tracker or restore a previously exported backup and merge it with this browser’s data.</p>
+                    <label htmlFor="backup-passphrase">Backup passphrase (at least six characters)</label>
+                    <input
+                      id="backup-passphrase"
+                      type="password"
+                      value={backupPassphrase}
+                      onChange={(e) => setBackupPassphrase(e.target.value)}
+                    />
+                    <div className="actions">
+                      <button onClick={handleExportBackup}>
+                        Export Encrypted Backup
+                      </button>
+                      <button onClick={() => runMutation(handleRestoreMergeBackup)}>
+                        Restore &amp; Merge Backup
+                      </button>
+                    </div>
+                    <label htmlFor="backup-json">Encrypted backup JSON</label>
+                    <textarea
+                      id="backup-json"
+                      rows={3}
+                      value={backupJson}
+                      onChange={(e) => setBackupJson(e.target.value)}
+                    />
+                  </details>
+                  <details>
+                    <summary>Pair another device</summary>
+                    <p>On the joining device, create a pairing request. Copy it to the device sharing its vault.</p>
+                    <div className="actions">
+                      <button onClick={() => runMutation(handleCreatePairingRequest)}>Create Pairing Request</button>
+                    </div>
+                    <textarea
+                      rows={2}
+                      aria-label="Pairing request JSON"
+                      value={pairingRequestJson}
+                      onChange={(e) => setPairingRequestJson(e.target.value)}
+                      placeholder="Pairing request JSON"
+                    />
+                    <p>Create an offer on the sharing device. Copy it to the joining device and check the code.</p>
+                    <div className="actions">
+                      <button onClick={() => runMutation(handleCreatePairingOffer)}>Create Pairing Offer</button>
+                      <button onClick={() => runMutation(handleCheckPairingOffer)}>Check Pairing Code</button>
+                    </div>
+                    <textarea
+                      rows={2}
+                      aria-label="Pairing offer JSON"
+                      value={pairingOfferJson}
+                      onChange={(e) => setPairingOfferJson(e.target.value)}
+                      placeholder="Pairing offer JSON"
+                    />
+                    <p>Compare and confirm the code on both devices. Create the key transfer on the sharing device, then copy and accept it on the joining device.</p>
+                    <div className="actions">
+                      <input
+                        placeholder="Confirm six-digit code"
+                        aria-label="Confirm six-digit code"
+                        value={sasConfirmInput}
+                        onChange={(e) => setSasConfirmInput(e.target.value)}
+                      />
+                      <button onClick={() => runMutation(handleCreateKeyTransfer)}>Create Key Transfer</button>
+                      <button onClick={() => runMutation(handleAcceptKeyTransfer)}>Accept Key Transfer</button>
+                    </div>
+                    <textarea
+                      rows={2}
+                      aria-label="Encrypted key transfer JSON"
+                      value={keyTransferJson}
+                      onChange={(e) => setKeyTransferJson(e.target.value)}
+                      placeholder="Encrypted key transfer JSON"
+                    />
+                  </details>
+                </section>
+              </>
+            )}
+          </fieldset>
         </div>
-        <input
-          type="password"
-          value={backupPassphrase}
-          onChange={(e) => setBackupPassphrase(e.target.value)}
-          placeholder="Backup passphrase (min 6 chars)"
-        />
-        <button style={{ marginLeft: 8 }} onClick={handleExportBackup}>
-          Export Encrypted Backup
-        </button>
-        <button style={{ marginLeft: 8 }} onClick={() => runMutation(handleRestoreMergeBackup)}>
-          Restore &amp; Merge Backup
-        </button>
-        <textarea
-          rows={3}
-          style={{ width: '100%', marginTop: 8 }}
-          value={backupJson}
-          onChange={(e) => setBackupJson(e.target.value)}
-          placeholder="Encrypted backup JSON..."
-        />
-      </section>
-
-      <section style={{ marginTop: 20 }}>
-        <h2>Device Pairing and Live Relay Sync</h2>
-        <button onClick={() => runMutation(handleDirectSync)}>Sync While Both Devices Are Online</button>
-        <p>On the joining device, create a pairing request. Copy it to the device sharing its vault.</p>
-        <button onClick={() => runMutation(handleCreatePairingRequest)}>Create Pairing Request</button>
-        <textarea
-          rows={2}
-          style={{ width: '100%' }}
-          aria-label="Pairing request JSON"
-          value={pairingRequestJson}
-          onChange={(e) => setPairingRequestJson(e.target.value)}
-          placeholder="Pairing request JSON"
-        />
-        <p>Create an offer on the sharing device. Copy it to the joining device and check the code.</p>
-        <button onClick={() => runMutation(handleCreatePairingOffer)}>Create Pairing Offer</button>
-        <button onClick={() => runMutation(handleCheckPairingOffer)}>Check Pairing Code</button>
-        <textarea
-          rows={2}
-          style={{ width: '100%' }}
-          aria-label="Pairing offer JSON"
-          value={pairingOfferJson}
-          onChange={(e) => setPairingOfferJson(e.target.value)}
-          placeholder="Pairing offer JSON"
-        />
-        <p>Compare and confirm the code on both devices. Create the key transfer on the sharing device, then copy and accept it on the joining device.</p>
-        <input
-          placeholder="Confirm six-digit code"
-          aria-label="Confirm six-digit code"
-          value={sasConfirmInput}
-          onChange={(e) => setSasConfirmInput(e.target.value)}
-        />
-        <button onClick={() => runMutation(handleCreateKeyTransfer)}>Create Key Transfer</button>
-        <button onClick={() => runMutation(handleAcceptKeyTransfer)}>Accept Key Transfer</button>
-        <textarea
-          rows={2}
-          style={{ width: '100%' }}
-          aria-label="Encrypted key transfer JSON"
-          value={keyTransferJson}
-          onChange={(e) => setKeyTransferJson(e.target.value)}
-          placeholder="Encrypted key transfer JSON"
-        />
-      </section>
-      </fieldset>
-    </main>
+      </main>
+    </>
   );
 }
