@@ -353,6 +353,7 @@ export function App() {
   };
 
   const handlePreviewImport = async () => {
+    if (importSource === 'takeout_history' && !selectedFile) return;
     setPreviewingImport(true);
     clearImportPreview();
     setStatusMsg('');
@@ -746,7 +747,9 @@ export function App() {
                   <fieldset className="workspace import-form">
                     <label htmlFor="import-source">Source</label>
                     <select id="import-source" value={importSource} onChange={(e) => {
-                      setImportSource(e.target.value as ImportSourceUi);
+                      const nextSource = e.target.value as ImportSourceUi;
+                      setImportSource(nextSource);
+                      if (nextSource === 'takeout_history') setRawImport('');
                       clearImportPreview();
                     }}>
                       <option value="takeout_history">Google Takeout Watch History JSON</option>
@@ -780,20 +783,27 @@ export function App() {
                         </button>
                       </div>
                     )}
-                    <label htmlFor="import-json">Or paste {isCsvImportSource(importSource) ? 'CSV' : 'JSON'} contents</label>
-                    <textarea
-                      id="import-json"
-                      rows={6}
-                      value={rawImport}
-                      onChange={(e) => {
-                        setRawImport(e.target.value);
-                        setSelectedFile(null);
-                        clearImportPreview();
-                      }}
-                      placeholder={`Paste small ${isCsvImportSource(importSource) ? 'CSV' : 'JSON'} snippets here, or use the file picker above for large exports`}
-                    />
+                    {importSource !== 'takeout_history' && (
+                      <>
+                        <label htmlFor="import-json">Or paste {isCsvImportSource(importSource) ? 'CSV' : 'JSON'} contents</label>
+                        <textarea
+                          id="import-json"
+                          rows={6}
+                          value={rawImport}
+                          onChange={(e) => {
+                            setRawImport(e.target.value);
+                            setSelectedFile(null);
+                            clearImportPreview();
+                          }}
+                          placeholder={`Paste small ${isCsvImportSource(importSource) ? 'CSV' : 'JSON'} snippets here, or use the file picker above for large exports`}
+                        />
+                      </>
+                    )}
                     <div className="actions">
-                      <button disabled={!selectedFile && !rawImport.trim()} onClick={() => runWorkspaceAction(handlePreviewImport)}>
+                      <button
+                        disabled={importSource === 'takeout_history' ? !selectedFile : (!selectedFile && !rawImport.trim())}
+                        onClick={() => runWorkspaceAction(handlePreviewImport)}
+                      >
                         Preview import
                       </button>
                       {importPreview && (
