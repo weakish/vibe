@@ -5,10 +5,28 @@ export interface ParsedTimestamp {
 }
 
 const TZ_SUFFIX_RE = /(Z|[+-]\d{2}:?\d{2}|\s+UTC)$/i;
+const CALENDAR_DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+const dayFormatters = new Map<string, Intl.DateTimeFormat>();
+
+function getDayFormatter(timeZone: string): Intl.DateTimeFormat {
+  let formatter = dayFormatters.get(timeZone);
+  if (!formatter) {
+    formatter = new Intl.DateTimeFormat('en-CA', {
+      timeZone,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    });
+    dayFormatters.set(timeZone, formatter);
+  }
+  return formatter;
+}
 
 export function validateTimeZone(timeZone: string): boolean {
+  if (dayFormatters.has(timeZone)) return true;
   try {
-    new Intl.DateTimeFormat('en-US', { timeZone }).format(new Date(0));
+    getDayFormatter(timeZone).format(new Date(0));
     return true;
   } catch {
     return false;
@@ -48,12 +66,15 @@ export function formatDayInTimeZone(isoTimestamp: string, timeZone: string): str
   if (Number.isNaN(date.getTime())) {
     throw new Error(`Invalid ISO timestamp: ${isoTimestamp}`);
   }
-  const formatter = new Intl.DateTimeFormat('en-CA', {
-    timeZone,
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  });
+  if (timeZone === 'UTC') {
+    const year = date.getUTCFullYear();
+    if (year >= 1 && year <= 9999) return date.toISOString().slice(0, 10);
+  }
+  const formatter = getDayFormatter(timeZone);
+  const formatted = formatter.format(date);
+  if (CALENDAR_DAY_RE.test(formatted)) {
+    return formatted;
+  }
   const parts = formatter.formatToParts(date);
   const year = parts.find((p) => p.type === 'year')?.value;
   const month = parts.find((p) => p.type === 'month')?.value;
@@ -69,7 +90,7 @@ export function formatMonthFromDay(day: string): string {
 }
 
 export function isCalendarDay(day: string): boolean {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || day.startsWith('0000')) return false;
+  if (!CALENDAR_DAY_RE.test(day) || day.startsWith('0000')) return false;
   const date = new Date(`${day}T00:00:00.000Z`);
   return Number.isFinite(date.getTime()) && date.toISOString().startsWith(day);
 }

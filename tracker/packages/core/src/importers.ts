@@ -78,9 +78,13 @@ export function parseClockDurationSeconds(text?: string | null): number | null {
   return normalizePositiveDurationSeconds(seconds);
 }
 
+const FAST_WATCH_URL_RE = /^https?:\/\/(?:www\.|m\.)?youtube\.com\/watch\?v=([a-zA-Z0-9_-]{11})(?:&|$)/;
+
 export function extractYouTubeVideoId(urlOrId: string): string | null {
   const trimmed = urlOrId.trim();
   if (/^[a-zA-Z0-9_-]{11}$/.test(trimmed)) return trimmed;
+  const fastMatch = trimmed.match(FAST_WATCH_URL_RE);
+  if (fastMatch?.[1]) return fastMatch[1];
   try {
     const u = new URL(trimmed);
     if (u.protocol !== 'http:' && u.protocol !== 'https:') return null;
@@ -761,7 +765,6 @@ function prepareImport(state: TrackerState, payload: ImportPayload, batchId: str
     problems.push({ code: 'api_pages_missing', message: payload.missingPagesReason });
   }
 
-  const existingLibrary = new Map(projectLibrary(state).map((i) => [i.videoId, i]));
   const proposedAdditions: NormalizedImportRow[] = [];
   const matches: NormalizedImportRow[] = [];
   const excludedVideoIds = new Set<string>();
@@ -779,9 +782,7 @@ function prepareImport(state: TrackerState, payload: ImportPayload, batchId: str
       row.sourceRef,
     );
 
-    const existingItem = existingLibrary.get(row.videoId);
-
-    if (existingItem?.excluded) {
+    if (state.videoOverrides[row.videoId]?.excluded) {
       excludedVideoIds.add(row.videoId);
     }
 

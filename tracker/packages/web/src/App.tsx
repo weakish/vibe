@@ -123,6 +123,25 @@ function currentView(): keyof typeof views {
   return Object.hasOwn(views, hash) ? hash as keyof typeof views : 'overview';
 }
 
+const PREVIEW_PROBLEM_LIMIT = 100;
+const LIBRARY_PAGE_SIZE = 100;
+const REVIEW_PAGE_SIZE = 50;
+const CHANNELS_PAGE_SIZE = 100;
+
+function formatFileSize(bytes: number): string {
+  if (bytes >= 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  if (bytes >= 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${bytes} B`;
+}
+
+function summarizeProblemCounts(problems: ImportPreview['problems']): Array<{ code: string; count: number }> {
+  const counts = new Map<string, number>();
+  for (const problem of problems) {
+    counts.set(problem.code, (counts.get(problem.code) ?? 0) + 1);
+  }
+  return [...counts.entries()].map(([code, count]) => ({ code, count }));
+}
+
 function parseItemsEnvelope(
   rawJson: string,
   idField: 'id' | 'videoId',
@@ -157,10 +176,13 @@ export function App() {
   const [busy, setBusy] = useState(false);
 
   const [search, setSearch] = useState('');
+  const [libraryLimit, setLibraryLimit] = useState(LIBRARY_PAGE_SIZE);
+  const [reviewLimit, setReviewLimit] = useState(REVIEW_PAGE_SIZE);
+  const [channelsLimit, setChannelsLimit] = useState(CHANNELS_PAGE_SIZE);
   const [importSource, setImportSource] = useState<ImportSourceUi>('takeout_history');
   const [rawImport, setRawImport] = useState('');
-  const [importFileName, setImportFileName] = useState('');
-  const [readingImport, setReadingImport] = useState(false);
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [previewingImport, setPreviewingImport] = useState(false);
   const [pendingPayload, setPendingPayload] = useState<ImportPayload | null>(null);
   const [importPreview, setImportPreview] = useState<ImportPreview | null>(null);
   const [pendingSubsPayload, setPendingSubsPayload] = useState<TakeoutSubscriptionsPayload | null>(null);
@@ -232,7 +254,7 @@ export function App() {
     return () => { active = false; };
   }, []);
 
-  const runMutation = (action: () => Promise<void>) => {
+  const runWorkspaceAction = (action: () => Promise<void>) => {
     if (!loaded || busyRef.current) return;
     busyRef.current = true;
     setBusy(true);
@@ -303,52 +325,59 @@ export function App() {
     };
   };
 
-  const totals = useMemo(() => computeTotals(state), [state]);
-  const library = useMemo(() => searchLibrary(state, { search }), [state, search]);
+  const totals = useMemo(() => (view === 'progress' ? computeTotals(state) : null), [state, view]);
+  const library = useMemo(() => (view === 'library' ? searchLibrary(state, { search }) : []), [state, search, view]);
   const pendingReview = useMemo(
     () => library.filter((item) => item.status === 'pending_review'),
     [library],
+  );
+  const sortedChannels = useMemo(
+    () =>
+      view === 'settings'
+        ? Object.values(state.channels).sort((a, b) =>
+            (a.channelTitle ?? a.channelId).localeCompare(b.channelTitle ?? b.channelId),
+          )
+        : [],
+    [state.channels, view],
   );
   const lastImport = state.importBatches.at(-1);
   const dislikedVideosQualify = state.settings.qualificationRule.clauses.some(
     (clause) => clause.length === 1 && clause[0] === 'dislike',
   );
 
-  const handleReadImport = async (file: File) => {
-    setReadingImport(true);
+  const handleSelectImportFile = (file: File) => {
+    setSelectedFile(file);
     setRawImport('');
-    setImportFileName(file.name);
     clearImportPreview();
     setStatusMsg('');
-    try {
-      setRawImport(await file.text());
-    } catch (error) {
-      setStatusMsg(`Could not read the import file: ${(error as Error).message}`);
-    } finally {
-      setReadingImport(false);
-    }
   };
 
-  const handlePreviewImport = () => {
+  const handlePreviewImport = async () => {
+    setPreviewingImport(true);
     clearImportPreview();
+    setStatusMsg('');
+    let readingFile = selectedFile !== null;
     try {
+      // Give the browser a chance to render the progress indicator before parsing.
+      await new Promise<void>((resolve) => setTimeout(resolve, 0));
+      const importText = selectedFile ? await selectedFile.text() : rawImport;
+      readingFile = false;
       if (importSource === 'takeout_subscriptions') {
-        const payload = parseTakeoutSubscriptionsCsv(rawImport, importFileName || undefined);
-        setPendingSubsPayload(payload);
+        const payload = parseTakeoutSubscriptionsCsv(importText, selectedFile?.name || undefined);
         setSubsPreview(previewTakeoutSubscriptions(state, payload));
-        setStatusMsg('');
+        setPendingSubsPayload(payload);
         return;
       }
       let payload: ImportPayload;
       if (importSource === 'takeout_history') {
-        payload = parseTakeoutHistoryJson(rawImport);
+        payload = parseTakeoutHistoryJson(importText);
       } else if (importSource === 'takeout_playlist' || importSource === 'takeout_likes') {
-        payload = parseTakeoutPlaylistCsv(rawImport, {
+        payload = parseTakeoutPlaylistCsv(importText, {
           kind: importSource === 'takeout_likes' ? 'likes' : 'playlist',
-          scope: importFileName || undefined,
+          scope: selectedFile?.name || undefined,
         });
       } else if (importSource === 'youtube_api_likes' || importSource === 'youtube_api_dislikes') {
-        const { parsed, items } = parseItemsEnvelope(rawImport, 'id', 'Ratings');
+        const { parsed, items } = parseItemsEnvelope(importText, 'id', 'Ratings');
         const pageInfo = parsed?.pageInfo && typeof parsed.pageInfo === 'object'
           ? (parsed.pageInfo as Record<string, unknown>)
           : undefined;
@@ -364,22 +393,23 @@ export function App() {
           nextPageToken: typeof parsed?.nextPageToken === 'string' ? parsed.nextPageToken : undefined,
         });
       } else if (importSource === 'public_playlist') {
-        const { parsed, items } = parseItemsEnvelope(rawImport, 'videoId', 'Public playlist');
+        const { parsed, items } = parseItemsEnvelope(importText, 'videoId', 'Public playlist');
         const playlistId = typeof parsed?.playlistId === 'string' && parsed.playlistId.trim()
           ? parsed.playlistId.trim()
           : 'PL_USER';
         payload = parsePublicPlaylist(playlistId, items as PublicPlaylistItem[]);
       } else {
-        const { items } = parseItemsEnvelope(rawImport, 'videoId', 'Extension scrape');
+        const { items } = parseItemsEnvelope(importText, 'videoId', 'Extension scrape');
         payload = parseExtensionScrape('history', items as ExtensionScrapedVideo[]);
       }
       const preview = previewImport(state, payload);
       setPendingPayload(payload);
       setImportPreview(preview);
-      setStatusMsg('');
     } catch (err) {
-      setStatusMsg(`Parse error: ${(err as Error).message}`);
-      return;
+      const context = readingFile ? 'Could not read the import file' : 'Parse error';
+      setStatusMsg(`${context}: ${(err as Error).message}`);
+    } finally {
+      setPreviewingImport(false);
     }
   };
 
@@ -388,7 +418,7 @@ export function App() {
     const imported = applyImportWithOps(state, pendingPayload, makeOp);
     await persistOps([...ops, ...imported.ops], imported.state);
     setRawImport('');
-    setImportFileName('');
+    setSelectedFile(null);
     setStatusMsg(`Imported ${imported.batch.addedCount} evidence records (${imported.batch.outcome}).`);
   };
 
@@ -397,7 +427,7 @@ export function App() {
     const res = applyTakeoutSubscriptionsWithOps(state, pendingSubsPayload, makeOp);
     await persistOps([...ops, ...res.ops], res.state);
     setRawImport('');
-    setImportFileName('');
+    setSelectedFile(null);
     setStatusMsg(
       `Imported ${res.addedCount} new channel(s)${res.updatedCount ? `, updated ${res.updatedCount} title(s)` : ''}. Assign languages in Settings.`,
     );
@@ -608,7 +638,7 @@ export function App() {
   };
 
   const undoButton = (
-    <button disabled={state.undoStack.length === 0} onClick={() => runMutation(handleUndo)}>
+    <button disabled={state.undoStack.length === 0} onClick={() => runWorkspaceAction(handleUndo)}>
       Undo ({state.undoStack.length})
     </button>
   );
@@ -671,7 +701,7 @@ export function App() {
           {view === 'guide' && <TrackerGuide />}
 
           <fieldset className="workspace" disabled={!loaded || busy}>
-            {view === 'progress' && (
+            {view === 'progress' && totals && (
               <section>
                 <div className="page-intro">
                   <h1>Progress</h1>
@@ -713,7 +743,7 @@ export function App() {
                 <section className="panel">
                   <h2>Choose a source</h2>
                   {lastImport && <p>Last import {lastImport.startedAt} · {lastImport.scope} · {lastImport.outcome}</p>}
-                  <fieldset className="workspace import-form" disabled={readingImport}>
+                  <fieldset className="workspace import-form">
                     <label htmlFor="import-source">Source</label>
                     <select id="import-source" value={importSource} onChange={(e) => {
                       setImportSource(e.target.value as ImportSourceUi);
@@ -736,36 +766,49 @@ export function App() {
                       onChange={(e) => {
                         const file = e.currentTarget.files?.[0];
                         e.currentTarget.value = '';
-                        if (file) void handleReadImport(file);
+                        if (file) handleSelectImportFile(file);
                       }}
                     />
-                    <label htmlFor="import-json">{isCsvImportSource(importSource) ? 'CSV' : 'JSON'} contents</label>
+                    {selectedFile && (
+                      <div className="actions">
+                        <span>Selected file: <strong>{selectedFile.name}</strong> ({formatFileSize(selectedFile.size)})</span>
+                        <button type="button" onClick={() => {
+                          setSelectedFile(null);
+                          clearImportPreview();
+                        }}>
+                          Clear file
+                        </button>
+                      </div>
+                    )}
+                    <label htmlFor="import-json">Or paste {isCsvImportSource(importSource) ? 'CSV' : 'JSON'} contents</label>
                     <textarea
                       id="import-json"
                       rows={6}
                       value={rawImport}
                       onChange={(e) => {
                         setRawImport(e.target.value);
-                        setImportFileName('');
+                        setSelectedFile(null);
                         clearImportPreview();
                       }}
-                      placeholder={`Choose a file above or paste its ${isCsvImportSource(importSource) ? 'CSV' : 'JSON'} here`}
+                      placeholder={`Paste small ${isCsvImportSource(importSource) ? 'CSV' : 'JSON'} snippets here, or use the file picker above for large exports`}
                     />
                     <div className="actions">
-                      <button disabled={!rawImport.trim()} onClick={handlePreviewImport}>Preview import</button>
+                      <button disabled={!selectedFile && !rawImport.trim()} onClick={() => runWorkspaceAction(handlePreviewImport)}>
+                        Preview import
+                      </button>
                       {importPreview && (
-                        <button className="primary" onClick={() => runMutation(handleApplyImport)}>
+                        <button className="primary" onClick={() => runWorkspaceAction(handleApplyImport)}>
                           Apply Import ({importPreview.proposedAdditions.length} new, {importPreview.outcome})
                         </button>
                       )}
                       {subsPreview && (subsPreview.newChannels.length > 0 || subsPreview.updatedTitleCount > 0) && (
-                        <button className="primary" onClick={() => runMutation(handleApplySubscriptions)}>
+                        <button className="primary" onClick={() => runWorkspaceAction(handleApplySubscriptions)}>
                           Apply Channels ({subsPreview.newChannels.length} new{subsPreview.updatedTitleCount ? `, ${subsPreview.updatedTitleCount} updated` : ''})
                         </button>
                       )}
                     </div>
                   </fieldset>
-                  {readingImport && <p role="status">Reading the file…</p>}
+                  {previewingImport && <p role="status">Previewing import…</p>}
                   {subsPreview && (
                     <div className="notice">
                       {subsPreview.scope} | New channels: <strong>{subsPreview.newChannels.length}</strong> | Already listed:{' '}
@@ -785,10 +828,19 @@ export function App() {
                       {importPreview.problems.length} | Excluded: {importPreview.excludedVideoIds.length}
                       {importPreview.problems.length > 0 && (
                         <details>
-                          <summary>Import problems</summary>
+                          <summary>
+                            Import problems ({summarizeProblemCounts(importPreview.problems).map(({ code, count }) => `${code}: ${count}`).join(', ')})
+                          </summary>
                           <ul>
-                            {importPreview.problems.map((problem, index) => <li key={index}>{problem.message}</li>)}
+                            {importPreview.problems.slice(0, PREVIEW_PROBLEM_LIMIT).map((problem, index) => (
+                              <li key={index}>{problem.message}</li>
+                            ))}
                           </ul>
+                          {importPreview.problems.length > PREVIEW_PROBLEM_LIMIT && (
+                            <p className="muted">
+                              Showing first {PREVIEW_PROBLEM_LIMIT} of {importPreview.problems.length} problems.
+                            </p>
+                          )}
                         </details>
                       )}
                     </div>
@@ -824,20 +876,20 @@ export function App() {
                         ))}
                         <button
                           disabled={bulkPreview.affectedCount === 0}
-                          onClick={() => runMutation(handleConfirmBulkResolution)}
+                          onClick={() => runWorkspaceAction(handleConfirmBulkResolution)}
                         >
                           Confirm Bulk Resolution
                         </button>
                       </div>
                     )}
-                    {pendingReview.map((item) => (
+                    {pendingReview.slice(0, reviewLimit).map((item) => (
                       <div key={item.videoId} className="review-item">
                         <strong>{item.title}</strong>
                         <div className="actions">
                           {item.dateConflict?.candidates.map((c) => (
                             <button
                               key={c.evidenceId}
-                              onClick={() => runMutation(async () => {
+                              onClick={() => runWorkspaceAction(async () => {
                                 const next = assignVideoDate(state, item.videoId, c.day, 'manual');
                                 const op = makeOp({
                                   type: 'set_video_date_resolution',
@@ -854,6 +906,13 @@ export function App() {
                         </div>
                       </div>
                     ))}
+                    {pendingReview.length > reviewLimit && (
+                      <div className="actions">
+                        <button onClick={() => setReviewLimit((limit) => limit + REVIEW_PAGE_SIZE)}>
+                          Show more conflicts ({pendingReview.length - reviewLimit} remaining)
+                        </button>
+                      </div>
+                    )}
                   </section>
                 )}
 
@@ -870,6 +929,8 @@ export function App() {
                     value={search}
                     onChange={(e) => {
                       setSearch(e.target.value);
+                      setLibraryLimit(LIBRARY_PAGE_SIZE);
+                      setReviewLimit(REVIEW_PAGE_SIZE);
                       setBulkPreview(null);
                     }}
                     placeholder="Search title, channel, language, video ID..."
@@ -879,7 +940,7 @@ export function App() {
                       ? <p>No videos match your search.</p>
                       : <p><a href="#import">Import videos</a> to build your library.</p>
                   )}
-                  {library.map((item) => (
+                  {library.slice(0, libraryLimit).map((item) => (
                     <article key={item.videoId} className="video">
                       <strong>{item.title}</strong> ({item.status}) — Lang: {item.language ?? 'unknown'}
                       {item.languageUncertain ? ' (uncertain)' : ''} | Duration:{' '}
@@ -896,7 +957,7 @@ export function App() {
                             onChange={(e) => setLangEdits({ ...langEdits, [item.videoId]: e.target.value })}
                           />
                           <button
-                            onClick={() => runMutation(async () => {
+                            onClick={() => runWorkspaceAction(async () => {
                               const lang = (langEdits[item.videoId] ?? '').trim();
                               if (!lang) return;
                               const next = setVideoLanguageOverride(state, item.videoId, lang);
@@ -917,7 +978,7 @@ export function App() {
                             onChange={(e) => setDurEdits({ ...durEdits, [item.videoId]: e.target.value })}
                           />
                           <button
-                            onClick={() => runMutation(async () => {
+                            onClick={() => runWorkspaceAction(async () => {
                               const input = durEdits[item.videoId]?.trim();
                               if (!input) return;
                               const mins = Number(input);
@@ -934,7 +995,7 @@ export function App() {
                             Save minutes
                           </button>
                           <button
-                            onClick={() => runMutation(async () => {
+                            onClick={() => runWorkspaceAction(async () => {
                               const excluded = !item.excluded;
                               const next = setVideoExcluded(state, item.videoId, excluded);
                               const baseHlc = getLatestFieldHlc(ops, 'video', item.videoId, 'excluded');
@@ -953,7 +1014,7 @@ export function App() {
                             onChange={(e) => setDateEdits({ ...dateEdits, [item.videoId]: e.target.value })}
                           />
                           <button
-                            onClick={() => runMutation(async () => {
+                            onClick={() => runWorkspaceAction(async () => {
                               const day = (dateEdits[item.videoId] ?? '').trim();
                               if (!day) return;
                               const next = assignVideoDate(state, item.videoId, day, 'manual');
@@ -976,6 +1037,13 @@ export function App() {
                       </details>
                     </article>
                   ))}
+                  {library.length > libraryLimit && (
+                    <div className="actions">
+                      <button onClick={() => setLibraryLimit((limit) => limit + LIBRARY_PAGE_SIZE)}>
+                        Show more videos ({library.length - libraryLimit} remaining)
+                      </button>
+                    </div>
+                  )}
                 </section>
               </>
             )}
@@ -998,7 +1066,7 @@ export function App() {
                       }} />
                       <button onClick={handlePreviewTimeZone}>Preview time zone change</button>
                       {tzPreview && (
-                        <button className="primary" onClick={() => runMutation(handleConfirmTimeZone)}>
+                        <button className="primary" onClick={() => runWorkspaceAction(handleConfirmTimeZone)}>
                           Apply {tzPreview.nextTimeZone} ({tzPreview.changedDayVideoIds.length} dates shift)
                         </button>
                       )}
@@ -1012,7 +1080,7 @@ export function App() {
                         Preview {dislikedVideosQualify ? 'excluding' : 'counting'} dislikes
                       </button>
                       {rulePreview && (
-                        <button className="primary" onClick={() => runMutation(handleConfirmRule)}>
+                        <button className="primary" onClick={() => runWorkspaceAction(handleConfirmRule)}>
                           Apply rule (+{rulePreview.newlyCounted} / −{rulePreview.noLongerCounted} counted)
                         </button>
                       )}
@@ -1040,16 +1108,14 @@ export function App() {
                           , {channelPreview.preservedOverrideCount} override(s) preserved)
                           <ChannelTotalsPreview preview={channelPreview} />
                           <div className="actions">
-                            <button className="primary" onClick={() => runMutation(handleConfirmChannelLanguage)}>
+                            <button className="primary" onClick={() => runWorkspaceAction(handleConfirmChannelLanguage)}>
                               Apply channel language
                             </button>
                             <button onClick={() => setChannelPreview(null)}>Cancel</button>
                           </div>
                         </div>
                       )}
-                      {Object.values(state.channels)
-                        .sort((a, b) => (a.channelTitle ?? a.channelId).localeCompare(b.channelTitle ?? b.channelId))
-                        .map((ch) => (
+                      {sortedChannels.slice(0, channelsLimit).map((ch) => (
                           <div key={ch.channelId} className="video">
                             <strong>{ch.channelTitle ?? ch.channelId}</strong>{' '}
                             {ch.channelTitle && <span className="muted">({ch.channelId})</span>} — Lang:{' '}
@@ -1085,6 +1151,13 @@ export function App() {
                             </div>
                           </div>
                         ))}
+                      {sortedChannels.length > channelsLimit && (
+                        <div className="actions">
+                          <button onClick={() => setChannelsLimit((limit) => limit + CHANNELS_PAGE_SIZE)}>
+                            Show more channels ({sortedChannels.length - channelsLimit} remaining)
+                          </button>
+                        </div>
+                      )}
                     </>
                   )}
                 </section>
@@ -1099,8 +1172,8 @@ export function App() {
                     <label htmlFor="relay-url">Relay URL</label>
                     <div className="actions">
                       <input id="relay-url" value={relayUrl} onChange={(e) => setRelayUrl(e.target.value)} />
-                      <button onClick={() => runMutation(handleSyncRelay)}>Sync via E2EE Relay</button>
-                      <button onClick={() => runMutation(handleDirectSync)}>Sync While Both Devices Are Online</button>
+                      <button onClick={() => runWorkspaceAction(handleSyncRelay)}>Sync via E2EE Relay</button>
+                      <button onClick={() => runWorkspaceAction(handleDirectSync)}>Sync While Both Devices Are Online</button>
                     </div>
                   </details>
                   <details>
@@ -1117,7 +1190,7 @@ export function App() {
                       <button onClick={handleExportBackup}>
                         Export Encrypted Backup
                       </button>
-                      <button onClick={() => runMutation(handleRestoreMergeBackup)}>
+                      <button onClick={() => runWorkspaceAction(handleRestoreMergeBackup)}>
                         Restore &amp; Merge Backup
                       </button>
                     </div>
@@ -1133,7 +1206,7 @@ export function App() {
                     <summary>Pair another device</summary>
                     <p>On the joining device, create a pairing request. Copy it to the device sharing its vault.</p>
                     <div className="actions">
-                      <button onClick={() => runMutation(handleCreatePairingRequest)}>Create Pairing Request</button>
+                      <button onClick={() => runWorkspaceAction(handleCreatePairingRequest)}>Create Pairing Request</button>
                     </div>
                     <textarea
                       rows={2}
@@ -1144,8 +1217,8 @@ export function App() {
                     />
                     <p>Create an offer on the sharing device. Copy it to the joining device and check the code.</p>
                     <div className="actions">
-                      <button onClick={() => runMutation(handleCreatePairingOffer)}>Create Pairing Offer</button>
-                      <button onClick={() => runMutation(handleCheckPairingOffer)}>Check Pairing Code</button>
+                      <button onClick={() => runWorkspaceAction(handleCreatePairingOffer)}>Create Pairing Offer</button>
+                      <button onClick={() => runWorkspaceAction(handleCheckPairingOffer)}>Check Pairing Code</button>
                     </div>
                     <textarea
                       rows={2}
@@ -1162,8 +1235,8 @@ export function App() {
                         value={sasConfirmInput}
                         onChange={(e) => setSasConfirmInput(e.target.value)}
                       />
-                      <button onClick={() => runMutation(handleCreateKeyTransfer)}>Create Key Transfer</button>
-                      <button onClick={() => runMutation(handleAcceptKeyTransfer)}>Accept Key Transfer</button>
+                      <button onClick={() => runWorkspaceAction(handleCreateKeyTransfer)}>Create Key Transfer</button>
+                      <button onClick={() => runWorkspaceAction(handleAcceptKeyTransfer)}>Accept Key Transfer</button>
                     </div>
                     <textarea
                       rows={2}

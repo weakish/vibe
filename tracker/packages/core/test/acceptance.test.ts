@@ -21,6 +21,7 @@ import {
   decryptOpEnvelope,
   encryptOpEnvelope,
   exportEncryptedBackup,
+  formatDayInTimeZone,
   generateDeviceIdentity,
   generateVaultKey,
   getLatestFieldHlc,
@@ -1430,5 +1431,17 @@ describe('Tracker Core — Acceptance Scenarios', () => {
     const overridden = setVideoLanguageOverride(state, videoId, 'es');
     const futureOnly = applyChannelLanguageChange(overridden, channelId, 'es', false);
     expect(projectLibrary(futureOnly)[0]).toMatchObject({ language: 'es', status: 'evidence-only' });
+  });
+
+  test('formatDayInTimeZone agrees across UTC aliases for rolled-over and unusual calendar dates', () => {
+    for (const timestamp of [
+      '2023-02-29T12:00:00Z',
+      '2024-01-01T24:00:00Z',
+      '0000-01-01T00:00:00Z',
+      '-000001-01-01T00:00:00Z',
+      '+010000-01-01T00:00:00Z',
+    ]) {
+      expect(formatDayInTimeZone(timestamp, 'UTC')).toBe(formatDayInTimeZone(timestamp, 'Etc/UTC'));
+    }
   });
 });

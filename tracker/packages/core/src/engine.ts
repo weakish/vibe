@@ -9,6 +9,7 @@ import type {
   CountingStatus,
   DateConflictInfo,
   DateKind,
+  DeviceEditConflict,
   EvidenceRecord,
   Goal,
   LanguageTotals,
@@ -262,8 +263,7 @@ export function isDateKindEligible(dateKind: DateKind, rule: QualificationRule):
   return false;
 }
 
-function getLatestMetadata(evidence: EvidenceRecord[]) {
-  const sorted = [...evidence].sort((a, b) => a.importOrder - b.importOrder);
+function getLatestMetadata(evidenceInImportOrder: EvidenceRecord[]) {
   let title = '';
   let channelId: string | undefined;
   let channelTitle: string | undefined;
@@ -272,7 +272,7 @@ function getLatestMetadata(evidence: EvidenceRecord[]) {
   let languageUncertain = false;
   let availability: VideoAvailability = 'available';
 
-  for (const ev of sorted) {
+  for (const ev of evidenceInImportOrder) {
     const m = ev.metadata;
     if (!m) continue;
     if (m.title && m.title !== ev.videoId) title = m.title;
@@ -294,7 +294,7 @@ function getLatestMetadata(evidence: EvidenceRecord[]) {
     }
   }
   return {
-    title: title || sorted[0]?.videoId || 'Unknown video',
+    title: title || evidenceInImportOrder[0]?.videoId || 'Unknown video',
     channelId,
     channelTitle,
     durationSeconds,
@@ -369,9 +369,17 @@ function pickAutomaticCandidate(
 export function projectLibrary(state: TrackerState): LibraryItem[] {
   const byVideo = new Map<string, EvidenceRecord[]>();
   for (const ev of Object.values(state.evidenceById)) {
-    const list = byVideo.get(ev.videoId) ?? [];
-    list.push(ev);
-    byVideo.set(ev.videoId, list);
+    const list = byVideo.get(ev.videoId);
+    if (list) list.push(ev);
+    else byVideo.set(ev.videoId, [ev]);
+  }
+
+  const deviceConflictsByVideo = new Map<string, DeviceEditConflict[]>();
+  for (const c of state.deviceConflicts) {
+    if (c.resolved || c.entityType !== 'video') continue;
+    const list = deviceConflictsByVideo.get(c.entityId);
+    if (list) list.push(c);
+    else deviceConflictsByVideo.set(c.entityId, [c]);
   }
 
   const items: LibraryItem[] = [];
@@ -379,7 +387,10 @@ export function projectLibrary(state: TrackerState): LibraryItem[] {
 
   for (const [videoId, evidence] of byVideo.entries()) {
     const override: VideoUserOverrides | undefined = state.videoOverrides[videoId];
-    const meta = getLatestMetadata(evidence);
+    const evidenceInImportOrder = evidence.length <= 1
+      ? evidence
+      : [...evidence].sort((a, b) => a.importOrder - b.importOrder);
+    const meta = getLatestMetadata(evidenceInImportOrder);
     const channelLanguage = override?.assignedChannelLanguage ??
       (meta.channelId ? state.channels[meta.channelId]?.language : undefined);
 
@@ -425,9 +436,11 @@ export function projectLibrary(state: TrackerState): LibraryItem[] {
     const qualifies = doesEvidenceQualify(evidence, qualificationRule);
     const candidates = buildCompetingCandidates(evidence, qualificationRule, timeZone);
 
-    const uniqueDays = [...new Set(candidates.map((c) => c.day))];
-    const spread = maxDaySpread(uniqueDays);
-    const hasDateSpreadConflict = spread > conflictSpreadDays;
+    let hasDateSpreadConflict = false;
+    if (candidates.length > 1) {
+      const uniqueDays = [...new Set(candidates.map((c) => c.day))];
+      hasDateSpreadConflict = maxDaySpread(uniqueDays) > conflictSpreadDays;
+    }
 
     let attributedDay: string | null = null;
     let dateLabel: LibraryItem['dateLabel'] = 'undated';
@@ -538,9 +551,7 @@ export function projectLibrary(state: TrackerState): LibraryItem[] {
       status = 'counted';
     }
 
-    const itemDeviceConflicts = state.deviceConflicts.filter(
-      (c) => !c.resolved && c.entityType === 'video' && c.entityId === videoId,
-    );
+    const itemDeviceConflicts = deviceConflictsByVideo.get(videoId) ?? [];
 
     items.push({
       videoId,
@@ -556,7 +567,7 @@ export function projectLibrary(state: TrackerState): LibraryItem[] {
       durationLabel,
       status,
       qualifies,
-      evidence: [...evidence].sort((a, b) => a.importOrder - b.importOrder),
+      evidence: evidenceInImportOrder,
       attributedDay,
       dateLabel,
       dateUncertain,
