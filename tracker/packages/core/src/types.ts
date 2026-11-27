@@ -294,6 +294,7 @@ export type UndoAction =
       kind: 'channel_language';
       channelId: string;
       previousChannel?: ChannelConfig;
+      appliedChannelTitle?: string;
       previousOverrides: Record<string, VideoUserOverrides | null | undefined>;
     }
   | {

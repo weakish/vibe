@@ -22,6 +22,7 @@ import {
   decryptOpEnvelope,
   encryptOpEnvelope,
   exportEncryptedBackup,
+  extractYouTubeChannelId,
   formatDayInTimeZone,
   generateDeviceIdentity,
   generateVaultKey,
@@ -1521,5 +1522,82 @@ describe('Tracker Core — Acceptance Scenarios', () => {
     expect(byId.get('esVid000001')!.language).toBe('es');
     expect(byId.get('plVid000001')!.title).toBe('Playlist Video With Real Title');
     expect(byId.get('plVid000001')!.dateLabel).toBe('recorded_watch');
+  });
+
+  test('extractYouTubeChannelId accepts channel URLs and raw IDs and rejects handles or non-YouTube URLs', () => {
+    const channelId = 'UC1234567890abcdefgh-_kw';
+    expect(extractYouTubeChannelId(`https://www.youtube.com/channel/${channelId}`)).toBe(channelId);
+    expect(extractYouTubeChannelId(`https://m.youtube.com/channel/${channelId}/videos`)).toBe(channelId);
+    expect(extractYouTubeChannelId(`youtube.com/channel/${channelId}?sub_confirmation=1`)).toBe(channelId);
+    expect(extractYouTubeChannelId(`  ${channelId}  `)).toBe(channelId);
+    expect(extractYouTubeChannelId('https://www.youtube.com/@somehandle')).toBeNull();
+    expect(extractYouTubeChannelId('@somehandle')).toBeNull();
+    expect(extractYouTubeChannelId('somehandle')).toBeNull();
+    expect(extractYouTubeChannelId('UCshort')).toBeNull();
+    expect(extractYouTubeChannelId(`https://www.youtube.com/channel/${channelId}extra`)).toBeNull();
+    expect(extractYouTubeChannelId(`https://example.com/channel/${channelId}`)).toBeNull();
+  });
+
+  test('Adding a channel with an optional title sets the title, replays cleanly, and removes it on undo', () => {
+    const clock = new HlcClock('dev-add');
+    const initial = createInitialState('dev-add');
+    const added = applyChannelLanguageChange(initial, 'UCmanual1', 'es', true, 'Canal Manual');
+    expect(added.channels['UCmanual1']).toMatchObject({
+      channelId: 'UCmanual1',
+      channelTitle: 'Canal Manual',
+      language: 'es',
+    });
+
+    const addOp: OpEnvelope = {
+      opId: 'op-add-manual',
+      deviceId: 'dev-add',
+      hlc: clock.tick(),
+      payload: {
+        type: 'set_channel_language',
+        channel: added.channels['UCmanual1']!,
+        applyToExisting: true,
+      },
+    };
+    const replayed = materializeOpLog([addOp], 'dev-add');
+    expect(replayed.channels['UCmanual1']).toMatchObject({
+      channelId: 'UCmanual1',
+      channelTitle: 'Canal Manual',
+      language: 'es',
+    });
+
+    const undone = undoLastChange(added, clock, [addOp]);
+    expect(undone.state.channels['UCmanual1']).toBeUndefined();
+    expect(materializeOpLog([addOp, ...undone.compensatingOps], 'dev-add').channels['UCmanual1']).toBeUndefined();
+  });
+
+  test('Undo restores a manually replaced channel title unless a subscription refresh superseded it', () => {
+    const channelId = 'UCmanual1';
+    const clock = new HlcClock('dev-add');
+    const makeOp = (payload: OpEnvelope['payload']): OpEnvelope => {
+      const hlc = clock.tick();
+      return { opId: hlc, deviceId: clock.deviceId, hlc, payload };
+    };
+    const initialOp = makeOp({
+      type: 'set_channel_language',
+      channel: { channelId, channelTitle: 'Original', language: 'es', updatedAt: '2026-11-01T00:00:00Z' },
+      applyToExisting: true,
+    });
+    const renamed = applyChannelLanguageChange(materializeOpLog([initialOp], clock.deviceId), channelId, 'fr', true, 'Manual');
+    const renameOp = makeOp({ type: 'set_channel_language', channel: renamed.channels[channelId]!, applyToExisting: true });
+    const ops = [initialOp, renameOp];
+    const undone = undoLastChange(renamed, clock, ops);
+    expect(undone.state.channels[channelId]).toMatchObject({ channelTitle: 'Original', language: 'es' });
+    expect(materializeOpLog([...ops, ...undone.compensatingOps], clock.deviceId).channels).toEqual(undone.state.channels);
+
+    const refreshed = applyTakeoutSubscriptionsWithOps(
+      renamed,
+      parseTakeoutSubscriptionsCsv(`Channel ID,Channel Title\n${channelId},Refreshed`),
+      makeOp,
+    );
+    const refreshedOps = [...ops, ...refreshed.ops];
+    const undoneAfterRefresh = undoLastChange(refreshed.state, clock, refreshedOps);
+    expect(undoneAfterRefresh.state.channels[channelId]).toMatchObject({ channelTitle: 'Refreshed', language: 'es' });
+    expect(materializeOpLog([...refreshedOps, ...undoneAfterRefresh.compensatingOps], clock.deviceId).channels)
+      .toEqual(undoneAfterRefresh.state.channels);
   });
 });

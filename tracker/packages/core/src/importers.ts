@@ -462,6 +462,22 @@ export interface TakeoutSubscriptionsPreview {
   errorMessage?: string;
 }
 
+export function extractYouTubeChannelId(urlOrId?: string): string | null {
+  if (!urlOrId) return null;
+  const input = urlOrId.trim();
+  let channelId = input;
+  if (input.includes('/')) {
+    try {
+      const url = new URL(/^https?:\/\//i.test(input) ? input : `https://${input}`);
+      if (url.hostname !== 'youtube.com' && !url.hostname.endsWith('.youtube.com')) return null;
+      channelId = url.pathname.match(/^\/channel\/([^/]+)/)?.[1] ?? '';
+    } catch {
+      return null;
+    }
+  }
+  return /^UC[a-zA-Z0-9_-]{22}$/.test(channelId) ? channelId : null;
+}
+
 function extractChannelIdFromUrl(url?: string): string | null {
   if (!url) return null;
   const match = url.trim().match(/\/channel\/([^/?#]+)/);

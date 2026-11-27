@@ -13,6 +13,7 @@ import {
   createHttpEncryptedRelayClient,
   createInitialState,
   exportEncryptedBackup,
+  extractYouTubeChannelId,
   getLatestFieldHlc,
   HlcClock,
   materializeOpLog,
@@ -196,6 +197,9 @@ export function App() {
   const [bulkPreview, setBulkPreview] = useState<BulkResolutionPreview | null>(null);
   const [channelLangEdits, setChannelLangEdits] = useState<Record<string, string>>({});
   const [channelPreview, setChannelPreview] = useState<ChannelLanguageChangePreview | null>(null);
+  const [newChannelInput, setNewChannelInput] = useState('');
+  const [newChannelTitle, setNewChannelTitle] = useState('');
+  const [newChannelLang, setNewChannelLang] = useState('');
 
   const [langEdits, setLangEdits] = useState<Record<string, string>>({});
   const [durEdits, setDurEdits] = useState<Record<string, string>>({});
@@ -442,29 +446,62 @@ export function App() {
     );
   };
 
+  const saveChannelLanguage = async (
+    channelId: string,
+    language: string,
+    applyToExisting: boolean,
+    channelTitle?: string,
+  ) => {
+    const nextState = applyChannelLanguageChange(state, channelId, language, applyToExisting, channelTitle);
+    const updatedChannel = nextState.channels[channelId]!;
+    const op = makeOp({
+      type: 'set_channel_language',
+      channel: { ...updatedChannel, channelTitle },
+      applyToExisting,
+      baseHlc: getLatestFieldHlc(ops, 'channel', channelId, 'language'),
+    });
+    await persistOps([...ops, op], nextState);
+    return updatedChannel;
+  };
+
   const handleConfirmChannelLanguage = async () => {
     if (!channelPreview) return;
-    const nextState = applyChannelLanguageChange(
-      state,
+    const updatedChannel = await saveChannelLanguage(
       channelPreview.channelId,
       channelPreview.newLanguage,
       channelPreview.applyToExisting,
     );
-    const updatedChannel = nextState.channels[channelPreview.channelId];
-    if (!updatedChannel) return;
-    const baseHlc = getLatestFieldHlc(ops, 'channel', channelPreview.channelId, 'language');
-    const op = makeOp({
-      type: 'set_channel_language',
-      channel: {
-        channelId: updatedChannel.channelId,
-        language: updatedChannel.language,
-        updatedAt: updatedChannel.updatedAt,
-      },
-      applyToExisting: channelPreview.applyToExisting,
-      baseHlc,
-    });
-    await persistOps([...ops, op], nextState);
     setStatusMsg(`Set language for ${updatedChannel.channelTitle ?? updatedChannel.channelId} to ${updatedChannel.language}.`);
+  };
+
+  const handleAddChannel = async () => {
+    const rawInput = newChannelInput.trim();
+    const lang = newChannelLang.trim();
+    const title = newChannelTitle.trim();
+    if (!rawInput) {
+      setStatusMsg('Enter a YouTube channel URL or channel ID.');
+      return;
+    }
+    const channelId = extractYouTubeChannelId(rawInput);
+    if (!channelId) {
+      const looksLikeHandle = rawInput.startsWith('@') || /\/@[^/?#]+/.test(rawInput);
+      setStatusMsg(
+        looksLikeHandle
+          ? 'Channel @handles cannot be resolved offline. Paste a /channel/UC… URL (from Share channel → Copy channel ID) or import subscriptions.csv.'
+          : 'Enter a YouTube channel URL (https://www.youtube.com/channel/UC…) or channel ID.',
+      );
+      return;
+    }
+    if (!lang) {
+      setStatusMsg('Enter a language code (for example, es or ja) for this channel.');
+      return;
+    }
+    const existed = Object.hasOwn(state.channels, channelId);
+    const updatedChannel = await saveChannelLanguage(channelId, lang, true, title || undefined);
+    setNewChannelInput('');
+    setNewChannelTitle('');
+    setNewChannelLang('');
+    setStatusMsg(`${existed ? 'Updated' : 'Added'} channel ${updatedChannel.channelTitle ?? updatedChannel.channelId} (${updatedChannel.language}).`);
   };
 
   const handlePreviewTimeZone = () => {
@@ -778,7 +815,7 @@ export function App() {
                         </p>
                       ) : (
                         <div className="notice">
-                          Set up at least one tracked channel (import <strong>Google Takeout Subscriptions CSV</strong> and assign a language in <a href="#settings">Settings</a>) or import a playlist first. Watch history is filtered to channels and playlists you track.
+                          Add a channel with a language in <a href="#settings">Settings</a>, import <strong>Google Takeout Subscriptions CSV</strong> and assign a language, or import a playlist. Watch history is filtered to channels and playlists you track.
                         </div>
                       )
                     )}
@@ -1140,10 +1177,39 @@ export function App() {
                 </section>
                 <section className="panel">
                   <h2>Channels ({Object.keys(state.channels).length})</h2>
-                  {Object.keys(state.channels).length === 0 ? (
-                    <p>No channels yet. <a href="#import">Import Takeout subscriptions.csv</a> to seed your channel list.</p>
-                  ) : (
-                    <>
+                  <p>Add channels by pasting a YouTube channel URL (<code>youtube.com/channel/UC…</code>) or channel ID, or <a href="#import">import Takeout subscriptions.csv</a> to seed them in bulk.</p>
+                  <div className="setting">
+                    <h3>Add a channel</h3>
+                    <div className="actions">
+                      <input
+                        aria-label="Channel URL or ID"
+                        placeholder="https://www.youtube.com/channel/UC… or UC…"
+                        value={newChannelInput}
+                        onChange={(e) => setNewChannelInput(e.target.value)}
+                      />
+                      <input
+                        aria-label="Channel name (optional)"
+                        placeholder="Channel name (optional)"
+                        value={newChannelTitle}
+                        onChange={(e) => setNewChannelTitle(e.target.value)}
+                      />
+                      <input
+                        aria-label="Channel language"
+                        placeholder="lang (e.g. es)"
+                        value={newChannelLang}
+                        onChange={(e) => setNewChannelLang(e.target.value)}
+                      />
+                      <button
+                        className="primary"
+                        onClick={() => runWorkspaceAction(handleAddChannel)}
+                      >
+                        Add channel
+                      </button>
+                    </div>
+                  </div>
+                  {Object.keys(state.channels).length > 0 && (
+                    <div className="setting">
+                      <h3>Tracked &amp; imported channels</h3>
                       <p>Assign a default language to channels you study with. Per-video overrides are preserved.</p>
                       {channelPreview && (
                         <div className="notice">
@@ -1205,7 +1271,7 @@ export function App() {
                           </button>
                         </div>
                       )}
-                    </>
+                    </div>
                   )}
                 </section>
                 <section className="panel">

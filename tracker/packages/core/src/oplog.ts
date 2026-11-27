@@ -86,6 +86,7 @@ type TrackerEdit =
       channelId: string;
       channel: ChannelConfig | null;
       assignments: Record<string, string | null>;
+      appliedChannelTitle?: string;
       baseHlc?: string;
     }
   | { type: 'update_settings'; patch: Partial<TrackerSettings>; baseHlc?: string }
@@ -294,7 +295,7 @@ function replayOpLog(ops: OpEnvelope[], deviceId = 'local-device') {
       }
       case 'restore_channel_language': {
         trackFieldWrite('channel', p.channelId, 'language', op, p.channel?.language ?? null, p.baseHlc);
-        state = restoreChannelLanguage(state, p.channelId, p.channel, p.assignments);
+        state = restoreChannelLanguage(state, p.channelId, p.channel, p.assignments, p.appliedChannelTitle);
         break;
       }
       case 'update_settings': {
