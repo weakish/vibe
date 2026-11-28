@@ -5,6 +5,7 @@ import {
   applyChannelLanguageChange,
   applyImportWithOps,
   applyQualificationChange,
+  applyTakeoutSubscriptions,
   applyTakeoutSubscriptionsWithOps,
   applyTimeZoneChange,
   assignVideoDate,
@@ -31,6 +32,7 @@ import {
   parseYouTubeApiRatings,
   previewBulkConflictResolution,
   previewChannelLanguageChange,
+  previewChannelLanguageImpact,
   previewImport,
   previewQualificationChange,
   previewTakeoutSubscriptions,
@@ -51,6 +53,7 @@ import {
   undoLastChange,
   type BulkResolutionPreview,
   type ChannelLanguageChangePreview,
+  type ChannelLanguageImpact,
   type DeviceIdentity,
   type ExtensionScrapedVideo,
   type ImportPayload,
@@ -67,6 +70,7 @@ import {
   type TakeoutSubscriptionsPayload,
   type TakeoutSubscriptionsPreview,
   type TimeZoneChangePreview,
+  type TotalsReport,
   type TrackerState,
   type VaultKeyBundle,
   type YouTubeApiVideoItem,
@@ -103,10 +107,13 @@ function isCsvImportSource(source: ImportSourceUi): boolean {
   return source === 'takeout_playlist' || source === 'takeout_likes' || source === 'takeout_subscriptions';
 }
 
-function ChannelTotalsPreview({ preview }: { preview: ChannelLanguageChangePreview }) {
-  const before = preview.totalsBefore.byLanguage;
-  const after = preview.totalsAfter.byLanguage;
-  const affectedLanguages = [preview.previousLanguage || 'unassigned', preview.newLanguage];
+function ChannelTotalsPreview({ totalsBefore, totalsAfter, affectedLanguages }: {
+  totalsBefore: TotalsReport;
+  totalsAfter: TotalsReport;
+  affectedLanguages: string[];
+}) {
+  const before = totalsBefore.byLanguage;
+  const after = totalsAfter.byLanguage;
   const changes = [...new Set([...affectedLanguages, ...Object.keys(before), ...Object.keys(after)])]
     .sort()
     .map((language) => ({
@@ -148,6 +155,7 @@ const PREVIEW_PROBLEM_LIMIT = 100;
 const LIBRARY_PAGE_SIZE = 100;
 const REVIEW_PAGE_SIZE = 50;
 const CHANNELS_PAGE_SIZE = 100;
+const SUBS_PREVIEW_PAGE_SIZE = 50;
 
 function formatFileSize(bytes: number): string {
   if (bytes >= 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
@@ -216,6 +224,19 @@ export function App() {
   const [importPreview, setImportPreview] = useState<ImportPreview | null>(null);
   const [pendingSubsPayload, setPendingSubsPayload] = useState<TakeoutSubscriptionsPayload | null>(null);
   const [subsPreview, setSubsPreview] = useState<TakeoutSubscriptionsPreview | null>(null);
+  const [subsSearch, setSubsSearch] = useState('');
+  const [subsOnlySelected, setSubsOnlySelected] = useState(false);
+  const [subsSelected, setSubsSelected] = useState(new Set<string>());
+  const [subsLanguages, setSubsLanguages] = useState(new Map<string, string>());
+  const [subsBulkLang, setSubsBulkLang] = useState('');
+  const [subsLimit, setSubsLimit] = useState(SUBS_PREVIEW_PAGE_SIZE);
+  const [subsApplyToExisting, setSubsApplyToExisting] = useState(true);
+  const [subsReview, setSubsReview] = useState<{
+    addedCount: number;
+    updatedCount: number;
+    impact: ChannelLanguageImpact | null;
+    affectedLanguages: string[];
+  } | null>(null);
 
   const [tzDraft, setTzDraft] = useState('UTC');
   const [tzPreview, setTzPreview] = useState<TimeZoneChangePreview | null>(null);
@@ -316,6 +337,14 @@ export function App() {
     setImportPreview(null);
     setPendingSubsPayload(null);
     setSubsPreview(null);
+    setSubsSearch('');
+    setSubsOnlySelected(false);
+    setSubsSelected(new Set());
+    setSubsLanguages(new Map());
+    setSubsBulkLang('');
+    setSubsLimit(SUBS_PREVIEW_PAGE_SIZE);
+    setSubsApplyToExisting(true);
+    setSubsReview(null);
   };
 
   const clearEditPreviews = () => {
@@ -490,14 +519,73 @@ export function App() {
     setStatusMsg(`Imported ${imported.batch.addedCount} evidence records (${imported.batch.outcome}).`);
   };
 
-  const handleApplySubscriptions = async () => {
+  const filteredSubsChannels = useMemo(() => {
+    if (!pendingSubsPayload) return [];
+    const needle = subsSearch.trim().toLowerCase();
+    return [...pendingSubsPayload.channels]
+      .filter((ch) => {
+        if (subsOnlySelected && !subsSelected.has(ch.channelId)) return false;
+        if (!needle) return true;
+        const hay = `${ch.channelTitle ?? ''} ${ch.channelId}`.toLowerCase();
+        return hay.includes(needle);
+      })
+      .sort((a, b) => (a.channelTitle ?? a.channelId).localeCompare(b.channelTitle ?? b.channelId));
+  }, [pendingSubsPayload, subsSearch, subsOnlySelected, subsSelected]);
+
+  const handleAssignBulkSubsLanguage = () => {
+    const lang = subsBulkLang.trim();
+    if (!lang || subsSelected.size === 0) return;
+    setSubsLanguages((prev) => {
+      const next = new Map(prev);
+      for (const channelId of subsSelected) next.set(channelId, lang);
+      return next;
+    });
+    setSubsReview(null);
+  };
+
+  const subscriptionOptions = () => ({
+    selections: [...subsSelected].map((channelId) => ({
+      channelId,
+      language: subsLanguages.get(channelId),
+    })),
+    applyLanguageToExisting: subsApplyToExisting,
+  });
+
+  const handleReviewSubscriptions = () => {
     if (!pendingSubsPayload) return;
-    const res = applyTakeoutSubscriptionsWithOps(state, pendingSubsPayload, makeOp);
+    const result = applyTakeoutSubscriptions(state, pendingSubsPayload, subscriptionOptions());
+    if (result.changedChannels.length === 0) {
+      setStatusMsg('No changes to apply for the selected channels.');
+      return;
+    }
+    const changedLanguageChannels = result.changedChannels.filter(
+      (channel) => channel.language && channel.language !== state.channels[channel.channelId]?.language,
+    );
+    setSubsReview({
+      addedCount: result.addedCount,
+      updatedCount: result.updatedCount,
+      impact: changedLanguageChannels.length > 0
+        ? previewChannelLanguageImpact(state, result.state, new Set(changedLanguageChannels.map(({ channelId }) => channelId)))
+        : null,
+      affectedLanguages: changedLanguageChannels.flatMap(
+        ({ channelId, language }) => [state.channels[channelId]?.language || 'unassigned', language],
+      ),
+    });
+    setStatusMsg('');
+  };
+
+  const handleApplySubscriptions = async () => {
+    if (!pendingSubsPayload || !subsReview) return;
+    const res = applyTakeoutSubscriptionsWithOps(state, pendingSubsPayload, makeOp, {
+      ...subscriptionOptions(),
+      existingOps: ops,
+    });
     await persistOps([...ops, ...res.ops], res.state);
     setRawImport('');
     setSelectedFile(null);
+    const unlabeled = res.changedChannels.filter((ch) => !ch.language.trim()).length;
     setStatusMsg(
-      `Imported ${res.addedCount} new channel(s)${res.updatedCount ? `, updated ${res.updatedCount} title(s)` : ''}. Assign languages in Settings.`,
+      `Imported ${res.addedCount} new channel(s)${res.updatedCount ? `, updated ${res.updatedCount} channel(s)` : ''}.${unlabeled > 0 ? ` ${unlabeled} still need a language in Settings.` : ''}`,
     );
   };
 
@@ -976,22 +1064,168 @@ export function App() {
                           Apply Import ({importPreview.proposedAdditions.length} new, {importPreview.outcome})
                         </button>
                       )}
-                      {subsPreview && (subsPreview.newChannels.length > 0 || subsPreview.updatedTitleCount > 0) && (
-                        <button className="primary" onClick={() => runWorkspaceAction(handleApplySubscriptions)}>
-                          Apply Channels ({subsPreview.newChannels.length} new{subsPreview.updatedTitleCount ? `, ${subsPreview.updatedTitleCount} updated` : ''})
-                        </button>
-                      )}
                     </div>
                   </fieldset>
                   {previewingImport && <p role="status">Previewing import…</p>}
-                  {subsPreview && (
+                  {subsPreview && pendingSubsPayload && (
                     <div className="notice">
-                      {subsPreview.scope} | New channels: <strong>{subsPreview.newChannels.length}</strong> | Already listed:{' '}
-                      {subsPreview.existingChannels.length} | Title updates: {subsPreview.updatedTitleCount}
+                      {subsPreview.scope} | New channels: <strong>{subsPreview.newChannels.length}</strong> | Already tracked:{' '}
+                      {subsPreview.existingChannels.length} | Title updates: {subsPreview.updatedTitleCount} | Selected:{' '}
+                      <strong>{subsSelected.size}</strong>
                       {subsPreview.skippedCount > 0 && <> | Skipped rows: {subsPreview.skippedCount}</>}
                       {subsPreview.errorMessage && <p>{subsPreview.errorMessage}</p>}
-                      {(subsPreview.newChannels.length > 0 || subsPreview.updatedTitleCount > 0) && (
-                        <p><a href="#settings">Assign channel languages in Settings</a> after applying.</p>
+                      {pendingSubsPayload.channels.length > 0 && (
+                        <div className="setting">
+                          <p className="muted">
+                            Select only the channels you study with and label their language (for example, <code>es</code> or <code>ja</code>). Typing a language selects the channel automatically.
+                          </p>
+                          <div className="actions">
+                            <input
+                              type="search"
+                              aria-label="Filter subscription channels"
+                              placeholder="Filter channels by name or ID…"
+                              value={subsSearch}
+                              onChange={(e) => {
+                                setSubsSearch(e.target.value);
+                                setSubsLimit(SUBS_PREVIEW_PAGE_SIZE);
+                              }}
+                            />
+                            <label>
+                              <input
+                                type="checkbox"
+                                checked={subsOnlySelected}
+                                onChange={(e) => {
+                                  setSubsOnlySelected(e.target.checked);
+                                  setSubsLimit(SUBS_PREVIEW_PAGE_SIZE);
+                                }}
+                              />{' '}
+                              Selected only
+                            </label>
+                          </div>
+                          <div className="actions">
+                            <input
+                              aria-label="Language for selected channels"
+                              placeholder="Bulk lang (e.g. es)"
+                              value={subsBulkLang}
+                              onChange={(e) => setSubsBulkLang(e.target.value)}
+                            />
+                            <button
+                              type="button"
+                              disabled={subsSelected.size === 0 || !subsBulkLang.trim()}
+                              onClick={handleAssignBulkSubsLanguage}
+                            >
+                              Set language for selected ({subsSelected.size})
+                            </button>
+                            {subsSelected.size > 0 && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setSubsSelected(new Set());
+                                  setSubsReview(null);
+                                }}
+                              >
+                                Clear selection
+                              </button>
+                            )}
+                          </div>
+                          {filteredSubsChannels.length === 0 ? (
+                            <p className="muted">No channels match your filter.</p>
+                          ) : (
+                            <>
+                              {filteredSubsChannels.slice(0, subsLimit).map((ch) => {
+                                const existing = Object.hasOwn(state.channels, ch.channelId)
+                                  ? state.channels[ch.channelId]
+                                  : undefined;
+                                const titleUpdated = Boolean(
+                                  existing && ch.channelTitle && ch.channelTitle !== existing.channelTitle,
+                                );
+                                const checked = subsSelected.has(ch.channelId);
+                                return (
+                                  <div key={ch.channelId} className="video">
+                                    <div className="actions">
+                                      <label>
+                                        <input
+                                          type="checkbox"
+                                          checked={checked}
+                                          onChange={(e) => {
+                                            const checked = e.target.checked;
+                                            setSubsSelected((prev) => {
+                                              const next = new Set(prev);
+                                              if (checked) next.add(ch.channelId);
+                                              else next.delete(ch.channelId);
+                                              return next;
+                                            });
+                                            setSubsReview(null);
+                                          }}
+                                        />{' '}
+                                        <strong>{ch.channelTitle ?? ch.channelId}</strong>
+                                      </label>
+                                      {ch.channelTitle && <span className="muted">({ch.channelId})</span>}
+                                      {existing && (
+                                        <span className="muted">
+                                          · tracked{existing.language ? ` (${existing.language})` : ' (unassigned)'}
+                                          {titleUpdated ? ' · title updated' : ''}
+                                        </span>
+                                      )}
+                                      <input
+                                        aria-label={`Language for ${ch.channelTitle ?? ch.channelId}`}
+                                        placeholder="lang (e.g. es)"
+                                        value={subsLanguages.get(ch.channelId) ?? existing?.language ?? ''}
+                                        onChange={(e) => {
+                                          const value = e.target.value;
+                                          setSubsLanguages((prev) => new Map(prev).set(ch.channelId, value));
+                                          if (value.trim()) {
+                                            setSubsSelected((prev) =>
+                                              prev.has(ch.channelId) ? prev : new Set(prev).add(ch.channelId),
+                                            );
+                                          }
+                                          setSubsReview(null);
+                                        }}
+                                      />
+                                    </div>
+                                  </div>
+                                );
+                              })}
+                              {filteredSubsChannels.length > subsLimit && (
+                                <div className="actions">
+                                  <button
+                                    type="button"
+                                    onClick={() => setSubsLimit((limit) => limit + SUBS_PREVIEW_PAGE_SIZE)}
+                                  >
+                                    Show more channels ({filteredSubsChannels.length - subsLimit} remaining)
+                                  </button>
+                                </div>
+                              )}
+                            </>
+                          )}
+                          <div className="actions">
+                            <label htmlFor="subs-language-scope">Apply language changes to</label>
+                            <select id="subs-language-scope" value={subsApplyToExisting ? 'all' : 'future'} onChange={(e) => {
+                              setSubsApplyToExisting(e.target.value === 'all');
+                              setSubsReview(null);
+                            }}>
+                              <option value="all">Existing videos and future imports</option>
+                              <option value="future">Future imports only</option>
+                            </select>
+                            <button type="button" disabled={subsSelected.size === 0} onClick={handleReviewSubscriptions}>
+                              Review selected channels
+                            </button>
+                          </div>
+                          {subsReview && (
+                            <div className="notice">
+                              <p>{subsReview.addedCount} new, {subsReview.updatedCount} updated.</p>
+                              {subsReview.impact && (
+                                <>
+                                  <p>{subsReview.impact.affectedVideoCount} existing videos affected, {subsReview.impact.preservedOverrideCount} language overrides preserved.</p>
+                                  <ChannelTotalsPreview {...subsReview.impact} affectedLanguages={subsReview.affectedLanguages} />
+                                </>
+                              )}
+                              <button type="button" className="primary" onClick={() => runWorkspaceAction(handleApplySubscriptions)}>
+                                Import selected channels
+                              </button>
+                            </div>
+                          )}
+                        </div>
                       )}
                     </div>
                   )}
@@ -1412,7 +1646,10 @@ export function App() {
                             ? `${channelPreview.affectedVideoCount} existing video(s) updated`
                             : 'future imports only'}
                           , {channelPreview.preservedOverrideCount} override(s) preserved)
-                          <ChannelTotalsPreview preview={channelPreview} />
+                          <ChannelTotalsPreview
+                            {...channelPreview}
+                            affectedLanguages={[channelPreview.previousLanguage || 'unassigned', channelPreview.newLanguage]}
+                          />
                           <div className="actions">
                             <button className="primary" onClick={() => runWorkspaceAction(handleConfirmChannelLanguage)}>
                               Apply channel language

@@ -1,6 +1,6 @@
-import { mergeChannelSubscription, projectLibrary } from './engine.ts';
+import { applyChannelLanguageChanges, mergeChannelSubscription, projectLibrary } from './engine.ts';
 import { mergeEvidenceMetadata } from './evidence.ts';
-import type { OpEnvelope, OpPayload } from './oplog.ts';
+import { getLatestFieldHlc, type OpEnvelope, type OpPayload } from './oplog.ts';
 import { parseTimestampInfo } from './time.ts';
 import type {
   ChannelConfig,
@@ -463,6 +463,28 @@ export interface TakeoutSubscriptionsPreview {
   errorMessage?: string;
 }
 
+export interface TakeoutSubscriptionSelection {
+  channelId: string;
+  language?: string;
+}
+
+export interface ApplyTakeoutSubscriptionsOptions {
+  /**
+   * When provided, only the selected channel IDs present in the payload are imported/updated.
+   * Each selection may also provide a language code to assign to that channel.
+   */
+  selections?: TakeoutSubscriptionSelection[];
+  /**
+   * Whether a newly assigned/changed language applies to existing videos on that channel (default true).
+   */
+  applyLanguageToExisting?: boolean;
+  /**
+   * Existing op-log entries used to compute causal `baseHlc` for `set_channel_language` ops.
+   */
+  existingOps?: OpEnvelope[];
+  nowIso?: string;
+}
+
 export function extractYouTubeChannelId(urlOrId?: string): string | null {
   if (!urlOrId) return null;
   const input = urlOrId.trim();
@@ -562,34 +584,30 @@ function inspectTakeoutSubscriptions(
 ) {
   const newChannels: TakeoutSubscriptionChannel[] = [];
   const existingChannels: TakeoutSubscriptionChannel[] = [];
-  const changedChannels: Array<{ subscription: TakeoutSubscriptionChannel; existing?: ChannelConfig }> = [];
   let updatedTitleCount = 0;
 
-  for (const ch of payload.channels) {
-    const existing = Object.hasOwn(state.channels, ch.channelId) ? state.channels[ch.channelId] : undefined;
-    if (!existing) {
-      newChannels.push(ch);
-      changedChannels.push({ subscription: ch });
+  const inspected = payload.channels.map((subscription) => {
+    const { channelId, channelTitle } = subscription;
+    const existing = Object.hasOwn(state.channels, channelId) ? state.channels[channelId] : undefined;
+    const titleChanged = Boolean(channelTitle && channelTitle !== existing?.channelTitle);
+    if (existing) {
+      existingChannels.push(subscription);
+      if (titleChanged) updatedTitleCount += 1;
     } else {
-      existingChannels.push(ch);
-      if (ch.channelTitle && ch.channelTitle !== existing.channelTitle) {
-        updatedTitleCount += 1;
-        changedChannels.push({ subscription: ch, existing });
-      }
+      newChannels.push(subscription);
     }
-  }
+    return { subscription, existing, titleChanged };
+  });
 
-  return {
-    preview: {
-      scope: payload.scope,
-      newChannels,
-      existingChannels,
-      updatedTitleCount,
-      skippedCount: payload.skippedCount,
-      errorMessage: payload.errorMessage,
-    },
-    changedChannels,
+  const preview: TakeoutSubscriptionsPreview = {
+    scope: payload.scope,
+    newChannels,
+    existingChannels,
+    updatedTitleCount,
+    skippedCount: payload.skippedCount,
+    errorMessage: payload.errorMessage,
   };
+  return { preview, inspected };
 }
 
 export function previewTakeoutSubscriptions(
@@ -599,50 +617,90 @@ export function previewTakeoutSubscriptions(
   return inspectTakeoutSubscriptions(state, payload).preview;
 }
 
-export function applyTakeoutSubscriptions(
+type SubscriptionChange = Extract<OpPayload, { type: 'set_channel_language' | 'upsert_channel_subscription' }>;
+
+function applyTakeoutSubscriptionsInternal(
   state: TrackerState,
   payload: TakeoutSubscriptionsPayload,
-  nowIso = new Date().toISOString(),
-): {
-  state: TrackerState;
-  preview: TakeoutSubscriptionsPreview;
-  addedCount: number;
-  updatedCount: number;
-  changedChannels: ChannelConfig[];
-} {
-  const { preview, changedChannels: changes } = inspectTakeoutSubscriptions(state, payload);
-  const changedChannels = changes.map(({ subscription: { channelId, channelTitle }, existing }) =>
-    mergeChannelSubscription({ channelId, channelTitle, updatedAt: nowIso }, existing),
-  );
-  const nextState = changedChannels.length === 0 ? state : {
+  nowIsoOrOptions?: string | ApplyTakeoutSubscriptionsOptions,
+) {
+  const options = typeof nowIsoOrOptions === 'string' ? { nowIso: nowIsoOrOptions } : (nowIsoOrOptions ?? {});
+  const nowIso = options.nowIso ?? new Date().toISOString();
+  const applyToExisting = options.applyLanguageToExisting ?? true;
+  const { preview, inspected } = inspectTakeoutSubscriptions(state, payload);
+
+  const candidates = inspected.map((entry) => ({ ...entry, language: '' }));
+  let selected = candidates;
+  if (options.selections !== undefined) {
+    const byId = new Map(candidates.map((entry) => [entry.subscription.channelId, entry]));
+    const selections = new Map(options.selections.map(({ channelId, language }) => [channelId, language?.trim() ?? '']));
+    selected = [];
+    for (const [channelId, language] of selections) {
+      const candidate = byId.get(channelId);
+      if (candidate) selected.push({ ...candidate, language });
+    }
+  }
+
+  let addedCount = 0;
+  let updatedCount = 0;
+  const changes: SubscriptionChange[] = [];
+  const changedChannels: ChannelConfig[] = [];
+  const subscriptionUpdates: ChannelConfig[] = [];
+  const languageUpdates: ChannelConfig[] = [];
+
+  for (const { subscription, existing, titleChanged, language } of selected) {
+    const { channelId, channelTitle } = subscription;
+    const update = { channelId, channelTitle, updatedAt: nowIso };
+    const merged = mergeChannelSubscription(update, existing);
+    if (language && language !== existing?.language) {
+      const channel = { ...update, channelTitle: titleChanged ? channelTitle : undefined, language };
+      changes.push({ type: 'set_channel_language', channel, applyToExisting });
+      languageUpdates.push(channel);
+      changedChannels.push({ ...merged, channelTitle: channel.channelTitle ?? existing?.channelTitle, language });
+    } else if (!existing || titleChanged) {
+      changes.push({ type: 'upsert_channel_subscription', subscription: update });
+      subscriptionUpdates.push(merged);
+      changedChannels.push(merged);
+    } else {
+      continue;
+    }
+    if (existing) updatedCount += 1;
+    else addedCount += 1;
+  }
+
+  const withSubscriptions = subscriptionUpdates.length === 0 ? state : {
     ...state,
     channels: {
       ...state.channels,
-      ...Object.fromEntries(changedChannels.map((channel) => [channel.channelId, channel])),
+      ...Object.fromEntries(subscriptionUpdates.map((channel) => [channel.channelId, channel])),
     },
   };
+  const nextState = applyChannelLanguageChanges(withSubscriptions, languageUpdates, applyToExisting);
   return {
-    state: nextState,
-    preview,
-    addedCount: preview.newChannels.length,
-    updatedCount: preview.updatedTitleCount,
-    changedChannels,
+    result: { state: nextState, preview, addedCount, updatedCount, changedChannels },
+    changes,
+    existingOps: options.existingOps ?? [],
   };
+}
+
+export function applyTakeoutSubscriptions(
+  state: TrackerState,
+  payload: TakeoutSubscriptionsPayload,
+  nowIsoOrOptions?: string | ApplyTakeoutSubscriptionsOptions,
+) {
+  return applyTakeoutSubscriptionsInternal(state, payload, nowIsoOrOptions).result;
 }
 
 export function applyTakeoutSubscriptionsWithOps(
   state: TrackerState,
   payload: TakeoutSubscriptionsPayload,
   makeOp: (payload: OpPayload) => OpEnvelope,
-  nowIso = new Date().toISOString(),
+  nowIsoOrOptions?: string | ApplyTakeoutSubscriptionsOptions,
 ) {
-  const result = applyTakeoutSubscriptions(state, payload, nowIso);
-  const ops = result.changedChannels.map(({ channelId, channelTitle, updatedAt }) =>
-    makeOp({
-      type: 'upsert_channel_subscription',
-      subscription: { channelId, channelTitle, updatedAt },
-    }),
-  );
+  const { result, changes, existingOps } = applyTakeoutSubscriptionsInternal(state, payload, nowIsoOrOptions);
+  const ops = changes.map((change) => makeOp(change.type === 'set_channel_language'
+    ? { ...change, baseHlc: getLatestFieldHlc(existingOps, 'channel', change.channel.channelId, 'language') }
+    : change));
   return { ...result, ops };
 }
 

@@ -42,6 +42,7 @@ import {
   parseYouTubeApiRatings,
   previewBulkConflictResolution,
   previewChannelLanguageChange,
+  previewChannelLanguageImpact,
   previewImport,
   previewQualificationChange,
   previewTakeoutSubscriptions,
@@ -1710,5 +1711,129 @@ describe('Tracker Core — Acceptance Scenarios', () => {
     expect(parseQualificationRule(valid.expression!)).toEqual(valid);
     expect(() => parseQualificationRule('NOT '.repeat(255) + grouped)).toThrow(/Rule nesting exceeds/);
     expect(() => parseQualificationRule('('.repeat(257) + 'liked' + ')'.repeat(257))).toThrow(/Rule nesting exceeds/);
+  });
+
+  test('Selective Takeout subscriptions import adds only chosen channels with languages and replays cleanly', () => {
+    const clock = new HlcClock('dev-sub-sel');
+    const makeOp = (payload: OpEnvelope['payload']): OpEnvelope => {
+      const hlc = clock.tick();
+      return { opId: `op-${hlc}`, deviceId: clock.deviceId, hlc, payload };
+    };
+
+    const existingOp = makeOp({
+      type: 'set_channel_language',
+      channel: {
+        channelId: 'UCexisting01',
+        channelTitle: 'Old Title',
+        language: 'es',
+        updatedAt: '2026-11-01T00:00:00.000Z',
+      },
+      applyToExisting: true,
+    });
+    const baseState = materializeOpLog([existingOp], clock.deviceId);
+
+    const csv = [
+      'Channel Id,Channel Url,Channel Title',
+      'UCexisting01,https://www.youtube.com/channel/UCexisting01,New Title',
+      'UCwanted0002,https://www.youtube.com/channel/UCwanted0002,Japanese Comprehensible',
+      'UCignored003,https://www.youtube.com/channel/UCignored003,Unrelated Tech Channel',
+      'UCunlabeled4,https://www.youtube.com/channel/UCunlabeled4,Maybe Later Channel',
+    ].join('\n');
+
+    const payload = parseTakeoutSubscriptionsCsv(csv, 'subscriptions.csv');
+    const applied = applyTakeoutSubscriptionsWithOps(baseState, payload, makeOp, {
+      selections: [
+        { channelId: 'UCexisting01', language: 'es' }, // title refresh only, same language
+        { channelId: 'UCwanted0002', language: 'ja' }, // new channel with language
+        { channelId: 'UCunlabeled4' }, // new channel without language
+        { channelId: 'UCnotInCsv99', language: 'fr' }, // ignored: not in payload
+      ],
+      existingOps: [existingOp],
+      nowIso: '2026-11-28T11:40:00.000Z',
+    });
+
+    expect(applied.addedCount).toBe(2);
+    expect(applied.updatedCount).toBe(1);
+    expect(Object.keys(applied.state.channels).sort()).toEqual([
+      'UCexisting01',
+      'UCunlabeled4',
+      'UCwanted0002',
+    ]);
+    expect(applied.state.channels['UCignored003']).toBeUndefined();
+    expect(applied.state.channels['UCnotInCsv99']).toBeUndefined();
+    expect(applied.state.channels['UCexisting01']).toMatchObject({
+      channelTitle: 'New Title',
+      language: 'es',
+    });
+    expect(applied.state.channels['UCwanted0002']).toMatchObject({
+      channelTitle: 'Japanese Comprehensible',
+      language: 'ja',
+    });
+    expect(applied.state.channels['UCunlabeled4']).toMatchObject({
+      channelTitle: 'Maybe Later Channel',
+      language: '',
+    });
+
+    // Op-log replay matches applied state exactly
+    const replayed = materializeOpLog([existingOp, ...applied.ops], 'dev-peer');
+    expect(replayed.channels).toEqual(applied.state.channels);
+    expect(applied.ops.map((o) => o.payload.type)).toEqual([
+      'upsert_channel_subscription',
+      'set_channel_language',
+      'upsert_channel_subscription',
+    ]);
+  });
+
+  test('Subscription language changes preview scope, preserve concurrent titles, and undo as a group', () => {
+    const local = new HlcClock('local');
+    const peer = new HlcClock('peer');
+    function makeOp(clock: HlcClock, time: number, payload: OpEnvelope['payload']): OpEnvelope {
+      const hlc = clock.tick(time);
+      return { opId: hlc, deviceId: clock.deviceId, hlc, payload };
+    }
+    const existing = makeOp(peer, 1000, {
+      type: 'set_channel_language',
+      channel: { channelId: 'UCstudy', channelTitle: 'Original', language: 'es', updatedAt: '2026-11-01T00:00:00Z' },
+      applyToExisting: true,
+    });
+    const history = applyImportWithOps(materializeOpLog([existing], local.deviceId), parseExtensionScrape('history', [
+      { videoId: 'esStudy0001', channelId: 'UCstudy', durationSeconds: 600 },
+      { videoId: 'jaStudy0001', channelId: 'UCnew', audioLanguage: 'en', durationSeconds: 1200 },
+    ]), (payload) => makeOp(local, 2000, payload));
+    const previousOps = [existing, ...history.ops];
+    const before = materializeOpLog(previousOps, local.deviceId);
+    const csv = parseTakeoutSubscriptionsCsv('Channel ID,Channel Title\nUCstudy,Original\nUCnew,Japanese');
+    const selections = [{ channelId: 'UCstudy', language: 'fr' }, { channelId: 'UCnew', language: 'ja' }];
+
+    for (const applyLanguageToExisting of [true, false]) {
+      const imported = applyTakeoutSubscriptionsWithOps(before, csv, (payload) => makeOp(local, 4000, payload), {
+        selections,
+        applyLanguageToExisting,
+        existingOps: previousOps,
+      });
+      const impact = previewChannelLanguageImpact(before, imported.state, new Set(['UCstudy', 'UCnew']));
+      expect(impact.affectedVideoCount).toBe(applyLanguageToExisting ? 2 : 0);
+      expect(impact.totalsAfter.byLanguage.fr?.lifetimeMinutes).toBe(applyLanguageToExisting ? 10 : undefined);
+      expect(impact.totalsAfter.byLanguage.es?.lifetimeMinutes).toBe(applyLanguageToExisting ? undefined : 10);
+
+      const refresh = makeOp(peer, 3000, {
+        type: 'upsert_channel_subscription',
+        subscription: { channelId: 'UCstudy', channelTitle: 'Refreshed by peer', updatedAt: '2026-11-02T00:00:00Z' },
+      });
+      const merged = [...previousOps, refresh, ...imported.ops];
+      const replayed = materializeOpLog(merged, local.deviceId);
+      expect(replayed.channels.UCstudy).toMatchObject({ channelTitle: 'Refreshed by peer', language: 'fr' });
+      expect(replayed.deviceConflicts).toHaveLength(0);
+      expect(projectLibrary(replayed)).toEqual(projectLibrary(imported.state));
+
+      replayed.undoStack = JSON.parse(JSON.stringify(imported.state.undoStack));
+      const undone = undoLastChange(replayed, local, merged);
+      expect(undone.compensatingOps).toHaveLength(2);
+      expect(undone.state.channels.UCstudy).toMatchObject({ channelTitle: 'Refreshed by peer', language: 'es' });
+      expect(undone.state.channels.UCnew).toBeUndefined();
+      expect(projectLibrary(undone.state)).toEqual(projectLibrary(before));
+      expect(materializeOpLog([...merged, ...undone.compensatingOps], local.deviceId).channels)
+        .toEqual(undone.state.channels);
+    }
   });
 });

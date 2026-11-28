@@ -327,6 +327,13 @@ export interface TrackerSettings {
 
 export type VideoUndoField = 'language' | 'duration' | 'excluded' | 'dateResolution';
 
+export interface ChannelLanguageUndo {
+  channelId: string;
+  previousChannel?: ChannelConfig;
+  appliedChannelTitle?: string;
+  previousOverrides: Record<string, VideoUserOverrides | null | undefined>;
+}
+
 export type UndoAction =
   | {
       kind: 'video_override';
@@ -338,13 +345,8 @@ export type UndoAction =
       kind: 'bulk_video_overrides';
       previousOverrides: Record<string, VideoUserOverrides | null | undefined>;
     }
-  | {
-      kind: 'channel_language';
-      channelId: string;
-      previousChannel?: ChannelConfig;
-      appliedChannelTitle?: string;
-      previousOverrides: Record<string, VideoUserOverrides | null | undefined>;
-    }
+  | ({ kind: 'channel_language' } & ChannelLanguageUndo)
+  | { kind: 'bulk_channel_languages'; changes: ChannelLanguageUndo[] }
   | {
       kind: 'qualification_rule';
       previousRule: QualificationRule;
