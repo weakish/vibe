@@ -65,7 +65,18 @@ import {
 } from '@tracker/core';
 import { IndexedDbStorage, StaleTrackerError } from './storage.ts';
 import { TrackerGuide } from './Guide.tsx';
+import { VideoPreview } from './VideoPreview.tsx';
 import './tracker.css';
+
+const SKIP_WATCH_WARNING_KEY = 'tracker:skip-youtube-watch-warning';
+
+function loadSkipWatchWarning(): boolean {
+  try {
+    return window.localStorage.getItem(SKIP_WATCH_WARNING_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
 
 const storage = new IndexedDbStorage();
 type LoadedTracker = Awaited<ReturnType<IndexedDbStorage['load']>>;
@@ -178,6 +189,7 @@ export function App() {
   const [busy, setBusy] = useState(false);
 
   const [search, setSearch] = useState('');
+  const [skipWatchWarning, setSkipWatchWarning] = useState(loadSkipWatchWarning);
   const [libraryLimit, setLibraryLimit] = useState(LIBRARY_PAGE_SIZE);
   const [reviewLimit, setReviewLimit] = useState(REVIEW_PAGE_SIZE);
   const [channelsLimit, setChannelsLimit] = useState(CHANNELS_PAGE_SIZE);
@@ -352,6 +364,16 @@ export function App() {
   const dislikedVideosQualify = state.settings.qualificationRule.clauses.some(
     (clause) => clause.length === 1 && clause[0] === 'dislike',
   );
+
+  const handleSkipWatchWarningChange = (skip: boolean) => {
+    setSkipWatchWarning(skip);
+    try {
+      if (skip) window.localStorage.setItem(SKIP_WATCH_WARNING_KEY, '1');
+      else window.localStorage.removeItem(SKIP_WATCH_WARNING_KEY);
+    } catch {
+      // Ignore storage failures (e.g. private mode).
+    }
+  };
 
   const handleSelectImportFile = (file: File) => {
     setSelectedFile(file);
@@ -968,7 +990,13 @@ export function App() {
                     )}
                     {pendingReview.slice(0, reviewLimit).map((item) => (
                       <div key={item.videoId} className="review-item">
-                        <strong>{item.title}</strong>
+                        <VideoPreview
+                          videoId={item.videoId}
+                          title={item.title}
+                          channelTitle={item.channelTitle}
+                          skipWatchWarning={skipWatchWarning}
+                          onSkipWatchWarningChange={handleSkipWatchWarningChange}
+                        />
                         <div className="actions">
                           {item.dateConflict?.candidates.map((c) => (
                             <button
@@ -1026,11 +1054,22 @@ export function App() {
                   )}
                   {library.slice(0, libraryLimit).map((item) => (
                     <article key={item.videoId} className="video">
-                      <strong>{item.title}</strong> ({item.status}) — Lang: {item.language ?? 'unknown'}
-                      {item.languageUncertain ? ' (uncertain)' : ''} | Duration:{' '}
-                      {item.creditedDurationSeconds !== null ? `${Math.round(item.creditedDurationSeconds / 60)}m` : 'unavailable'}{' '}
-                      [{item.durationLabel}] | Day: {item.attributedDay ?? 'undated'} [{item.dateLabel}]
-                      {item.dateUncertain ? ' (uncertain)' : ''}
+                      <VideoPreview
+                        videoId={item.videoId}
+                        title={item.title}
+                        channelTitle={item.channelTitle}
+                        skipWatchWarning={skipWatchWarning}
+                        onSkipWatchWarningChange={handleSkipWatchWarningChange}
+                        meta={(
+                          <div>
+                            ({item.status}) — Lang: {item.language ?? 'unknown'}
+                            {item.languageUncertain ? ' (uncertain)' : ''} | Duration:{' '}
+                            {item.creditedDurationSeconds !== null ? `${Math.round(item.creditedDurationSeconds / 60)}m` : 'unavailable'}{' '}
+                            [{item.durationLabel}] | Day: {item.attributedDay ?? 'undated'} [{item.dateLabel}]
+                            {item.dateUncertain ? ' (uncertain)' : ''}
+                          </div>
+                        )}
+                      />
                       <details>
                         <summary>Edit video</summary>
                         <div className="actions">
