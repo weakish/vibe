@@ -1,9 +1,63 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 
 const YOUTUBE_VIDEO_ID_RE = /^[a-zA-Z0-9_-]{11}$/;
+const YOUTUBE_EMBED_ORIGIN = 'https://www.youtube-nocookie.com';
 
 const supportsCredentiallessIframe =
   typeof HTMLIFrameElement !== 'undefined' && 'credentialless' in HTMLIFrameElement.prototype;
+
+function buildEmbedUrl(videoId: string, widgetId: string): string {
+  const params = new URLSearchParams({ enablejsapi: '1', widgetid: widgetId });
+  if (typeof window !== 'undefined' && /^https?:\/\//i.test(window.location.origin)) {
+    params.set('origin', window.location.origin);
+  }
+  return `${YOUTUBE_EMBED_ORIGIN}/embed/${encodeURIComponent(videoId)}?${params.toString()}`;
+}
+
+function sendYouTubeMessage(targetWindow: Window, widgetId: string, message: Record<string, unknown>) {
+  targetWindow.postMessage(
+    JSON.stringify({ ...message, id: widgetId, channel: 'widget' }),
+    YOUTUBE_EMBED_ORIGIN,
+  );
+}
+
+function parseYouTubeEvent(data: unknown): Record<string, unknown> | null {
+  let payload: unknown = data;
+  if (typeof payload === 'string') {
+    try {
+      payload = JSON.parse(payload);
+    } catch {
+      return null;
+    }
+  }
+  if (!payload || typeof payload !== 'object' || Array.isArray(payload)) return null;
+  return payload as Record<string, unknown>;
+}
+
+function parseYouTubeErrorCode(record: Record<string, unknown>): number | null {
+  if (record.event === 'onError' && typeof record.info === 'number') {
+    return record.info;
+  }
+  if (
+    (record.event === 'infoDelivery' || record.event === 'initialDelivery') &&
+    record.info &&
+    typeof record.info === 'object'
+  ) {
+    const info = record.info as Record<string, unknown>;
+    if (typeof info.errorCode === 'number') return info.errorCode;
+  }
+  return null;
+}
+
+function describeYouTubeEmbedError(code: number): string | null {
+  if (code === 100) {
+    return 'This video is unavailable or private.';
+  }
+  if (code > 0) {
+    return 'This video cannot be played in the embedded preview. Use Watch on YouTube below.';
+  }
+  return null;
+}
 
 export interface VideoPreviewProps {
   videoId: string;
@@ -14,7 +68,11 @@ export interface VideoPreviewProps {
   meta?: React.ReactNode;
 }
 
-export function VideoPreview({
+export function VideoPreview(props: VideoPreviewProps) {
+  return <VideoPreviewForVideo key={props.videoId} {...props} />;
+}
+
+function VideoPreviewForVideo({
   videoId,
   title,
   channelTitle,
@@ -23,11 +81,14 @@ export function VideoPreview({
   meta,
 }: VideoPreviewProps) {
   const [showPlayer, setShowPlayer] = useState(false);
+  const [embedError, setEmbedError] = useState<string | null>(null);
   const [confirmWatch, setConfirmWatch] = useState(false);
   const [dontShowAgain, setDontShowAgain] = useState(false);
   const thumbButtonRef = useRef<HTMLButtonElement>(null);
   const playerRef = useRef<HTMLDivElement>(null);
+  const iframeRef = useRef<HTMLIFrameElement>(null);
   const pendingFocusRef = useRef<'open' | 'close' | null>(null);
+  const widgetId = useId();
 
   useEffect(() => {
     const target = pendingFocusRef.current;
@@ -38,6 +99,41 @@ export function VideoPreview({
       thumbButtonRef.current?.focus();
     }
   }, [showPlayer]);
+
+  useLayoutEffect(() => {
+    if (!showPlayer || embedError) return;
+    const handleMessage = (event: MessageEvent) => {
+      if (event.origin !== YOUTUBE_EMBED_ORIGIN) return;
+      const iframeWindow = iframeRef.current?.contentWindow;
+      if (!iframeWindow || event.source !== iframeWindow) return;
+      const payload = parseYouTubeEvent(event.data);
+      if (!payload) return;
+      if (payload.event === 'readyToListen') {
+        // The widget can start listening after the iframe's load event.
+        sendYouTubeMessage(iframeWindow, widgetId, { event: 'listening' });
+        return;
+      }
+      if (payload.event === 'onReady') {
+        sendYouTubeMessage(iframeWindow, widgetId, {
+          event: 'command',
+          func: 'addEventListener',
+          args: ['onError'],
+        });
+        return;
+      }
+      const errorCode = parseYouTubeErrorCode(payload);
+      if (errorCode === null) return;
+      const message = describeYouTubeEmbedError(errorCode);
+      if (message) {
+        if (document.activeElement === iframeRef.current) {
+          playerRef.current?.focus();
+        }
+        setEmbedError(message);
+      }
+    };
+    window.addEventListener('message', handleMessage);
+    return () => window.removeEventListener('message', handleMessage);
+  }, [showPlayer, embedError, widgetId]);
 
   const isPlayable = YOUTUBE_VIDEO_ID_RE.test(videoId);
   if (!isPlayable) {
@@ -54,20 +150,27 @@ export function VideoPreview({
 
   const youtubeUrl = `https://www.youtube.com/watch?v=${encodeURIComponent(videoId)}`;
   const thumbnailUrl = `https://i.ytimg.com/vi/${encodeURIComponent(videoId)}/mqdefault.jpg`;
-  const embedUrl = `https://www.youtube-nocookie.com/embed/${encodeURIComponent(videoId)}`;
+  const embedUrl = buildEmbedUrl(videoId, widgetId);
   const credentiallessAttr = supportsCredentiallessIframe
     ? ({ credentialless: '' } as Record<string, string>)
     : undefined;
 
   const openPlayer = () => {
     pendingFocusRef.current = 'open';
+    setEmbedError(null);
     setShowPlayer(true);
   };
 
   const closePlayer = () => {
     pendingFocusRef.current = 'close';
     setShowPlayer(false);
+    setEmbedError(null);
     setConfirmWatch(false);
+  };
+
+  const handleIframeLoad = (event: React.SyntheticEvent<HTMLIFrameElement>) => {
+    const targetWindow = event.currentTarget.contentWindow;
+    if (targetWindow) sendYouTubeMessage(targetWindow, widgetId, { event: 'listening' });
   };
 
   return (
@@ -105,15 +208,21 @@ export function VideoPreview({
 
       {showPlayer && (
         <div className="video-player" role="group" aria-label={`Preview for ${title}`} tabIndex={-1} ref={playerRef}>
-          <iframe
-            className="video-embed"
-            src={embedUrl}
-            title={title}
-            referrerPolicy="strict-origin-when-cross-origin"
-            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-            allowFullScreen
-            {...credentiallessAttr}
-          />
+          {embedError ? (
+            <div className="notice" role="status">{embedError}</div>
+          ) : (
+            <iframe
+              ref={iframeRef}
+              className="video-embed"
+              src={embedUrl}
+              title={title}
+              referrerPolicy="strict-origin-when-cross-origin"
+              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+              allowFullScreen
+              onLoad={handleIframeLoad}
+              {...credentiallessAttr}
+            />
+          )}
           <div className="actions">
             <button type="button" onClick={closePlayer}>
               Hide preview
@@ -134,9 +243,11 @@ export function VideoPreview({
               </button>
             )}
           </div>
-          {!supportsCredentiallessIframe && (
+          {!embedError && (
             <p className="muted">
-              Keep third-party cookie blocking enabled in your browser if you do not want embedded previews to affect your YouTube watch history.
+              {!supportsCredentiallessIframe &&
+                'Keep third-party cookie blocking enabled if you do not want embedded previews to affect your watch history. '}
+              Links inside the YouTube player open YouTube directly and may add to your YouTube watch history.
             </p>
           )}
           {confirmWatch && !skipWatchWarning && (
