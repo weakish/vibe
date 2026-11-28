@@ -46,6 +46,7 @@ import {
   type BulkResolutionPreview,
   type ChannelLanguageChangePreview,
   type DeviceIdentity,
+  type EvidenceEventType,
   type ExtensionScrapedVideo,
   type ImportPayload,
   type ImportPreview,
@@ -153,6 +154,50 @@ function summarizeProblemCounts(problems: ImportPreview['problems']): Array<{ co
     counts.set(problem.code, (counts.get(problem.code) ?? 0) + 1);
   }
   return [...counts.entries()].map(([code, count]) => ({ code, count }));
+}
+
+const QUALIFICATION_OPTIONS: EvidenceEventType[][] = [
+  ['watch_history'],
+  ['watch_history', 'like'],
+  ['like'],
+  ['playlist_addition'],
+  ['watch_history', 'playlist_addition'],
+  ['like', 'playlist_addition'],
+  ['watch_history', 'dislike'],
+  ['dislike', 'playlist_addition'],
+  ['dislike'],
+];
+
+const EVIDENCE_LABELS: Record<EvidenceEventType, string> = {
+  watch_history: 'Watch history',
+  like: 'Like',
+  dislike: 'Dislike',
+  playlist_addition: 'Playlist addition',
+};
+
+function clauseKey(clause: EvidenceEventType[]): string {
+  return [...new Set(clause)].sort().join('+');
+}
+
+function qualificationOptions(savedRule: QualificationRule) {
+  const options = new Map(QUALIFICATION_OPTIONS.map((clause) => [clauseKey(clause), clause]));
+  for (const clause of savedRule.clauses) {
+    const key = clauseKey(clause);
+    if (key && !options.has(key)) options.set(key, [...new Set(clause)]);
+  }
+  return options;
+}
+
+function qualificationClauseLabel(clause: EvidenceEventType[]): string {
+  const label = clause.map((eventType) => EVIDENCE_LABELS[eventType]).join(' + ');
+  if (clause.length > 1) return label;
+  return `${label} alone${clause[0] === 'watch_history' ? '' : ' (assumed completion)'}`;
+}
+
+function rulesEqual(a: QualificationRule, b: QualificationRule): boolean {
+  const keysA = new Set(a.clauses.map(clauseKey));
+  const keysB = new Set(b.clauses.map(clauseKey));
+  return keysA.size === keysB.size && [...keysA].every((key) => keysB.has(key));
 }
 
 function parseItemsEnvelope(
@@ -361,9 +406,12 @@ export function App() {
   const hasWatchHistoryScope =
     takeoutHistoryFilter.channelIds.size > 0 || takeoutHistoryFilter.videoIds.size > 0;
   const lastImport = state.importBatches.at(-1);
-  const dislikedVideosQualify = state.settings.qualificationRule.clauses.some(
-    (clause) => clause.length === 1 && clause[0] === 'dislike',
+  const activeRule = ruleDraft ?? state.settings.qualificationRule;
+  const activeRuleKeys = useMemo(
+    () => new Set(activeRule.clauses.map(clauseKey)),
+    [activeRule],
   );
+  const hasRuleChanges = ruleDraft !== null && !rulesEqual(ruleDraft, state.settings.qualificationRule);
 
   const handleSkipWatchWarningChange = (skip: boolean) => {
     setSkipWatchWarning(skip);
@@ -543,14 +591,22 @@ export function App() {
     setStatusMsg(`Applied time zone ${tzPreview.nextTimeZone}.`);
   };
 
-  const handlePreviewToggleDislike = () => {
+  const handleToggleRuleClause = (clause: EvidenceEventType[]) => {
+    const key = clauseKey(clause);
+    const base = ruleDraft ?? state.settings.qualificationRule;
+    const exists = base.clauses.some((c) => clauseKey(c) === key);
     const nextRule: QualificationRule = {
-      clauses: dislikedVideosQualify
-        ? state.settings.qualificationRule.clauses.filter((c) => !(c.length === 1 && c[0] === 'dislike'))
-        : [...state.settings.qualificationRule.clauses, ['dislike']],
+      clauses: exists
+        ? base.clauses.filter((c) => clauseKey(c) !== key)
+        : [...base.clauses, [...clause]],
     };
-    setRuleDraft(nextRule);
-    setRulePreview(previewQualificationChange(state, nextRule));
+    setRuleDraft(rulesEqual(nextRule, state.settings.qualificationRule) ? null : nextRule);
+    setRulePreview(null);
+  };
+
+  const handlePreviewRule = () => {
+    if (!ruleDraft) return;
+    setRulePreview(previewQualificationChange(state, ruleDraft));
   };
 
   const handleConfirmRule = async () => {
@@ -759,7 +815,7 @@ export function App() {
                   </article>
                   <article className="panel">
                     <h3><a href="#settings">Set your counting rules</a></h3>
-                    <p>Choose the time zone for your daily log and decide if disliked videos should count.</p>
+                    <p>Choose the time zone for your daily log and which evidence makes a video count.</p>
                   </article>
                 </div>
               </section>
@@ -1196,15 +1252,41 @@ export function App() {
                     </div>
                   </div>
                   <div className="setting">
-                    <h3>Disliked videos</h3>
-                    <p>Dislikes {dislikedVideosQualify ? 'can qualify' : 'are kept as evidence only'} on their own.</p>
+                    <h3 id="qualification-heading">Which videos count</h3>
+                    <p>A video counts if it meets every condition in at least one checked rule. To count only videos you’ve both watched and liked, select <strong>Watch history + Like</strong> and clear all other checkboxes.</p>
+                    <div role="group" aria-labelledby="qualification-heading">
+                      {[...qualificationOptions(state.settings.qualificationRule)].map(([key, clause]) => (
+                        <label key={key} className="inline-check">
+                          <input
+                            type="checkbox"
+                            checked={activeRuleKeys.has(key)}
+                            onChange={() => handleToggleRuleClause(clause)}
+                          />
+                          {qualificationClauseLabel(clause)}
+                        </label>
+                      ))}
+                    </div>
+                    <p className="muted">
+                      To import dislikes into Tracker, use a YouTube Data API export. The ratings endpoint returns up to the 1,000 most recent disliked videos, with no rating timestamps.
+                    </p>
                     <div className="actions">
-                      <button onClick={handlePreviewToggleDislike}>
-                        Preview {dislikedVideosQualify ? 'excluding' : 'counting'} dislikes
+                      <button disabled={!hasRuleChanges} onClick={handlePreviewRule}>
+                        Preview rule change
                       </button>
-                      {rulePreview && (
+                      {rulePreview && hasRuleChanges && (
                         <button className="primary" onClick={() => runWorkspaceAction(handleConfirmRule)}>
                           Apply rule (+{rulePreview.newlyCounted} / −{rulePreview.noLongerCounted} counted)
+                        </button>
+                      )}
+                      {hasRuleChanges && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setRuleDraft(null);
+                            setRulePreview(null);
+                          }}
+                        >
+                          Cancel
                         </button>
                       )}
                     </div>
