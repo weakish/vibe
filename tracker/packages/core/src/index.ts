@@ -7,3 +7,4 @@ export * from './oplog.ts';
 export * from './crypto.ts';
 export * from './sync.ts';
 export * from './storage.ts';
+export * from './metadata.ts';

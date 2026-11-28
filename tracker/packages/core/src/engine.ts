@@ -46,6 +46,7 @@ export function createInitialState(deviceId = 'local-device'): TrackerState {
     },
     channels: {},
     evidenceById: {},
+    videoMetadata: {},
     videoOverrides: {},
     importBatches: [],
     goals: [],
@@ -393,7 +394,38 @@ export function projectLibrary(state: TrackerState): LibraryItem[] {
     const evidenceInImportOrder = evidence.length <= 1
       ? evidence
       : [...evidence].sort((a, b) => a.importOrder - b.importOrder);
-    const meta = getLatestMetadata(evidenceInImportOrder);
+    const evidenceMeta = getLatestMetadata(evidenceInImportOrder);
+    const enriched = state.videoMetadata?.[videoId];
+    const enrichedDuration =
+      typeof enriched?.durationSeconds === 'number' &&
+      Number.isFinite(enriched.durationSeconds) &&
+      enriched.durationSeconds > 0
+        ? enriched.durationSeconds
+        : null;
+    const meta = {
+      title:
+        evidenceMeta.title && evidenceMeta.title !== videoId
+          ? evidenceMeta.title
+          : enriched?.title && enriched.title !== videoId
+            ? enriched.title
+            : evidenceMeta.title,
+      channelId: evidenceMeta.channelId ?? enriched?.channelId,
+      channelTitle: evidenceMeta.channelTitle ?? enriched?.channelTitle,
+      durationSeconds: evidenceMeta.durationSeconds ?? enrichedDuration,
+      audioLanguage: evidenceMeta.audioLanguage ?? enriched?.audioLanguage,
+      languageUncertain: evidenceMeta.audioLanguage
+        ? evidenceMeta.languageUncertain
+        : enriched?.audioLanguage
+          ? Boolean(enriched.languageUncertain)
+          : evidenceMeta.languageUncertain || Boolean(enriched?.languageUncertain),
+      availability:
+        enriched?.availability && enriched.availability !== 'available'
+          ? enriched.availability
+          : evidenceMeta.availability !== 'available'
+            ? evidenceMeta.availability
+            : enriched?.availability ?? evidenceMeta.availability,
+      metadataSource: enriched?.metadataSource,
+    };
     const channelLanguage = override?.assignedChannelLanguage ??
       (meta.channelId ? state.channels[meta.channelId]?.language : undefined);
 
@@ -568,6 +600,7 @@ export function projectLibrary(state: TrackerState): LibraryItem[] {
       estimatedDurationSeconds,
       creditedDurationSeconds,
       durationLabel,
+      metadataSource: meta.metadataSource,
       status,
       qualifies,
       evidence: evidenceInImportOrder,

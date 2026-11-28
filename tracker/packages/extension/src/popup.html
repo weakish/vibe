@@ -19,6 +19,24 @@
     </div>
     <pre id="preview" style="white-space: pre-wrap; font-size: 12px;"></pre>
     <pre id="status" style="white-space: pre-wrap; font-size: 12px;"></pre>
+    <div id="metadataSection" style="margin-top: 12px; border-top: 1px solid #ccc; padding-top: 8px; font-size: 12px;">
+      <h4 style="margin: 0 0 6px 0;">Metadata Provider</h4>
+      <p>Fetching metadata sends video IDs to the saved provider or proxy.</p>
+      <select id="metaProvider" style="width: 100%; margin-bottom: 4px;">
+        <option value="none">None (local only)</option>
+        <option value="youtube_api">YouTube Data API v3</option>
+        <option value="piped">Piped API</option>
+        <option value="invidious">Invidious API</option>
+        <option value="youtube_js">YouTube.js (InnerTube)</option>
+      </select>
+      <select id="metaMode" style="width: 100%; margin-bottom: 4px; display: none;"></select>
+      <input id="metaEndpoint" placeholder="Instance or proxy URL" style="width: 100%; box-sizing: border-box; margin-bottom: 4px; display: none;" />
+      <input id="metaApiKey" type="password" placeholder="YouTube Data API key" style="width: 100%; box-sizing: border-box; margin-bottom: 4px; display: none;" />
+      <div>
+        <button id="saveMetaBtn">Save Provider</button>
+        <button id="enrichMetaBtn" disabled>Fetch Missing Metadata</button>
+      </div>
+    </div>
     <div id="reviewSection" style="margin-top: 12px; border-top: 1px solid #ccc; padding-top: 8px;">
       <h4 style="margin: 0 0 6px 0;">Library Review &amp; Corrections</h4>
       <div id="reviewList" style="font-size: 12px; max-height: 180px; overflow-y: auto;">Loading items...</div>

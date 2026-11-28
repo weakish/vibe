@@ -3,12 +3,18 @@ import {
   assignVideoDate,
   computeTotals,
   createInitialState,
+  enrichLibraryMetadata,
+  findVideosNeedingMetadata,
+  normalizeMetadataProviderConfig,
   parseExtensionScrape,
   previewImport,
   projectLibrary,
   setVideoLanguageOverride,
   type ExtensionScrapedVideo,
+  type MetadataFetch,
+  type MetadataProviderConfig,
   type TrackerState,
+  type YouTubeJsClientLoader,
 } from '@tracker/core';
 
 const STORAGE_KEY = 'tracker_local_state_v1';
@@ -41,6 +47,9 @@ declare const chrome: {
 export type ExtensionMessage =
   | { type: 'GET_SUMMARY' }
   | { type: 'GET_LIBRARY' }
+  | { type: 'GET_METADATA_CONFIG' }
+  | { type: 'SET_METADATA_CONFIG'; config: MetadataProviderConfig }
+  | { type: 'ENRICH_METADATA'; videoIds?: string[] }
   | { type: 'PREVIEW_SCRAPE'; kind: 'history' | 'likes'; items: ExtensionScrapedVideo[] }
   | { type: 'APPLY_SCRAPE'; kind: 'history' | 'likes'; items: ExtensionScrapedVideo[] }
   | { type: 'SET_LANGUAGE'; videoId: string; language: string }
@@ -61,6 +70,7 @@ export function createChromeLocalStore(): ExtensionStateStore {
 export async function handleExtensionMessage(
   msg: ExtensionMessage,
   store: ExtensionStateStore,
+  options?: { fetchImpl?: MetadataFetch; loadYouTubeJsClient?: YouTubeJsClientLoader },
 ) {
   const state = await store.load();
   if (msg.type === 'GET_SUMMARY') {
@@ -68,11 +78,50 @@ export async function handleExtensionMessage(
       totals: computeTotals(state),
       libraryCount: projectLibrary(state).length,
       syncMode: state.syncStatus.mode,
+      missingMetadataCount: findVideosNeedingMetadata(state).length,
+      metadataProvider: normalizeMetadataProviderConfig(state.settings.metadataProvider, {
+        defaultYouTubeJsMode: 'direct',
+      }),
     };
   }
   if (msg.type === 'GET_LIBRARY') {
     return {
       items: projectLibrary(state),
+    };
+  }
+  if (msg.type === 'GET_METADATA_CONFIG') {
+    return {
+      config: normalizeMetadataProviderConfig(state.settings.metadataProvider, {
+        defaultYouTubeJsMode: 'direct',
+      }),
+      missingCount: findVideosNeedingMetadata(state).length,
+    };
+  }
+  if (msg.type === 'SET_METADATA_CONFIG') {
+    const config = normalizeMetadataProviderConfig(msg.config, { defaultYouTubeJsMode: 'direct' });
+    const next: TrackerState = {
+      ...state,
+      settings: { ...state.settings, metadataProvider: config },
+    };
+    await store.save(next);
+    return { config };
+  }
+  if (msg.type === 'ENRICH_METADATA') {
+    const config = normalizeMetadataProviderConfig(state.settings.metadataProvider, {
+      defaultYouTubeJsMode: 'direct',
+    });
+    const res = await enrichLibraryMetadata(state, config, {
+      videoIds: msg.videoIds,
+      lookupOptions: { fetchImpl: options?.fetchImpl },
+      loadYouTubeJsClient: options?.loadYouTubeJsClient,
+    });
+    await store.save(res.state);
+    return {
+      provider: res.provider,
+      updatedVideoIds: res.updatedVideoIds,
+      unavailableVideoIds: res.unavailableVideoIds,
+      errors: res.errors,
+      totals: computeTotals(res.state),
     };
   }
   if (msg.type === 'SET_LANGUAGE') {

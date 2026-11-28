@@ -74,12 +74,13 @@ function normalizePositiveDurationSeconds(value?: number | null): number | null 
  */
 export function parseIsoDurationSeconds(iso?: string | null): number | null {
   if (!iso) return null;
-  const match = iso.match(/^PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?$/i);
+  const match = iso.match(/^P(?:(\d+)D)?(?:T(?=\d)(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?$/i);
   if (!match) return null;
-  const hours = Number(match[1] ?? 0);
-  const minutes = Number(match[2] ?? 0);
-  const seconds = Number(match[3] ?? 0);
-  return normalizePositiveDurationSeconds(hours * 3600 + minutes * 60 + seconds);
+  const days = Number(match[1] ?? 0);
+  const hours = Number(match[2] ?? 0);
+  const minutes = Number(match[3] ?? 0);
+  const seconds = Number(match[4] ?? 0);
+  return normalizePositiveDurationSeconds(days * 86400 + hours * 3600 + minutes * 60 + seconds);
 }
 
 /**

@@ -32,10 +32,45 @@ export type VideoAvailability =
 
 export type DurationSource =
   | 'api'
+  | 'piped'
+  | 'invidious'
+  | 'youtube_js'
   | 'page_data'
   | 'playlist'
   | 'user_adjusted'
   | 'unknown';
+
+export type MetadataProviderKind =
+  | 'none'
+  | 'youtube_api'
+  | 'piped'
+  | 'invidious'
+  | 'youtube_js';
+
+export type ActiveMetadataProviderKind = Exclude<MetadataProviderKind, 'none'>;
+
+export type YouTubeApiAuthMode = 'api_key' | 'proxy';
+
+export type YouTubeJsMode = 'direct' | 'proxy';
+
+export interface MetadataProviderConfig {
+  provider: MetadataProviderKind;
+  youtubeApi: {
+    mode: YouTubeApiAuthMode;
+    apiKey?: string;
+    proxyUrl?: string;
+  };
+  piped: {
+    instanceUrl: string;
+  };
+  invidious: {
+    instanceUrl: string;
+  };
+  youtubeJs: {
+    mode: YouTubeJsMode;
+    proxyUrl?: string;
+  };
+}
 
 export type CountingStatus =
   | 'counted'
@@ -87,6 +122,8 @@ export interface VideoMetadataSnapshot {
   languageUncertain?: boolean;
   availability?: VideoAvailability;
   publishedAt?: string;
+  metadataSource?: ActiveMetadataProviderKind;
+  fetchedAt?: string;
 }
 
 export interface EvidenceRecord {
@@ -227,6 +264,7 @@ export interface LibraryItem {
   estimatedDurationSeconds: number | null;
   creditedDurationSeconds: number | null;
   durationLabel: 'estimated_full_duration' | 'user_adjusted' | 'unavailable';
+  metadataSource?: ActiveMetadataProviderKind;
   status: CountingStatus;
   qualifies: boolean;
   evidence: EvidenceRecord[];
@@ -284,6 +322,7 @@ export interface TrackerSettings {
   qualificationRule: QualificationRule;
   conflictPolicy: ConflictResolutionPolicy;
   conflictSpreadDays: number; // default 1
+  metadataProvider?: MetadataProviderConfig;
 }
 
 export type VideoUndoField = 'language' | 'duration' | 'excluded' | 'dateResolution';
@@ -336,6 +375,7 @@ export interface TrackerState {
   settings: TrackerSettings;
   channels: Record<string, ChannelConfig>;
   evidenceById: Record<string, EvidenceRecord>;
+  videoMetadata?: Record<string, VideoMetadataSnapshot>;
   videoOverrides: Record<string, VideoUserOverrides>;
   importBatches: ImportBatchRecord[];
   goals: Goal[];

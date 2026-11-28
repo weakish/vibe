@@ -8,11 +8,14 @@ import {
   computeTotals,
   createHttpEncryptedRelayClient,
   createInitialState,
+  enrichLibraryMetadata,
   exportEncryptedBackup,
+  findVideosNeedingMetadata,
   getLatestFieldHlc,
   HlcClock,
   loadTracker,
   materializeOpLog,
+  normalizeMetadataProviderConfig,
   parseTakeoutHistoryJson,
   previewImport,
   projectLibrary,
@@ -29,6 +32,8 @@ import {
   type DeviceIdentity,
   type ImportPayload,
   type ImportPreview,
+  type MetadataProviderConfig,
+  type MetadataProviderKind,
   type OpEnvelope,
   type PairingOffer,
   type PairingRequest,
@@ -51,6 +56,7 @@ export function App() {
   const [pendingPayload, setPendingPayload] = useState<ImportPayload | null>(null);
   const [importPreview, setImportPreview] = useState<ImportPreview | null>(null);
   const [relayUrl, setRelayUrl] = useState('http://127.0.0.1:8787');
+  const [metadataEdits, setMetadataDraft] = useState<MetadataProviderConfig | null>(null);
   const [backupJson, setBackupJson] = useState('');
   const [backupPass, setBackupPass] = useState('');
   const [pairingRequestJson, setPairingRequestJson] = useState('');
@@ -128,6 +134,34 @@ export function App() {
   const library = useMemo(() => projectLibrary(state), [state]);
   const pending = useMemo(() => library.filter((i) => i.status === 'pending_review'), [library]);
   const lastImport = state.importBatches.at(-1);
+  const activeMetadataConfig = useMemo(
+    () => normalizeMetadataProviderConfig(state.settings.metadataProvider, { defaultYouTubeJsMode: 'direct' }),
+    [state.settings.metadataProvider],
+  );
+  const metadataDraft = metadataEdits ?? activeMetadataConfig;
+  const missingMetadataIds = useMemo(() => findVideosNeedingMetadata(state), [state]);
+
+  const handleSaveMetadataProvider = async () => {
+    const normalized = normalizeMetadataProviderConfig(metadataDraft, { defaultYouTubeJsMode: 'direct' });
+    const nextState: TrackerState = {
+      ...state,
+      settings: { ...state.settings, metadataProvider: normalized },
+    };
+    const op = makeOp({ type: 'update_settings', patch: { metadataProvider: normalized } });
+    await persistOps([...ops, op], nextState);
+    setMetadataDraft(null);
+    setStatus(`Saved metadata provider: ${normalized.provider}.`);
+  };
+
+  const handleEnrichMetadata = async () => {
+    const res = await enrichLibraryMetadata(state, activeMetadataConfig, { makeOp });
+    if (res.ops.length > 0) {
+      await persistOps([...ops, ...res.ops], res.state);
+    }
+    setStatus(
+      `Metadata (${res.provider}): updated ${res.updatedVideoIds.length}, unavailable ${res.unavailableVideoIds.length}, errors ${res.errors.length}.${res.errors[0] ? ` ${res.errors[0].message}` : ''}`,
+    );
+  };
 
   const handlePreview = () => {
     clearImportPreview();
@@ -386,6 +420,128 @@ export function App() {
               <Button title="Apply Import" disabled={!canEdit} onPress={() => runMutation(handleApplyImport)} />
             </View>
           )}
+        </View>
+
+        <View style={styles.section}>
+          <Text style={styles.heading}>Video Metadata Provider</Text>
+          <Text>Active: {activeMetadataConfig.provider} · Missing metadata: {missingMetadataIds.length}</Text>
+          <Text>Fetching metadata sends video IDs to the saved provider or proxy.</Text>
+          {(['none', 'youtube_api', 'piped', 'invidious', 'youtube_js'] as MetadataProviderKind[]).map((kind) => (
+            <Button
+              key={kind}
+              title={metadataDraft.provider === kind ? `[Selected] ${kind}` : `Select ${kind}`}
+              disabled={!canEdit}
+              onPress={() => setMetadataDraft({ ...metadataDraft, provider: kind })}
+            />
+          ))}
+          {metadataDraft.provider === 'youtube_api' && (
+            <>
+              <Button
+                title={`Mode: ${metadataDraft.youtubeApi.mode} (tap to switch)`}
+                disabled={!canEdit}
+                onPress={() =>
+                  setMetadataDraft({
+                    ...metadataDraft,
+                    youtubeApi: {
+                      ...metadataDraft.youtubeApi,
+                      mode: metadataDraft.youtubeApi.mode === 'proxy' ? 'api_key' : 'proxy',
+                    },
+                  })
+                }
+              />
+              {metadataDraft.youtubeApi.mode === 'proxy' ? (
+                <TextInput
+                  style={styles.inputSmall}
+                  editable={canEdit}
+                  value={metadataDraft.youtubeApi.proxyUrl ?? ''}
+                  onChangeText={(proxyUrl) =>
+                    setMetadataDraft({
+                      ...metadataDraft,
+                      youtubeApi: { ...metadataDraft.youtubeApi, proxyUrl },
+                    })
+                  }
+                  placeholder="Proxy URL (e.g. http://127.0.0.1:8787)"
+                />
+              ) : (
+                <TextInput
+                  style={styles.inputSmall}
+                  editable={canEdit}
+                  secureTextEntry
+                  value={metadataDraft.youtubeApi.apiKey ?? ''}
+                  onChangeText={(apiKey) =>
+                    setMetadataDraft({
+                      ...metadataDraft,
+                      youtubeApi: { ...metadataDraft.youtubeApi, apiKey },
+                    })
+                  }
+                  placeholder="YouTube Data API key"
+                />
+              )}
+            </>
+          )}
+          {metadataDraft.provider === 'piped' && (
+            <TextInput
+              style={styles.inputSmall}
+              editable={canEdit}
+              value={metadataDraft.piped.instanceUrl}
+              onChangeText={(instanceUrl) =>
+                setMetadataDraft({ ...metadataDraft, piped: { instanceUrl } })
+              }
+              placeholder="Piped instance URL"
+            />
+          )}
+          {metadataDraft.provider === 'invidious' && (
+            <TextInput
+              style={styles.inputSmall}
+              editable={canEdit}
+              value={metadataDraft.invidious.instanceUrl}
+              onChangeText={(instanceUrl) =>
+                setMetadataDraft({ ...metadataDraft, invidious: { instanceUrl } })
+              }
+              placeholder="Invidious instance URL"
+            />
+          )}
+          {metadataDraft.provider === 'youtube_js' && (
+            <>
+              <Button
+                title={`Mode: ${metadataDraft.youtubeJs.mode} (tap to switch)`}
+                disabled={!canEdit}
+                onPress={() =>
+                  setMetadataDraft({
+                    ...metadataDraft,
+                    youtubeJs: {
+                      ...metadataDraft.youtubeJs,
+                      mode: metadataDraft.youtubeJs.mode === 'direct' ? 'proxy' : 'direct',
+                    },
+                  })
+                }
+              />
+              {metadataDraft.youtubeJs.mode === 'proxy' && (
+                <TextInput
+                  style={styles.inputSmall}
+                  editable={canEdit}
+                  value={metadataDraft.youtubeJs.proxyUrl ?? ''}
+                  onChangeText={(proxyUrl) =>
+                    setMetadataDraft({
+                      ...metadataDraft,
+                      youtubeJs: { ...metadataDraft.youtubeJs, proxyUrl },
+                    })
+                  }
+                  placeholder="Proxy URL (e.g. http://127.0.0.1:8787)"
+                />
+              )}
+            </>
+          )}
+          <Button
+            title="Save Metadata Provider"
+            disabled={!canEdit}
+            onPress={() => runMutation(handleSaveMetadataProvider)}
+          />
+          <Button
+            title={`Fetch Missing Metadata (${missingMetadataIds.length})`}
+            disabled={!canEdit || activeMetadataConfig.provider === 'none' || missingMetadataIds.length === 0}
+            onPress={() => runMutation(handleEnrichMetadata)}
+          />
         </View>
 
         <View style={styles.section}>

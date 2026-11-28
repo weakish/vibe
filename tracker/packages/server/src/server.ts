@@ -2,10 +2,15 @@ import { Database } from 'bun:sqlite';
 import { createHash, timingSafeEqual } from 'node:crypto';
 import {
   computeTotals,
+  createYouTubeApiMetadataProvider,
+  createYouTubeJsMetadataProvider,
   materializeOpLog,
+  METADATA_PROXY_BATCH_SIZE,
   projectLibrary,
   type EncryptedOpEnvelope,
+  type MetadataFetch,
   type OpEnvelope,
+  type YouTubeJsClientLoader,
 } from '@tracker/core';
 
 export type ServerMode = 'public_e2ee' | 'self_hosted_unencrypted';
@@ -14,6 +19,9 @@ export interface TrackerServerOptions {
   port?: number;
   mode: ServerMode;
   dbPath?: string; // ':memory:' or file path
+  youtubeApiKey?: string;
+  fetchImpl?: MetadataFetch;
+  loadYouTubeJsClient?: YouTubeJsClientLoader;
 }
 
 interface SignalSocketData {
@@ -244,7 +252,53 @@ export function createTrackerServer(options: TrackerServerOptions) {
           ok: true,
           mode: options.mode,
           e2eeRequired: options.mode === 'public_e2ee',
+          metadataProxy: {
+            youtubeApi: Boolean(options.youtubeApiKey?.trim()),
+            youtubeJs: true,
+          },
         });
+      }
+
+      if (url.pathname === '/api/metadata/lookup' && req.method === 'POST') {
+        const body = await parseJsonObject(req);
+        if (!body) {
+          return json({ error: 'Request body must be a JSON object.' }, 400);
+        }
+        const providerKind = body.provider;
+        if (providerKind !== 'youtube_api' && providerKind !== 'youtube_js') {
+          return json({ error: 'provider must be "youtube_api" or "youtube_js".' }, 400);
+        }
+        if (
+          !Array.isArray(body.videoIds) ||
+          body.videoIds.length === 0 ||
+          body.videoIds.length > METADATA_PROXY_BATCH_SIZE ||
+          !body.videoIds.every((id) => typeof id === 'string' && id.trim().length > 0)
+        ) {
+          return json({ error: `videoIds must be a non-empty array of up to ${METADATA_PROXY_BATCH_SIZE} strings.` }, 400);
+        }
+        const videoIds = body.videoIds as string[];
+
+        if (providerKind === 'youtube_api' && !options.youtubeApiKey?.trim()) {
+          return json(
+            { error: 'Server YouTube Data API key is not configured (set YOUTUBE_API_KEY).' },
+            503,
+          );
+        }
+
+        const provider =
+          providerKind === 'youtube_api'
+            ? createYouTubeApiMetadataProvider({ mode: 'api_key', apiKey: options.youtubeApiKey })
+            : createYouTubeJsMetadataProvider(
+                { mode: 'direct' },
+                { loadClient: options.loadYouTubeJsClient },
+              );
+
+        try {
+          const results = await provider.fetchVideos(videoIds, { fetchImpl: options.fetchImpl });
+          return json({ provider: providerKind, results });
+        } catch (err) {
+          return json({ error: (err as Error).message }, 502);
+        }
       }
 
       // Ciphertext-only storing relay (per-vault Bearer auth + strict envelope schema)

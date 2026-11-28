@@ -3,6 +3,8 @@ import {
   approveDevice,
   createHttpEncryptedRelayClient,
   createWebSocketSignalingTransport,
+  createYouTubeApiMetadataProvider,
+  createYouTubeJsMetadataProvider,
   deriveVaultAuthToken,
   encryptOpEnvelope,
   exportEncryptedBackup,
@@ -269,6 +271,75 @@ describe('Tracker Server — E2EE Public Relay, WS P2P Signaling & Self-Hosted M
         }),
       });
       expect(badEnvRes.status).toBe(400);
+    } finally {
+      srv.stop();
+    }
+  });
+
+  test('Stateless metadata proxy supports YouTube Data API (server key) and YouTube.js', async () => {
+    const noKeySrv = createTrackerServer({ mode: 'public_e2ee' });
+    try {
+      const unconfigured = await fetch(`${noKeySrv.url}/api/metadata/lookup`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ provider: 'youtube_api', videoIds: ['proxyVid001'] }),
+      });
+      expect(unconfigured.status).toBe(503);
+
+      const badProvider = await fetch(`${noKeySrv.url}/api/metadata/lookup`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ provider: 'piped', videoIds: ['proxyVid001'] }),
+      });
+      expect(badProvider.status).toBe(400);
+    } finally {
+      noKeySrv.stop();
+    }
+
+    const srv = createTrackerServer({
+      mode: 'public_e2ee',
+      youtubeApiKey: 'server-secret-api-key',
+      fetchImpl: async () =>
+        new Response(
+          JSON.stringify({
+            items: [
+              {
+                id: 'proxyVid001',
+                snippet: { title: 'Proxied API Video', defaultAudioLanguage: 'es' },
+                contentDetails: { duration: 'PT10M' },
+              },
+            ],
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        ),
+      loadYouTubeJsClient: async () => ({
+        async getBasicInfo(videoId) {
+          return {
+            basic_info: { title: `InnerTube ${videoId}`, duration: 480, is_live: false },
+            playability_status: { status: 'OK' },
+            streaming_data: { adaptive_formats: [{ language: 'ja', is_original: true }] },
+          };
+        },
+      }),
+    });
+
+    try {
+      const apiProvider = createYouTubeApiMetadataProvider({ mode: 'proxy', proxyUrl: srv.url });
+      const apiRes = await apiProvider.fetchVideos(['proxyVid001']);
+      expect(apiRes[0]!.metadata?.title).toBe('Proxied API Video');
+      expect(apiRes[0]!.metadata?.durationSeconds).toBe(600);
+      expect(apiRes[0]!.metadata?.audioLanguage).toBe('es');
+
+      const ytJsProvider = createYouTubeJsMetadataProvider({ mode: 'proxy', proxyUrl: srv.url });
+      const ytJsRes = await ytJsProvider.fetchVideos(['proxyVid002']);
+      expect(ytJsRes[0]!.metadata?.title).toBe('InnerTube proxyVid002');
+      expect(ytJsRes[0]!.metadata?.durationSeconds).toBe(480);
+      expect(ytJsRes[0]!.metadata?.audioLanguage).toBe('ja');
+
+      const ids = Array.from({ length: 101 }, (_, i) => `proxy${String(i).padStart(6, '0')}`);
+      const bulk = await ytJsProvider.fetchVideos(ids);
+      expect(bulk.map(({ videoId }) => videoId)).toEqual(ids);
+      expect(bulk.at(-1)?.metadata?.title).toBe('InnerTube proxy000100');
     } finally {
       srv.stop();
     }

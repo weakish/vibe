@@ -11,8 +11,9 @@ Uses audited `@noble/*` pure-TypeScript primitives across all five targets:
 ## Threat Scenarios
 
 1. **Compromised Public Relay Server (`public_e2ee` mode):**
-   - Server stores only `EncryptedOpEnvelope` rows (`ciphertextHex`, `nonceHex`, `signatureHex`). Video IDs, titles, languages, durations, and dates are never sent in plaintext.
+   - Sync stores only `EncryptedOpEnvelope` rows (`ciphertextHex`, `nonceHex`, `signatureHex`). Sync encrypts video IDs, titles, languages, durations, and dates.
    - **Metadata exposure:** The server still observes `vaultId`, `deviceId`, `opId`, `hlc`, ciphertext sizes, IP addresses, and sync timing. It can delay, withhold, or delete envelopes.
+   - **On-demand video metadata:** A lookup sends the selected video IDs to the configured provider. In proxy mode the tracker server sees these IDs and forwards them upstream. The metadata route uses no vault credentials and stores no lookup records in the tracker database.
    - Plaintext `/api/selfhosted/*` routes return `403 Forbidden` in `public_e2ee` mode.
 2. **Compromised Client / Browser Memory:**
    - JavaScript/TypeScript runtimes (and Wasm linear memory readable from JS) cannot guarantee deterministic zeroization of key material in RAM. Treat an actively compromised browser/device as able to read its local vault.

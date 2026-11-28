@@ -1,5 +1,6 @@
 import { createInitialState, mergeChannelSubscription, restoreChannelLanguage, setChannelLanguage } from './engine.ts';
 import { mergeEvidenceMetadata } from './evidence.ts';
+import { mergeVideoMetadataSnapshot } from './metadata.ts';
 import type {
   ChannelConfig,
   ChannelSubscription,
@@ -11,6 +12,7 @@ import type {
   Milestone,
   TrackerSettings,
   TrackerState,
+  VideoMetadataSnapshot,
   VideoUserOverrides,
 } from './types.ts';
 
@@ -74,6 +76,7 @@ export class HlcClock {
 
 type TrackerEdit =
   | { type: 'add_evidence'; evidence: EvidenceRecord }
+  | { type: 'enrich_video_metadata'; videoId: string; metadata: VideoMetadataSnapshot }
   | { type: 'record_import_batch'; batch: ImportBatchRecord }
   | { type: 'set_video_language'; videoId: string; language: string | null; baseHlc?: string }
   | { type: 'set_video_duration'; videoId: string; durationSeconds: number | null; baseHlc?: string }
@@ -229,6 +232,15 @@ function replayOpLog(ops: OpEnvelope[], deviceId = 'local-device') {
             ...p.evidence,
             importOrder: nextOrder++,
           };
+        break;
+      }
+      case 'enrich_video_metadata': {
+        state.videoMetadata ??= {};
+        state.videoMetadata[p.videoId] = mergeVideoMetadataSnapshot(
+          state.videoMetadata[p.videoId],
+          p.metadata,
+          p.videoId,
+        );
         break;
       }
       case 'record_import_batch': {

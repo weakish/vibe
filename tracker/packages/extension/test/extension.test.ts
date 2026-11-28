@@ -1,7 +1,11 @@
 import { describe, expect, test } from 'bun:test';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { createInitialState, type TrackerState } from '@tracker/core';
+import {
+  createDefaultMetadataProviderConfig,
+  createInitialState,
+  type TrackerState,
+} from '@tracker/core';
 import { handleExtensionMessage, type ExtensionStateStore } from '../src/background.ts';
 import { scrapeYouTubePageDom } from '../src/content.ts';
 
@@ -58,5 +62,56 @@ describe('Standalone MV3 Extension (Local-Only, No Account/Server)', () => {
     };
     expect(summary.libraryCount).toBe(2);
     expect(summary.syncMode).toBe('local_only');
+  });
+
+  test('Configures a metadata provider and enriches missing durations/languages locally', async () => {
+    let mem: TrackerState = createInitialState('ext-meta');
+    const store: ExtensionStateStore = {
+      async load() {
+        return mem;
+      },
+      async save(next) {
+        mem = next;
+      },
+    };
+
+    await handleExtensionMessage(
+      {
+        type: 'APPLY_SCRAPE',
+        kind: 'history',
+        items: [{ videoId: 'extMeta0001', title: 'Missing Meta Video' }],
+      },
+      store,
+    );
+
+    const config = {
+      ...createDefaultMetadataProviderConfig({ defaultYouTubeJsMode: 'direct' }),
+      provider: 'youtube_js' as const,
+    };
+    await handleExtensionMessage({ type: 'SET_METADATA_CONFIG', config }, store);
+
+    const enriched = (await handleExtensionMessage(
+      { type: 'ENRICH_METADATA' },
+      store,
+      {
+        loadYouTubeJsClient: async () => ({
+          async getBasicInfo() {
+            return {
+              basic_info: { title: 'Enriched Extension Video', duration: 900, is_live: false },
+              playability_status: { status: 'OK' },
+              streaming_data: { adaptive_formats: [{ language: 'es', is_original: true }] },
+            };
+          },
+        }),
+      },
+    )) as {
+      provider: string;
+      updatedVideoIds: string[];
+      totals: { byLanguage: Record<string, { lifetimeMinutes: number }> };
+    };
+
+    expect(enriched.provider).toBe('youtube_js');
+    expect(enriched.updatedVideoIds).toEqual(['extMeta0001']);
+    expect(enriched.totals.byLanguage['es']!.lifetimeMinutes).toBe(15);
   });
 });

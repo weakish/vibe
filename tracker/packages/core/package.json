@@ -18,7 +18,8 @@
     "@noble/ciphers": "^1.3.0",
     "@noble/curves": "^1.9.1",
     "@noble/hashes": "^1.8.0",
-    "@ungap/structured-clone": "^1.4.0"
+    "@ungap/structured-clone": "^1.4.0",
+    "youtubei.js": "^18.3.0"
   },
   "devDependencies": {
     "@types/ungap__structured-clone": "^1.2.0"

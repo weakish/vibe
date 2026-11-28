@@ -13,12 +13,15 @@ import {
   createHttpEncryptedRelayClient,
   createInitialState,
   DEFAULT_QUALIFICATION_RULE,
+  enrichLibraryMetadata,
   exportEncryptedBackup,
   extractYouTubeChannelId,
+  findVideosNeedingMetadata,
   formatQualificationRule,
   getLatestFieldHlc,
   HlcClock,
   materializeOpLog,
+  normalizeMetadataProviderConfig,
   parseExtensionScrape,
   parsePublicPlaylist,
   parseQualificationRule,
@@ -52,6 +55,8 @@ import {
   type ExtensionScrapedVideo,
   type ImportPayload,
   type ImportPreview,
+  type MetadataProviderConfig,
+  type MetadataProviderKind,
   type OpEnvelope,
   type PairingOffer,
   type PairingRequest,
@@ -214,6 +219,7 @@ export function App() {
 
   const [tzDraft, setTzDraft] = useState('UTC');
   const [tzPreview, setTzPreview] = useState<TimeZoneChangePreview | null>(null);
+  const [metadataEdits, setMetadataDraft] = useState<MetadataProviderConfig | null>(null);
   const [ruleInput, setRuleInput] = useState<string | null>(null);
   const [ruleError, setRuleError] = useState('');
   const [ruleDraft, setRuleDraft] = useState<QualificationRule | null>(null);
@@ -267,6 +273,7 @@ export function App() {
     setOps(ops);
     setState(state);
     setTzDraft(state.settings.timeZone);
+    setMetadataDraft(null);
     setLoaded(true);
   };
 
@@ -374,6 +381,15 @@ export function App() {
   const takeoutHistoryFilter = useMemo(() => buildTakeoutHistoryFilter(state), [state]);
   const hasWatchHistoryScope =
     takeoutHistoryFilter.channelIds.size > 0 || takeoutHistoryFilter.videoIds.size > 0;
+  const activeMetadataConfig = useMemo(
+    () => normalizeMetadataProviderConfig(state.settings.metadataProvider, { defaultYouTubeJsMode: 'proxy' }),
+    [state.settings.metadataProvider],
+  );
+  const metadataDraft = metadataEdits ?? activeMetadataConfig;
+  const videosNeedingMetadata = useMemo(
+    () => (view === 'library' || view === 'settings' ? findVideosNeedingMetadata(state) : []),
+    [state, view],
+  );
   const lastImport = state.importBatches.at(-1);
   const savedRuleText = useMemo(
     () => formatQualificationRule(state.settings.qualificationRule),
@@ -591,6 +607,38 @@ export function App() {
     const op = makeOp({ type: 'update_settings', patch: { qualificationRule: ruleDraft } });
     await persistOps([...ops, op], nextState);
     setStatusMsg('Updated qualification rule.');
+  };
+
+  const handleSaveMetadataProvider = async () => {
+    const normalized = normalizeMetadataProviderConfig(metadataDraft, { defaultYouTubeJsMode: 'proxy' });
+    const nextState: TrackerState = {
+      ...state,
+      settings: { ...state.settings, metadataProvider: normalized },
+    };
+    const op = makeOp({ type: 'update_settings', patch: { metadataProvider: normalized } });
+    await persistOps([...ops, op], nextState);
+    setMetadataDraft(null);
+    setStatusMsg(
+      normalized.provider === 'none'
+        ? 'Disabled automatic metadata provider.'
+        : `Saved metadata provider: ${normalized.provider}.`,
+    );
+  };
+
+  const handleEnrichMetadata = async (videoIds?: string[]) => {
+    const res = await enrichLibraryMetadata(state, activeMetadataConfig, {
+      videoIds,
+      makeOp,
+    });
+    if (res.ops.length > 0) {
+      await persistOps([...ops, ...res.ops], res.state);
+    }
+    const parts = [
+      `Updated ${res.updatedVideoIds.length}`,
+      res.unavailableVideoIds.length > 0 ? `${res.unavailableVideoIds.length} unavailable` : null,
+      res.errors.length > 0 ? `${res.errors.length} error(s): ${res.errors[0]!.message}` : null,
+    ].filter(Boolean);
+    setStatusMsg(`Metadata (${res.provider}): ${parts.join(' · ')}.`);
   };
 
   const handleConfirmBulkResolution = async () => {
@@ -1063,8 +1111,32 @@ export function App() {
                 <section className="panel">
                   <div className="section-heading">
                     <h2>Videos ({library.length})</h2>
-                    {undoButton}
+                    <div className="actions">
+                      {videosNeedingMetadata.length > 0 && (
+                        <button
+                          disabled={activeMetadataConfig.provider === 'none'}
+                          title={
+                            activeMetadataConfig.provider === 'none'
+                              ? 'Configure a metadata provider in Settings first'
+                              : `Fetch missing metadata using ${activeMetadataConfig.provider}`
+                          }
+                          onClick={() => runWorkspaceAction(() => handleEnrichMetadata())}
+                        >
+                          Fetch missing metadata ({videosNeedingMetadata.length})
+                        </button>
+                      )}
+                      {undoButton}
+                    </div>
                   </div>
+                  {videosNeedingMetadata.length > 0 && activeMetadataConfig.provider === 'none' && (
+                    <p className="muted">
+                      {videosNeedingMetadata.length} video(s) are missing duration, language, or title.{' '}
+                      <a href="#settings">Configure a metadata provider in Settings</a> to fetch them.
+                    </p>
+                  )}
+                  {activeMetadataConfig.provider !== 'none' && (
+                    <p className="muted">Fetching metadata sends video IDs to the saved provider or proxy.</p>
+                  )}
                   <label htmlFor="library-search">Search videos</label>
                   <input
                     id="library-search"
@@ -1099,6 +1171,7 @@ export function App() {
                             {item.creditedDurationSeconds !== null ? `${Math.round(item.creditedDurationSeconds / 60)}m` : 'unavailable'}{' '}
                             [{item.durationLabel}] | Day: {item.attributedDay ?? 'undated'} [{item.dateLabel}]
                             {item.dateUncertain ? ' (uncertain)' : ''}
+                            {item.metadataSource ? ` | Metadata: ${item.metadataSource}` : ''}
                           </div>
                         )}
                       />
@@ -1188,6 +1261,14 @@ export function App() {
                           >
                             Set Date
                           </button>
+                          {activeMetadataConfig.provider !== 'none' && (
+                            <button
+                              type="button"
+                              onClick={() => runWorkspaceAction(() => handleEnrichMetadata([item.videoId]))}
+                            >
+                              Fetch metadata
+                            </button>
+                          )}
                         </div>
                       </details>
                     </article>
@@ -1385,6 +1466,173 @@ export function App() {
                       )}
                     </div>
                   )}
+                </section>
+                <section className="panel">
+                  <h2>Video metadata provider</h2>
+                  <p>
+                    Fetching metadata sends video IDs to the saved provider or proxy. Your language and duration overrides take precedence.
+                  </p>
+                  <div className="setting">
+                    <label htmlFor="metadata-provider">Provider</label>
+                    <select
+                      id="metadata-provider"
+                      value={metadataDraft.provider}
+                      onChange={(e) =>
+                        setMetadataDraft({
+                          ...metadataDraft,
+                          provider: e.target.value as MetadataProviderKind,
+                        })
+                      }
+                    >
+                      <option value="none">None (manual &amp; imported metadata only)</option>
+                      <option value="youtube_api">Official YouTube Data API v3</option>
+                      <option value="piped">Piped API</option>
+                      <option value="invidious">Invidious API</option>
+                      <option value="youtube_js">YouTube.js (InnerTube)</option>
+                    </select>
+                  </div>
+
+                  {metadataDraft.provider === 'youtube_api' && (
+                    <div className="setting">
+                      <label htmlFor="yt-api-mode">Authentication mode</label>
+                      <select
+                        id="yt-api-mode"
+                        value={metadataDraft.youtubeApi.mode}
+                        onChange={(e) =>
+                          setMetadataDraft({
+                            ...metadataDraft,
+                            youtubeApi: {
+                              ...metadataDraft.youtubeApi,
+                              mode: e.target.value as 'api_key' | 'proxy',
+                            },
+                          })
+                        }
+                      >
+                        <option value="proxy">Server-managed proxy URL</option>
+                        <option value="api_key">Direct with user API key</option>
+                      </select>
+                      {metadataDraft.youtubeApi.mode === 'proxy' ? (
+                        <>
+                          <label htmlFor="yt-api-proxy">Proxy URL</label>
+                          <input
+                            id="yt-api-proxy"
+                            className="full-width"
+                            value={metadataDraft.youtubeApi.proxyUrl ?? ''}
+                            onChange={(e) =>
+                              setMetadataDraft({
+                                ...metadataDraft,
+                                youtubeApi: { ...metadataDraft.youtubeApi, proxyUrl: e.target.value },
+                              })
+                            }
+                            placeholder="http://127.0.0.1:8787"
+                          />
+                        </>
+                      ) : (
+                        <>
+                          <label htmlFor="yt-api-key">YouTube Data API key</label>
+                          <input
+                            id="yt-api-key"
+                            type="password"
+                            className="full-width"
+                            value={metadataDraft.youtubeApi.apiKey ?? ''}
+                            onChange={(e) =>
+                              setMetadataDraft({
+                                ...metadataDraft,
+                                youtubeApi: { ...metadataDraft.youtubeApi, apiKey: e.target.value },
+                              })
+                            }
+                            placeholder="AIza..."
+                          />
+                        </>
+                      )}
+                    </div>
+                  )}
+
+                  {metadataDraft.provider === 'piped' && (
+                    <div className="setting">
+                      <label htmlFor="piped-instance">Piped API instance URL</label>
+                      <input
+                        id="piped-instance"
+                        className="full-width"
+                        value={metadataDraft.piped.instanceUrl}
+                        onChange={(e) =>
+                          setMetadataDraft({
+                            ...metadataDraft,
+                            piped: { instanceUrl: e.target.value },
+                          })
+                        }
+                        placeholder="https://pipedapi.kavin.rocks"
+                      />
+                    </div>
+                  )}
+
+                  {metadataDraft.provider === 'invidious' && (
+                    <div className="setting">
+                      <label htmlFor="invidious-instance">Invidious API instance URL</label>
+                      <input
+                        id="invidious-instance"
+                        className="full-width"
+                        value={metadataDraft.invidious.instanceUrl}
+                        onChange={(e) =>
+                          setMetadataDraft({
+                            ...metadataDraft,
+                            invidious: { instanceUrl: e.target.value },
+                          })
+                        }
+                        placeholder="https://inv.nadeko.net"
+                      />
+                    </div>
+                  )}
+
+                  {metadataDraft.provider === 'youtube_js' && (
+                    <div className="setting">
+                      <label htmlFor="yt-js-mode">Transport mode</label>
+                      <select
+                        id="yt-js-mode"
+                        value={metadataDraft.youtubeJs.mode}
+                        onChange={(e) =>
+                          setMetadataDraft({
+                            ...metadataDraft,
+                            youtubeJs: {
+                              ...metadataDraft.youtubeJs,
+                              mode: e.target.value as 'direct' | 'proxy',
+                            },
+                          })
+                        }
+                      >
+                        <option value="proxy">Server proxy (recommended in browser for CORS)</option>
+                        <option value="direct">Direct InnerTube (non-CORS environments)</option>
+                      </select>
+                      {metadataDraft.youtubeJs.mode === 'proxy' && (
+                        <>
+                          <label htmlFor="yt-js-proxy">Proxy URL</label>
+                          <input
+                            id="yt-js-proxy"
+                            className="full-width"
+                            value={metadataDraft.youtubeJs.proxyUrl ?? ''}
+                            onChange={(e) =>
+                              setMetadataDraft({
+                                ...metadataDraft,
+                                youtubeJs: { ...metadataDraft.youtubeJs, proxyUrl: e.target.value },
+                              })
+                            }
+                            placeholder="http://127.0.0.1:8787"
+                          />
+                        </>
+                      )}
+                    </div>
+                  )}
+
+                  <div className="actions">
+                    <button className="primary" onClick={() => runWorkspaceAction(handleSaveMetadataProvider)}>
+                      Save metadata provider
+                    </button>
+                    {videosNeedingMetadata.length > 0 && activeMetadataConfig.provider !== 'none' && (
+                      <button onClick={() => runWorkspaceAction(() => handleEnrichMetadata())}>
+                        Fetch missing metadata ({videosNeedingMetadata.length})
+                      </button>
+                    )}
+                  </div>
                 </section>
                 <section className="panel">
                   <h2>Sync and backups</h2>

@@ -1,8 +1,20 @@
-import type { ImportBatchRecord, ImportPreview, LibraryItem, TotalsReport } from '@tracker/core';
+import {
+  normalizeMetadataProviderConfig,
+  YOUTUBE_DATA_API_VIDEOS_URL,
+  type ImportBatchRecord,
+  type ImportPreview,
+  type LibraryItem,
+  type MetadataProviderConfig,
+  type MetadataProviderKind,
+  type TotalsReport,
+} from '@tracker/core';
 import type { ExtensionMessage } from './background.ts';
 import type { PageScrape, PageScrapeResponse } from './content.ts';
 
 declare const chrome: {
+  permissions: {
+    request(permissions: { origins: string[] }): Promise<boolean>;
+  };
   runtime: {
     sendMessage<T>(msg: ExtensionMessage): Promise<{ ok: true; data: T } | { ok: false; error: string }>;
   };
@@ -13,14 +25,113 @@ declare const chrome: {
 };
 
 let pendingScrape: PageScrape | null = null;
+let activeMetadataConfig = normalizeMetadataProviderConfig();
+let metadataConfig = activeMetadataConfig;
+let missingMetadataCount = 0;
+
+const metaProviderEl = document.querySelector<HTMLSelectElement>('#metaProvider')!;
+const metaModeEl = document.querySelector<HTMLSelectElement>('#metaMode')!;
+const metaEndpointEl = document.querySelector<HTMLInputElement>('#metaEndpoint')!;
+const metaApiKeyEl = document.querySelector<HTMLInputElement>('#metaApiKey')!;
+const saveMetaBtn = document.querySelector<HTMLButtonElement>('#saveMetaBtn')!;
+const enrichMetaBtn = document.querySelector<HTMLButtonElement>('#enrichMetaBtn')!;
+
+function metadataEndpoint(config: MetadataProviderConfig): string | undefined {
+  switch (config.provider) {
+    case 'youtube_api':
+      return (config.youtubeApi.mode === 'api_key' ? YOUTUBE_DATA_API_VIDEOS_URL : config.youtubeApi.proxyUrl) ?? '';
+    case 'youtube_js':
+      return config.youtubeJs.mode === 'proxy' ? config.youtubeJs.proxyUrl ?? '' : undefined;
+    case 'piped':
+      return config.piped.instanceUrl;
+    case 'invidious':
+      return config.invidious.instanceUrl;
+    case 'none':
+      return undefined;
+  }
+}
+
+async function requestMetadataHostPermission(config: MetadataProviderConfig) {
+  const endpoint = metadataEndpoint(config);
+  if (endpoint === undefined) return;
+  let url: URL;
+  try {
+    url = new URL(endpoint);
+  } catch {
+    throw new Error('Enter a valid metadata provider URL.');
+  }
+  if (url.protocol !== 'https:' && url.protocol !== 'http:') {
+    throw new Error('The metadata provider URL must use HTTP or HTTPS.');
+  }
+  const granted = await chrome.permissions.request({ origins: [`${url.protocol}//${url.hostname}/*`] });
+  if (!granted) throw new Error(`Allow access to ${url.hostname} to fetch video metadata.`);
+}
+
+function renderMetadataControls() {
+  const provider = metadataConfig.provider;
+  metaProviderEl.value = provider;
+  metaModeEl.style.display = 'none';
+  metaEndpointEl.style.display = 'none';
+  metaApiKeyEl.style.display = 'none';
+
+  if (provider === 'youtube_api') {
+    metaModeEl.innerHTML =
+      '<option value="proxy">Server proxy URL</option><option value="api_key">Direct API key</option>';
+    metaModeEl.value = metadataConfig.youtubeApi.mode;
+    metaModeEl.style.display = 'block';
+    if (metadataConfig.youtubeApi.mode === 'proxy') {
+      metaEndpointEl.placeholder = 'Proxy URL (e.g. http://127.0.0.1:8787)';
+      metaEndpointEl.value = metadataConfig.youtubeApi.proxyUrl ?? '';
+      metaEndpointEl.style.display = 'block';
+    } else {
+      metaApiKeyEl.value = metadataConfig.youtubeApi.apiKey ?? '';
+      metaApiKeyEl.style.display = 'block';
+    }
+  } else if (provider === 'piped') {
+    metaEndpointEl.placeholder = 'Piped instance URL';
+    metaEndpointEl.value = metadataConfig.piped.instanceUrl;
+    metaEndpointEl.style.display = 'block';
+  } else if (provider === 'invidious') {
+    metaEndpointEl.placeholder = 'Invidious instance URL';
+    metaEndpointEl.value = metadataConfig.invidious.instanceUrl;
+    metaEndpointEl.style.display = 'block';
+  } else if (provider === 'youtube_js') {
+    metaModeEl.innerHTML =
+      '<option value="direct">Direct InnerTube</option><option value="proxy">Server proxy URL</option>';
+    metaModeEl.value = metadataConfig.youtubeJs.mode;
+    metaModeEl.style.display = 'block';
+    if (metadataConfig.youtubeJs.mode === 'proxy') {
+      metaEndpointEl.placeholder = 'Proxy URL (e.g. http://127.0.0.1:8787)';
+      metaEndpointEl.value = metadataConfig.youtubeJs.proxyUrl ?? '';
+      metaEndpointEl.style.display = 'block';
+    }
+  }
+}
 
 async function refreshSummary() {
   const totalsEl = document.getElementById('totals')!;
-  const res = await chrome.runtime.sendMessage<{ totals: TotalsReport }>({ type: 'GET_SUMMARY' });
+  const res = await chrome.runtime.sendMessage<{
+    totals: TotalsReport;
+    missingMetadataCount: number;
+    metadataProvider: MetadataProviderConfig;
+  }>({ type: 'GET_SUMMARY' });
   if (!res.ok) {
     totalsEl.textContent = `Error: ${res.error}`;
     return;
   }
+  const nextActiveConfig = normalizeMetadataProviderConfig(res.data.metadataProvider);
+  if (metadataConfig === activeMetadataConfig) {
+    metadataConfig = nextActiveConfig;
+    renderMetadataControls();
+  }
+  activeMetadataConfig = nextActiveConfig;
+  missingMetadataCount = res.data.missingMetadataCount;
+  enrichMetaBtn.textContent =
+    missingMetadataCount > 0
+      ? `Fetch Missing Metadata (${missingMetadataCount})`
+      : 'Fetch Missing Metadata';
+  enrichMetaBtn.disabled = activeMetadataConfig.provider === 'none' || missingMetadataCount === 0;
+
   const byLang = res.data.totals.byLanguage;
   const lines = Object.entries(byLang).map(
     ([lang, v]) => `${lang}: ${v.lifetimeMinutes.toFixed(1)} min (${v.countedVideos} videos)`,
@@ -106,6 +217,8 @@ async function saveCorrection(message: Extract<ExtensionMessage, { type: 'SET_LA
 async function runPopupAction(action: () => Promise<void>) {
   scanBtn.disabled = true;
   applyBtn.disabled = true;
+  saveMetaBtn.disabled = true;
+  enrichMetaBtn.disabled = true;
   statusEl.textContent = '';
   try {
     await action();
@@ -114,6 +227,8 @@ async function runPopupAction(action: () => Promise<void>) {
   } finally {
     scanBtn.disabled = false;
     applyBtn.disabled = pendingScrape === null;
+    saveMetaBtn.disabled = false;
+    enrichMetaBtn.disabled = activeMetadataConfig.provider === 'none' || missingMetadataCount === 0;
   }
 }
 
@@ -153,6 +268,88 @@ applyBtn.addEventListener('click', () => {
     pendingScrape = null;
     previewEl.textContent = '';
     statusEl.textContent = `Imported ${applied.data.batch.addedCount} items (${applied.data.batch.outcome}).`;
+    await refreshSummary();
+  });
+});
+
+metaProviderEl.addEventListener('change', () => {
+  metadataConfig = { ...metadataConfig, provider: metaProviderEl.value as MetadataProviderKind };
+  renderMetadataControls();
+});
+
+metaModeEl.addEventListener('change', () => {
+  if (metadataConfig.provider === 'youtube_api') {
+    metadataConfig = {
+      ...metadataConfig,
+      youtubeApi: { ...metadataConfig.youtubeApi, mode: metaModeEl.value as 'api_key' | 'proxy' },
+    };
+  } else if (metadataConfig.provider === 'youtube_js') {
+    metadataConfig = {
+      ...metadataConfig,
+      youtubeJs: { ...metadataConfig.youtubeJs, mode: metaModeEl.value as 'direct' | 'proxy' },
+    };
+  }
+  renderMetadataControls();
+});
+
+metaEndpointEl.addEventListener('input', () => {
+  const endpoint = metaEndpointEl.value.trim();
+  switch (metadataConfig.provider) {
+    case 'youtube_api':
+      metadataConfig = {
+        ...metadataConfig,
+        youtubeApi: { ...metadataConfig.youtubeApi, proxyUrl: endpoint },
+      };
+      break;
+    case 'piped':
+      metadataConfig = { ...metadataConfig, piped: { instanceUrl: endpoint } };
+      break;
+    case 'invidious':
+      metadataConfig = { ...metadataConfig, invidious: { instanceUrl: endpoint } };
+      break;
+    case 'youtube_js':
+      metadataConfig = {
+        ...metadataConfig,
+        youtubeJs: { ...metadataConfig.youtubeJs, proxyUrl: endpoint },
+      };
+      break;
+  }
+});
+
+metaApiKeyEl.addEventListener('input', () => {
+  metadataConfig = {
+    ...metadataConfig,
+    youtubeApi: { ...metadataConfig.youtubeApi, apiKey: metaApiKeyEl.value.trim() },
+  };
+});
+
+saveMetaBtn.addEventListener('click', () => {
+  void runPopupAction(async () => {
+    const submitted = metadataConfig;
+    const res = await chrome.runtime.sendMessage<{ config: MetadataProviderConfig }>({
+      type: 'SET_METADATA_CONFIG',
+      config: submitted,
+    });
+    if (!res.ok) throw new Error(res.error);
+    if (metadataConfig === submitted) metadataConfig = res.data.config;
+    activeMetadataConfig = res.data.config;
+    statusEl.textContent = `Saved metadata provider: ${res.data.config.provider}.`;
+    await refreshSummary();
+  });
+});
+
+enrichMetaBtn.addEventListener('click', () => {
+  void runPopupAction(async () => {
+    await requestMetadataHostPermission(activeMetadataConfig);
+    const res = await chrome.runtime.sendMessage<{
+      provider: string;
+      updatedVideoIds: string[];
+      unavailableVideoIds: string[];
+      errors: Array<{ videoId: string; message: string }>;
+    }>({ type: 'ENRICH_METADATA' });
+    if (!res.ok) throw new Error(res.error);
+    const { provider, updatedVideoIds, unavailableVideoIds, errors } = res.data;
+    statusEl.textContent = `Metadata (${provider}): updated ${updatedVideoIds.length}, unavailable ${unavailableVideoIds.length}, errors ${errors.length}.${errors[0] ? ` ${errors[0].message}` : ''}`;
     await refreshSummary();
   });
 });

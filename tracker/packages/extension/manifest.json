@@ -5,6 +5,7 @@
   "description": "Local-first YouTube language acquisition time tracker. Works standalone with no account or server.",
   "permissions": ["storage", "activeTab"],
   "host_permissions": ["https://www.youtube.com/*"],
+  "optional_host_permissions": ["https://*/*", "http://*/*"],
   "background": {
     "service_worker": "background.js",
     "type": "module"
