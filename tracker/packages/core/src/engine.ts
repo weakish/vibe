@@ -1,5 +1,6 @@
 import structuredClone from '@ungap/structured-clone';
 import { getLatestFieldHlc, type HlcClock, type OpEnvelope } from './oplog.ts';
+import { createQualificationEvaluator, evaluateQualificationRule, positiveEventTypesInRule } from './qualification.ts';
 import { daysBetween, formatDayInTimeZone, formatMonthFromDay, isCalendarDay, maxDaySpread, validateTimeZone } from './time.ts';
 import type {
   ChannelConfig,
@@ -10,6 +11,7 @@ import type {
   DateConflictInfo,
   DateKind,
   DeviceEditConflict,
+  EvidenceEventType,
   EvidenceRecord,
   Goal,
   LanguageTotals,
@@ -245,24 +247,23 @@ export function doesEvidenceQualify(
   evidence: EvidenceRecord[],
   rule: QualificationRule,
 ): boolean {
-  return matchingQualificationClauses(evidence, rule).length > 0;
+  return evaluateQualificationRule(evidence, rule).qualifies;
 }
 
-function matchingQualificationClauses(evidence: EvidenceRecord[], rule: QualificationRule) {
-  const eventTypes = new Set(evidence.map((e) => e.eventType));
-  return rule.clauses.filter((clause) =>
-    clause.length > 0 && clause.every((eventType) => eventTypes.has(eventType)),
-  );
+function isDateKindEligibleForEventTypes(
+  dateKind: DateKind,
+  positiveEventTypes: ReadonlySet<EvidenceEventType>,
+): boolean {
+  if (dateKind === 'video_published' || dateKind === 'unknown') return false;
+  if (dateKind === 'recorded_watch') return true;
+  if (dateKind === 'assumed_completion_like') return positiveEventTypes.has('like');
+  if (dateKind === 'assumed_completion_dislike') return positiveEventTypes.has('dislike');
+  if (dateKind === 'assumed_completion_playlist') return positiveEventTypes.has('playlist_addition');
+  return false;
 }
 
 export function isDateKindEligible(dateKind: DateKind, rule: QualificationRule): boolean {
-  if (dateKind === 'video_published' || dateKind === 'unknown') return false;
-  if (dateKind === 'recorded_watch') return true;
-  const eventTypesInRule = new Set(rule.clauses.flat());
-  if (dateKind === 'assumed_completion_like') return eventTypesInRule.has('like');
-  if (dateKind === 'assumed_completion_dislike') return eventTypesInRule.has('dislike');
-  if (dateKind === 'assumed_completion_playlist') return eventTypesInRule.has('playlist_addition');
-  return false;
+  return isDateKindEligibleForEventTypes(dateKind, positiveEventTypesInRule(rule));
 }
 
 function getLatestMetadata(evidenceInImportOrder: EvidenceRecord[]) {
@@ -308,14 +309,13 @@ function getLatestMetadata(evidenceInImportOrder: EvidenceRecord[]) {
 
 function buildCompetingCandidates(
   evidence: EvidenceRecord[],
-  rule: QualificationRule,
+  matchedPositiveEventTypes: ReadonlySet<EvidenceEventType>,
   timeZone: string,
 ): CompetingDateCandidate[] {
   const candidates: CompetingDateCandidate[] = [];
-  const matchedRule = { clauses: matchingQualificationClauses(evidence, rule) };
   for (const ev of evidence) {
     if (!ev.timestamp) continue;
-    if (!isDateKindEligible(ev.dateKind, matchedRule)) continue;
+    if (!isDateKindEligibleForEventTypes(ev.dateKind, matchedPositiveEventTypes)) continue;
     const day = formatDayInTimeZone(ev.timestamp, timeZone);
     candidates.push({
       evidenceId: ev.id,
@@ -386,6 +386,7 @@ export function projectLibrary(state: TrackerState): LibraryItem[] {
 
   const items: LibraryItem[] = [];
   const { timeZone, qualificationRule, conflictPolicy, conflictSpreadDays } = state.settings;
+  const evaluateQualification = createQualificationEvaluator(qualificationRule);
 
   for (const [videoId, evidence] of byVideo.entries()) {
     const override: VideoUserOverrides | undefined = state.videoOverrides[videoId];
@@ -435,8 +436,8 @@ export function projectLibrary(state: TrackerState): LibraryItem[] {
         : 'unavailable';
 
     const excluded = Boolean(override?.excluded);
-    const qualifies = doesEvidenceQualify(evidence, qualificationRule);
-    const candidates = buildCompetingCandidates(evidence, qualificationRule, timeZone);
+    const { qualifies, matchedPositiveEventTypes } = evaluateQualification(evidence);
+    const candidates = buildCompetingCandidates(evidence, matchedPositiveEventTypes, timeZone);
 
     let hasDateSpreadConflict = false;
     if (candidates.length > 1) {
@@ -1076,7 +1077,7 @@ export function assignVideoDate(
   const evidenceIdsAtResolution = item
     ? buildCompetingCandidates(
         item.evidence,
-        withUndo.settings.qualificationRule,
+        evaluateQualificationRule(item.evidence, withUndo.settings.qualificationRule).matchedPositiveEventTypes,
         withUndo.settings.timeZone,
       ).map((c) => c.evidenceId)
     : [];

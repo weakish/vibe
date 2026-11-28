@@ -12,13 +12,16 @@ import {
   computeTotals,
   createHttpEncryptedRelayClient,
   createInitialState,
+  DEFAULT_QUALIFICATION_RULE,
   exportEncryptedBackup,
   extractYouTubeChannelId,
+  formatQualificationRule,
   getLatestFieldHlc,
   HlcClock,
   materializeOpLog,
   parseExtensionScrape,
   parsePublicPlaylist,
+  parseQualificationRule,
   parseTakeoutHistoryJson,
   parseTakeoutPlaylistCsv,
   parseTakeoutSubscriptionsCsv,
@@ -46,7 +49,6 @@ import {
   type BulkResolutionPreview,
   type ChannelLanguageChangePreview,
   type DeviceIdentity,
-  type EvidenceEventType,
   type ExtensionScrapedVideo,
   type ImportPayload,
   type ImportPreview,
@@ -156,49 +158,12 @@ function summarizeProblemCounts(problems: ImportPreview['problems']): Array<{ co
   return [...counts.entries()].map(([code, count]) => ({ code, count }));
 }
 
-const QUALIFICATION_OPTIONS: EvidenceEventType[][] = [
-  ['watch_history'],
-  ['watch_history', 'like'],
-  ['like'],
-  ['playlist_addition'],
-  ['watch_history', 'playlist_addition'],
-  ['like', 'playlist_addition'],
-  ['watch_history', 'dislike'],
-  ['dislike', 'playlist_addition'],
-  ['dislike'],
+const QUALIFICATION_PRESETS = [
+  { label: 'Default', expression: formatQualificationRule(DEFAULT_QUALIFICATION_RULE) },
+  { label: 'Watched + Liked', expression: 'watched AND liked' },
+  { label: 'Watched unless disliked', expression: 'watched AND NOT disliked' },
+  { label: '(Watched + Liked) or Playlist', expression: '(watched AND liked) OR playlist' },
 ];
-
-const EVIDENCE_LABELS: Record<EvidenceEventType, string> = {
-  watch_history: 'Watch history',
-  like: 'Like',
-  dislike: 'Dislike',
-  playlist_addition: 'Playlist addition',
-};
-
-function clauseKey(clause: EvidenceEventType[]): string {
-  return [...new Set(clause)].sort().join('+');
-}
-
-function qualificationOptions(savedRule: QualificationRule) {
-  const options = new Map(QUALIFICATION_OPTIONS.map((clause) => [clauseKey(clause), clause]));
-  for (const clause of savedRule.clauses) {
-    const key = clauseKey(clause);
-    if (key && !options.has(key)) options.set(key, [...new Set(clause)]);
-  }
-  return options;
-}
-
-function qualificationClauseLabel(clause: EvidenceEventType[]): string {
-  const label = clause.map((eventType) => EVIDENCE_LABELS[eventType]).join(' + ');
-  if (clause.length > 1) return label;
-  return `${label} alone${clause[0] === 'watch_history' ? '' : ' (assumed completion)'}`;
-}
-
-function rulesEqual(a: QualificationRule, b: QualificationRule): boolean {
-  const keysA = new Set(a.clauses.map(clauseKey));
-  const keysB = new Set(b.clauses.map(clauseKey));
-  return keysA.size === keysB.size && [...keysA].every((key) => keysB.has(key));
-}
 
 function parseItemsEnvelope(
   rawJson: string,
@@ -249,6 +214,8 @@ export function App() {
 
   const [tzDraft, setTzDraft] = useState('UTC');
   const [tzPreview, setTzPreview] = useState<TimeZoneChangePreview | null>(null);
+  const [ruleInput, setRuleInput] = useState<string | null>(null);
+  const [ruleError, setRuleError] = useState('');
   const [ruleDraft, setRuleDraft] = useState<QualificationRule | null>(null);
   const [rulePreview, setRulePreview] = useState<RuleChangePreview | null>(null);
   const [bulkPreview, setBulkPreview] = useState<BulkResolutionPreview | null>(null);
@@ -347,6 +314,8 @@ export function App() {
   const clearEditPreviews = () => {
     clearImportPreview();
     setTzPreview(null);
+    setRuleInput(null);
+    setRuleError('');
     setRulePreview(null);
     setRuleDraft(null);
     setBulkPreview(null);
@@ -406,12 +375,12 @@ export function App() {
   const hasWatchHistoryScope =
     takeoutHistoryFilter.channelIds.size > 0 || takeoutHistoryFilter.videoIds.size > 0;
   const lastImport = state.importBatches.at(-1);
-  const activeRule = ruleDraft ?? state.settings.qualificationRule;
-  const activeRuleKeys = useMemo(
-    () => new Set(activeRule.clauses.map(clauseKey)),
-    [activeRule],
+  const savedRuleText = useMemo(
+    () => formatQualificationRule(state.settings.qualificationRule),
+    [state.settings.qualificationRule],
   );
-  const hasRuleChanges = ruleDraft !== null && !rulesEqual(ruleDraft, state.settings.qualificationRule);
+  const activeRuleInput = ruleInput ?? savedRuleText;
+  const hasRuleChanges = ruleInput !== null && ruleInput.trim() !== savedRuleText;
 
   const handleSkipWatchWarningChange = (skip: boolean) => {
     setSkipWatchWarning(skip);
@@ -591,22 +560,29 @@ export function App() {
     setStatusMsg(`Applied time zone ${tzPreview.nextTimeZone}.`);
   };
 
-  const handleToggleRuleClause = (clause: EvidenceEventType[]) => {
-    const key = clauseKey(clause);
-    const base = ruleDraft ?? state.settings.qualificationRule;
-    const exists = base.clauses.some((c) => clauseKey(c) === key);
-    const nextRule: QualificationRule = {
-      clauses: exists
-        ? base.clauses.filter((c) => clauseKey(c) !== key)
-        : [...base.clauses, [...clause]],
-    };
-    setRuleDraft(rulesEqual(nextRule, state.settings.qualificationRule) ? null : nextRule);
+  const handleRuleInputChange = (nextText: string) => {
+    setRuleInput(nextText === savedRuleText ? null : nextText);
+    setRuleError('');
+    setRuleDraft(null);
     setRulePreview(null);
   };
 
   const handlePreviewRule = () => {
-    if (!ruleDraft) return;
-    setRulePreview(previewQualificationChange(state, ruleDraft));
+    try {
+      const parsed = parseQualificationRule(activeRuleInput);
+      if (formatQualificationRule(parsed) === savedRuleText) {
+        handleRuleInputChange(savedRuleText);
+        setStatusMsg('This is already the active rule.');
+        return;
+      }
+      setRuleError('');
+      setRuleDraft(parsed);
+      setRulePreview(previewQualificationChange(state, parsed));
+    } catch (err) {
+      setRuleDraft(null);
+      setRulePreview(null);
+      setRuleError((err as Error).message);
+    }
   };
 
   const handleConfirmRule = async () => {
@@ -1252,20 +1228,32 @@ export function App() {
                     </div>
                   </div>
                   <div className="setting">
-                    <h3 id="qualification-heading">Which videos count</h3>
-                    <p>A video counts if it meets every condition in at least one checked rule. To count only videos you’ve both watched and liked, select <strong>Watch history + Like</strong> and clear all other checkboxes.</p>
-                    <div role="group" aria-labelledby="qualification-heading">
-                      {[...qualificationOptions(state.settings.qualificationRule)].map(([key, clause]) => (
-                        <label key={key} className="inline-check">
-                          <input
-                            type="checkbox"
-                            checked={activeRuleKeys.has(key)}
-                            onChange={() => handleToggleRuleClause(clause)}
-                          />
-                          {qualificationClauseLabel(clause)}
-                        </label>
+                    <label htmlFor="qualification-rule">Which videos count</label>
+                    <p>Active rule <code>{savedRuleText || '(none)'}</code></p>
+                    <p id="qualification-rule-help">
+                      Combine <code>watched</code>, <code>liked</code>, <code>disliked</code>, and <code>playlist</code> with <code>AND</code>, <code>OR</code>, <code>NOT</code>, and parentheses. <code>NOT disliked</code> matches when Tracker has no imported dislike for the video. Clear the rule to count no videos.
+                    </p>
+                    <div className="actions">
+                      {QUALIFICATION_PRESETS.map((preset) => (
+                        <button
+                          key={preset.label}
+                          type="button"
+                          onClick={() => handleRuleInputChange(preset.expression)}
+                        >
+                          {preset.label}
+                        </button>
                       ))}
                     </div>
+                    <input
+                      id="qualification-rule"
+                      aria-describedby={ruleError ? 'qualification-rule-help qualification-rule-error' : 'qualification-rule-help'}
+                      aria-invalid={Boolean(ruleError)}
+                      className="full-width"
+                      value={activeRuleInput}
+                      onChange={(e) => handleRuleInputChange(e.target.value)}
+                      placeholder="e.g. (watched AND liked) OR playlist"
+                    />
+                    {ruleError && <p id="qualification-rule-error" role="alert" className="notice">{ruleError}</p>}
                     <p className="muted">
                       To import dislikes into Tracker, use a YouTube Data API export. The ratings endpoint returns up to the 1,000 most recent disliked videos, with no rating timestamps.
                     </p>
@@ -1273,15 +1261,17 @@ export function App() {
                       <button disabled={!hasRuleChanges} onClick={handlePreviewRule}>
                         Preview rule change
                       </button>
-                      {rulePreview && hasRuleChanges && (
+                      {rulePreview && ruleDraft && (
                         <button className="primary" onClick={() => runWorkspaceAction(handleConfirmRule)}>
                           Apply rule (+{rulePreview.newlyCounted} / −{rulePreview.noLongerCounted} counted)
                         </button>
                       )}
-                      {hasRuleChanges && (
+                      {ruleInput !== null && (
                         <button
                           type="button"
                           onClick={() => {
+                            setRuleInput(null);
+                            setRuleError('');
                             setRuleDraft(null);
                             setRulePreview(null);
                           }}

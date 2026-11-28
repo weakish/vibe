@@ -24,15 +24,18 @@ import {
   exportEncryptedBackup,
   extractYouTubeChannelId,
   formatDayInTimeZone,
+  formatQualificationRule,
   generateDeviceIdentity,
   generateVaultKey,
   getLatestFieldHlc,
   HlcClock,
+  isDateKindEligible,
   materializeOpLog,
   mergeOpLogs,
   openEncryptedKeyTransfer,
   parseExtensionScrape,
   parsePublicPlaylist,
+  parseQualificationRule,
   parseTakeoutHistoryJson,
   parseTakeoutPlaylistCsv,
   parseTakeoutSubscriptionsCsv,
@@ -1599,5 +1602,113 @@ describe('Tracker Core — Acceptance Scenarios', () => {
     expect(undoneAfterRefresh.state.channels[channelId]).toMatchObject({ channelTitle: 'Refreshed', language: 'es' });
     expect(materializeOpLog([...refreshedOps, ...undoneAfterRefresh.compensatingOps], clock.deviceId).channels)
       .toEqual(undoneAfterRefresh.state.channels);
+  });
+
+  test('Boolean qualification expressions support AND, OR, NOT, grouping, and positive-only date eligibility', () => {
+    // Parsing, precedence, formatting, and error handling
+    const grouped = parseQualificationRule('watched and liked or playlist');
+    expect(grouped.expression).toBe('(watched AND liked) OR playlist');
+    expect(formatQualificationRule(grouped)).toBe('(watched AND liked) OR playlist');
+
+    const negated = parseQualificationRule('watched AND NOT disliked');
+    expect(negated.expression).toBe('watched AND NOT disliked');
+    expect(isDateKindEligible('assumed_completion_dislike', negated)).toBe(false);
+    expect(isDateKindEligible('recorded_watch', negated)).toBe(true);
+
+    const doubleNeg = parseQualificationRule('NOT (NOT liked)');
+    expect(isDateKindEligible('assumed_completion_like', doubleNeg)).toBe(true);
+
+    expect(() => parseQualificationRule('watched AND')).toThrow(/Unexpected end/);
+    expect(() => parseQualificationRule('(watched AND liked')).toThrow(/Unclosed/);
+    expect(() => parseQualificationRule('watched )')).toThrow(/without a matching/);
+    expect(() => parseQualificationRule('watched liked')).toThrow(/combine conditions/);
+    expect(() => parseQualificationRule('watched AND unknown_atom')).toThrow(/Unknown condition/);
+
+    // Evaluation & date attribution: watched AND NOT disliked
+    let state = createInitialState();
+    state = applyImport(
+      state,
+      parseExtensionScrape('history', [
+        { videoId: 'okVid000001', durationSeconds: 600, timestamp: '2026-11-01T10:00:00Z', audioLanguage: 'es' },
+        { videoId: 'badVid00002', durationSeconds: 600, timestamp: '2026-11-01T11:00:00Z', audioLanguage: 'es' },
+      ]),
+    ).state;
+    state = applyImport(
+      state,
+      parseYouTubeApiRatings({
+        rating: 'dislike',
+        items: [{ id: 'badVid00002', snippet: { defaultAudioLanguage: 'es' }, contentDetails: { duration: 'PT10M' } }],
+      }),
+    ).state;
+
+    const preview = previewQualificationChange(state, negated);
+    expect(preview.noLongerCounted).toBe(1);
+    state = applyQualificationChange(state, negated);
+    const byId = new Map(projectLibrary(state).map((i) => [i.videoId, i]));
+    expect(byId.get('okVid000001')!.status).toBe('counted');
+    expect(byId.get('badVid00002')!.status).toBe('evidence-only');
+
+    // (watched AND liked) OR playlist: playlist+like only uses playlist date, not like date
+    let state2 = createInitialState();
+    state2 = applyImport(
+      state2,
+      parsePublicPlaylist('PL1', [
+        { videoId: 'plLike00001', addedAt: '2026-11-02T10:00:00Z', durationSeconds: 600, audioLanguage: 'es' },
+      ]),
+    ).state;
+    state2 = applyImport(
+      state2,
+      parseYouTubeApiRatings({
+        rating: 'like',
+        items: [
+          {
+            id: 'plLike00001',
+            snippet: { defaultAudioLanguage: 'es' },
+            contentDetails: { duration: 'PT10M' },
+            ratingTimestamp: '2026-11-20T10:00:00Z',
+          },
+          {
+            id: 'likeOnly002',
+            snippet: { defaultAudioLanguage: 'es' },
+            contentDetails: { duration: 'PT10M' },
+            ratingTimestamp: '2026-11-20T10:00:00Z',
+          },
+        ],
+      }),
+    ).state;
+    state2 = applyQualificationChange(state2, grouped);
+    const byId2 = new Map(projectLibrary(state2).map((i) => [i.videoId, i]));
+    expect(byId2.get('plLike00001')!.status).toBe('counted');
+    expect(byId2.get('plLike00001')!.attributedDay).toBe('2026-11-02');
+    expect(byId2.get('likeOnly002')!.status).toBe('evidence-only');
+  });
+
+  test('Clearing the qualification rule preserves the count-none setting', () => {
+    const state = applyImport(createInitialState(), parseExtensionScrape('history', [
+      { videoId: 'blankRule01', durationSeconds: 600, timestamp: '2026-11-01T10:00:00Z', audioLanguage: 'es' },
+    ])).state;
+    const rule = parseQualificationRule('  ');
+
+    expect(rule).toEqual({ clauses: [] });
+    expect(formatQualificationRule(rule)).toBe('');
+    expect(previewQualificationChange(state, rule).noLongerCounted).toBe(1);
+    expect(projectLibrary(applyQualificationChange(state, rule))[0]!.status).toBe('evidence-only');
+  });
+
+  test('Repeated positive groups produce only distinct legacy clauses', () => {
+    const expression = Array<string>(14).fill('(watched OR liked)').join(' AND ');
+
+    expect(parseQualificationRule(expression).clauses).toEqual([
+      ['watch_history'], ['watch_history', 'like'], ['like'],
+    ]);
+  });
+
+  test('Qualification rules report excessive nesting before saving the formatted expression', () => {
+    const grouped = '(liked OR watched AND playlist)';
+    const valid = parseQualificationRule('NOT '.repeat(254) + grouped);
+
+    expect(parseQualificationRule(valid.expression!)).toEqual(valid);
+    expect(() => parseQualificationRule('NOT '.repeat(255) + grouped)).toThrow(/Rule nesting exceeds/);
+    expect(() => parseQualificationRule('('.repeat(257) + 'liked' + ')'.repeat(257))).toThrow(/Rule nesting exceeds/);
   });
 });

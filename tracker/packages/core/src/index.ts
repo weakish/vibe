@@ -1,5 +1,6 @@
 export * from './types.ts';
 export * from './time.ts';
+export * from './qualification.ts';
 export * from './engine.ts';
 export * from './importers.ts';
 export * from './oplog.ts';

@@ -131,6 +131,7 @@ textarea { display: block; resize: vertical; }
 label { display: block; font-weight: 650; margin-bottom: 0.3rem; }
 .import-form label:not(:first-child), details .actions + label { margin-top: 0.85rem; }
 .import-form .actions, details > .actions, details > textarea { margin-top: 0.65rem; }
+.setting .actions + input { margin-top: 0.65rem; }
 summary { cursor: pointer; font-weight: 650; color: var(--action); }
 :focus-visible { outline: 2px solid var(--action); outline-offset: 3px; }
 

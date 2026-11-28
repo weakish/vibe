@@ -60,12 +60,21 @@ export type SyncMode =
 
 export type ImportOutcome = 'complete' | 'partial' | 'failed';
 
+export type QualificationExpression =
+  | { kind: 'atom'; eventType: EvidenceEventType }
+  | { kind: 'not'; operand: QualificationExpression }
+  | { kind: 'and'; operands: QualificationExpression[] }
+  | { kind: 'or'; operands: QualificationExpression[] };
+
 /**
- * Disjunctive Normal Form: a video qualifies if ANY inner clause is satisfied
- * (all event types in that clause are present in the video's evidence).
+ * Video qualification rule. When `expression` is set, it is parsed as a boolean
+ * expression over evidence atoms (`watched`, `liked`, `disliked`, `playlist`)
+ * with `AND`, `OR`, `NOT`, and parentheses. Otherwise falls back to legacy DNF
+ * `clauses` where a video qualifies if any inner clause is satisfied.
  */
 export interface QualificationRule {
   clauses: EvidenceEventType[][];
+  expression?: string;
 }
 
 export interface VideoMetadataSnapshot {
