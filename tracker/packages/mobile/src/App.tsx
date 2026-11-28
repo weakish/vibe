@@ -5,16 +5,21 @@ import {
   advanceClockFromOps,
   applyImportWithOps,
   assignVideoDate,
+  checkMetadataInstanceHealth,
+  checkPublicMetadataInstancesHealth,
   computeTotals,
   createHttpEncryptedRelayClient,
   createInitialState,
   enrichLibraryMetadata,
+  estimateMetadataFetchMs,
   exportEncryptedBackup,
   findVideosNeedingMetadata,
   getLatestFieldHlc,
+  getPublicMetadataInstances,
   HlcClock,
   loadTracker,
   materializeOpLog,
+  metadataInstanceHealthKey,
   normalizeMetadataProviderConfig,
   parseTakeoutHistoryJson,
   previewImport,
@@ -32,12 +37,14 @@ import {
   type DeviceIdentity,
   type ImportPayload,
   type ImportPreview,
+  type MetadataInstanceHealthResult,
   type MetadataProviderConfig,
   type MetadataProviderKind,
   type OpEnvelope,
   type PairingOffer,
   type PairingRequest,
   type EncryptedKeyTransfer,
+  type PublicMetadataProviderKind,
   type TrackerState,
   type VaultKeyBundle,
 } from '@tracker/core';
@@ -57,6 +64,8 @@ export function App() {
   const [importPreview, setImportPreview] = useState<ImportPreview | null>(null);
   const [relayUrl, setRelayUrl] = useState('http://127.0.0.1:8787');
   const [metadataEdits, setMetadataDraft] = useState<MetadataProviderConfig | null>(null);
+  const [instanceHealth, setInstanceHealth] = useState<Record<string, MetadataInstanceHealthResult>>({});
+  const [checkingHealth, setCheckingHealth] = useState<Partial<Record<PublicMetadataProviderKind, string>>>({});
   const [backupJson, setBackupJson] = useState('');
   const [backupPass, setBackupPass] = useState('');
   const [pairingRequestJson, setPairingRequestJson] = useState('');
@@ -66,7 +75,10 @@ export function App() {
   const [dateEdits, setDateEdits] = useState<Record<string, string>>({});
   const [status, setStatus] = useState('Opening tracker data…');
   const [busy, setBusy] = useState(false);
+  const [enriching, setEnriching] = useState(false);
   const busyRef = useRef(false);
+  const enrichAbortRef = useRef<AbortController | null>(null);
+  const healthChecksInFlight = useRef(new Set<PublicMetadataProviderKind>());
   const clockRef = useRef<HlcClock>(new HlcClock('mobile-device'));
 
   useEffect(() => {
@@ -141,6 +153,30 @@ export function App() {
   const metadataDraft = metadataEdits ?? activeMetadataConfig;
   const missingMetadataIds = useMemo(() => findVideosNeedingMetadata(state), [state]);
 
+  const handleCheckInstanceHealth = async (provider: PublicMetadataProviderKind, url?: string) => {
+    if (healthChecksInFlight.current.has(provider)) return;
+    const key = url === undefined ? 'public' : metadataInstanceHealthKey(provider, url);
+    healthChecksInFlight.current.add(provider);
+    setCheckingHealth((prev) => ({ ...prev, [provider]: key }));
+    try {
+      const results = url === undefined
+        ? await checkPublicMetadataInstancesHealth(provider)
+        : [await checkMetadataInstanceHealth(provider, url)];
+      setInstanceHealth((prev) => {
+        const next = { ...prev };
+        for (const result of results) {
+          next[metadataInstanceHealthKey(provider, result.url)] = result;
+        }
+        return next;
+      });
+    } catch (error) {
+      setStatus(error instanceof Error ? error.message : String(error));
+    } finally {
+      healthChecksInFlight.current.delete(provider);
+      setCheckingHealth((prev) => ({ ...prev, [provider]: undefined }));
+    }
+  };
+
   const handleSaveMetadataProvider = async () => {
     const normalized = normalizeMetadataProviderConfig(metadataDraft, { defaultYouTubeJsMode: 'direct' });
     const nextState: TrackerState = {
@@ -154,13 +190,41 @@ export function App() {
   };
 
   const handleEnrichMetadata = async () => {
-    const res = await enrichLibraryMetadata(state, activeMetadataConfig, { makeOp });
-    if (res.ops.length > 0) {
-      await persistOps([...ops, ...res.ops], res.state);
-    }
+    const controller = new AbortController();
+    enrichAbortRef.current = controller;
+    setEnriching(true);
+    const baseOps = ops;
+    let savedOpCount = 0;
+    const estimatedMs = estimateMetadataFetchMs(activeMetadataConfig.provider, missingMetadataIds.length);
+    const estMin = estimatedMs >= 60_000 ? `~${Math.round(estimatedMs / 60_000)}m` : estimatedMs > 0 ? `~${Math.round(estimatedMs / 1000)}s` : '';
     setStatus(
-      `Metadata (${res.provider}): updated ${res.updatedVideoIds.length}, unavailable ${res.unavailableVideoIds.length}, errors ${res.errors.length}.${res.errors[0] ? ` ${res.errors[0].message}` : ''}`,
+      `Fetching metadata (${activeMetadataConfig.provider}): 0/${missingMetadataIds.length}${estMin ? ` (${estMin} paced)` : ''}…`,
     );
+    try {
+      const res = await enrichLibraryMetadata(state, activeMetadataConfig, {
+        makeOp,
+        signal: controller.signal,
+        onProgress: async (progress) => {
+          setStatus(
+            `Fetching metadata (${activeMetadataConfig.provider}): ${progress.completed}/${progress.total} (${progress.updatedCount} updated)…`,
+          );
+          const changedCount = progress.updatedCount + progress.unavailableCount;
+          if (changedCount - savedOpCount >= 10) {
+            await persistOps([...baseOps, ...progress.ops], progress.state);
+            savedOpCount = changedCount;
+          }
+        },
+      });
+      if (res.ops.length > savedOpCount) {
+        await persistOps([...baseOps, ...res.ops], res.state);
+      }
+      setStatus(
+        `Metadata (${res.provider}):${res.cancelled ? ' cancelled,' : ''} updated ${res.updatedVideoIds.length}, unavailable ${res.unavailableVideoIds.length}${res.remainingCount > 0 ? `, remaining ${res.remainingCount}` : ''}, errors ${res.errors.length}.${res.errors[0] ? ` ${res.errors[0].message}` : ''}`,
+      );
+    } finally {
+      enrichAbortRef.current = null;
+      setEnriching(false);
+    }
   };
 
   const handlePreview = () => {
@@ -479,28 +543,75 @@ export function App() {
               )}
             </>
           )}
-          {metadataDraft.provider === 'piped' && (
-            <TextInput
-              style={styles.inputSmall}
-              editable={canEdit}
-              value={metadataDraft.piped.instanceUrl}
-              onChangeText={(instanceUrl) =>
-                setMetadataDraft({ ...metadataDraft, piped: { instanceUrl } })
-              }
-              placeholder="Piped instance URL"
-            />
-          )}
-          {metadataDraft.provider === 'invidious' && (
-            <TextInput
-              style={styles.inputSmall}
-              editable={canEdit}
-              value={metadataDraft.invidious.instanceUrl}
-              onChangeText={(instanceUrl) =>
-                setMetadataDraft({ ...metadataDraft, invidious: { instanceUrl } })
-              }
-              placeholder="Invidious instance URL"
-            />
-          )}
+          {(metadataDraft.provider === 'piped' || metadataDraft.provider === 'invidious') && (() => {
+            const provider = metadataDraft.provider;
+            const currentUrl = metadataDraft[provider].instanceUrl;
+            const setInstanceUrl = (instanceUrl: string) => {
+              setMetadataDraft({ ...metadataDraft, [provider]: { instanceUrl } });
+            };
+            const currentKey = metadataInstanceHealthKey(provider, currentUrl);
+            const currentHealth = instanceHealth[currentKey];
+            const checking = checkingHealth[provider];
+            const checkingCurrent = checking === currentKey;
+            const checkingList = checking === 'public';
+            const publicInstances = getPublicMetadataInstances(provider);
+
+            return (
+              <View style={styles.card}>
+                <TextInput
+                  style={styles.inputSmall}
+                  editable={canEdit}
+                  value={currentUrl}
+                  onChangeText={setInstanceUrl}
+                  placeholder={provider === 'piped' ? 'Piped instance URL' : 'Invidious instance URL'}
+                />
+                <Button
+                  title={checkingCurrent ? 'Checking URL…' : 'Test Current URL'}
+                  disabled={!canEdit || Boolean(checking) || !currentUrl.trim()}
+                  onPress={() => void handleCheckInstanceHealth(provider, currentUrl)}
+                />
+                {currentHealth && (
+                  <Text>
+                    Status:{' '}
+                    {currentHealth.status === 'working'
+                      ? `Working (${currentHealth.latencyMs}ms)`
+                      : `Not working${currentHealth.error ? ` (${currentHealth.error})` : ''}`}
+                  </Text>
+                )}
+                <Button
+                  title={checkingList ? 'Checking Public Instances…' : 'Check Public Instances'}
+                  disabled={!canEdit || Boolean(checking)}
+                  onPress={() => void handleCheckInstanceHealth(provider)}
+                />
+                {publicInstances.map((instance) => {
+                  const key = metadataInstanceHealthKey(provider, instance.url);
+                  const health = instanceHealth[key];
+                  const isSelected = currentKey === key;
+                  const statusLabel = checkingList
+                    ? 'Checking…'
+                    : health
+                      ? health.status === 'working'
+                        ? `Working (${health.latencyMs}ms)`
+                        : `Not working${health.error ? `: ${health.error}` : ''}`
+                      : 'Unchecked';
+                  return (
+                    <View key={instance.url} style={styles.card}>
+                      <Text style={styles.bold}>
+                        {instance.name}{instance.region ? ` · ${instance.region}` : ''}
+                      </Text>
+                      <Text>{instance.url}</Text>
+                      <Text>{statusLabel}</Text>
+                      <Button
+                        title={isSelected ? '[Selected]' : 'Use'}
+                        disabled={!canEdit || isSelected}
+                        onPress={() => setInstanceUrl(instance.url)}
+                      />
+                    </View>
+                  );
+                })}
+              </View>
+            );
+          })()}
           {metadataDraft.provider === 'youtube_js' && (
             <>
               <Button
@@ -542,6 +653,12 @@ export function App() {
             disabled={!canEdit || activeMetadataConfig.provider === 'none' || missingMetadataIds.length === 0}
             onPress={() => runMutation(handleEnrichMetadata)}
           />
+          {enriching && (
+            <Button
+              title="Cancel Metadata Fetch"
+              onPress={() => enrichAbortRef.current?.abort()}
+            />
+          )}
         </View>
 
         <View style={styles.section}>

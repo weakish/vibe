@@ -114,4 +114,29 @@ describe('Standalone MV3 Extension (Local-Only, No Account/Server)', () => {
     expect(enriched.updatedVideoIds).toEqual(['extMeta0001']);
     expect(enriched.totals.byLanguage['es']!.lifetimeMinutes).toBe(15);
   });
+
+  test('Saves metadata checkpoints during a background enrichment run', async () => {
+    const config = { ...createDefaultMetadataProviderConfig(), provider: 'youtube_js' as const };
+    let state = createInitialState('ext-checkpoints');
+    state = { ...state, settings: { ...state.settings, metadataProvider: config } };
+    const savedCounts: number[] = [];
+    const store: ExtensionStateStore = {
+      async load() { return state; },
+      async save(next) {
+        state = next;
+        savedCounts.push(Object.keys(state.videoMetadata ?? {}).length);
+      },
+    };
+    const videoIds = Array.from({ length: 12 }, (_, index) => `checkpoint${index.toString(36)}`);
+
+    await handleExtensionMessage({ type: 'ENRICH_METADATA', videoIds }, store, {
+      loadYouTubeJsClient: async () => ({
+        async getBasicInfo() {
+          return { basic_info: { title: 'A video', duration: 90 } };
+        },
+      }),
+    });
+
+    expect(savedCounts).toEqual([5, 10, 12]);
+  });
 });

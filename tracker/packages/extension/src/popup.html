@@ -30,9 +30,13 @@
         <option value="youtube_js">YouTube.js (InnerTube)</option>
       </select>
       <select id="metaMode" style="width: 100%; margin-bottom: 4px; display: none;"></select>
+      <select id="metaPreset" aria-label="Public instance" style="width: 100%; margin-bottom: 4px; display: none;"></select>
       <input id="metaEndpoint" placeholder="Instance or proxy URL" style="width: 100%; box-sizing: border-box; margin-bottom: 4px; display: none;" />
+      <div id="metaHealthStatus" role="status" style="margin-bottom: 4px; color: #555; display: none;"></div>
       <input id="metaApiKey" type="password" placeholder="YouTube Data API key" style="width: 100%; box-sizing: border-box; margin-bottom: 4px; display: none;" />
       <div>
+        <button id="testMetaUrlBtn" style="display: none;">Test URL</button>
+        <button id="checkMetaHealthBtn" style="display: none;">Check Public Instances</button>
         <button id="saveMetaBtn">Save Provider</button>
         <button id="enrichMetaBtn" disabled>Fetch Missing Metadata</button>
       </div>

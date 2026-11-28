@@ -10,18 +10,23 @@ import {
   applyTimeZoneChange,
   assignVideoDate,
   buildTakeoutHistoryFilter,
+  checkMetadataInstanceHealth,
+  checkPublicMetadataInstancesHealth,
   computeTotals,
   createHttpEncryptedRelayClient,
   createInitialState,
   DEFAULT_QUALIFICATION_RULE,
   enrichLibraryMetadata,
+  estimateMetadataFetchMs,
   exportEncryptedBackup,
   extractYouTubeChannelId,
   findVideosNeedingMetadata,
   formatQualificationRule,
   getLatestFieldHlc,
+  getPublicMetadataInstances,
   HlcClock,
   materializeOpLog,
+  metadataInstanceHealthKey,
   normalizeMetadataProviderConfig,
   parseExtensionScrape,
   parsePublicPlaylist,
@@ -58,12 +63,14 @@ import {
   type ExtensionScrapedVideo,
   type ImportPayload,
   type ImportPreview,
+  type MetadataInstanceHealthResult,
   type MetadataProviderConfig,
   type MetadataProviderKind,
   type OpEnvelope,
   type PairingOffer,
   type PairingRequest,
   type EncryptedKeyTransfer,
+  type PublicMetadataProviderKind,
   type PublicPlaylistItem,
   type QualificationRule,
   type RuleChangePreview,
@@ -163,6 +170,15 @@ function formatFileSize(bytes: number): string {
   return `${bytes} B`;
 }
 
+function formatDurationEstimate(ms: number): string {
+  if (ms < 60_000) return `~${Math.max(1, Math.round(ms / 1000))}s`;
+  const totalMinutes = Math.round(ms / 60_000);
+  if (totalMinutes < 60) return `~${totalMinutes}m`;
+  const hours = Math.floor(totalMinutes / 60);
+  const minutes = totalMinutes % 60;
+  return minutes > 0 ? `~${hours}h ${minutes}m` : `~${hours}h`;
+}
+
 function summarizeProblemCounts(problems: ImportPreview['problems']): Array<{ code: string; count: number }> {
   const counts = new Map<string, number>();
   for (const problem of problems) {
@@ -210,6 +226,7 @@ export function App() {
   const [loaded, setLoaded] = useState(false);
   const [loadFailed, setLoadFailed] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [enriching, setEnriching] = useState(false);
 
   const [search, setSearch] = useState('');
   const [skipWatchWarning, setSkipWatchWarning] = useState(loadSkipWatchWarning);
@@ -241,6 +258,8 @@ export function App() {
   const [tzDraft, setTzDraft] = useState('UTC');
   const [tzPreview, setTzPreview] = useState<TimeZoneChangePreview | null>(null);
   const [metadataEdits, setMetadataDraft] = useState<MetadataProviderConfig | null>(null);
+  const [instanceHealth, setInstanceHealth] = useState<Record<string, MetadataInstanceHealthResult>>({});
+  const [checkingHealth, setCheckingHealth] = useState<Partial<Record<PublicMetadataProviderKind, string>>>({});
   const [ruleInput, setRuleInput] = useState<string | null>(null);
   const [ruleError, setRuleError] = useState('');
   const [ruleDraft, setRuleDraft] = useState<QualificationRule | null>(null);
@@ -268,6 +287,8 @@ export function App() {
   const clockRef = useRef<HlcClock>(new HlcClock('web-device'));
   const revisionRef = useRef(0);
   const busyRef = useRef(false);
+  const enrichAbortRef = useRef<AbortController | null>(null);
+  const healthChecksInFlight = useRef(new Set<PublicMetadataProviderKind>());
   const viewContainer = useRef<HTMLDivElement>(null);
   const prevView = useRef(view);
 
@@ -697,6 +718,30 @@ export function App() {
     setStatusMsg('Updated qualification rule.');
   };
 
+  const handleCheckInstanceHealth = async (provider: PublicMetadataProviderKind, url?: string) => {
+    if (healthChecksInFlight.current.has(provider)) return;
+    const key = url === undefined ? 'public' : metadataInstanceHealthKey(provider, url);
+    healthChecksInFlight.current.add(provider);
+    setCheckingHealth((prev) => ({ ...prev, [provider]: key }));
+    try {
+      const results = url === undefined
+        ? await checkPublicMetadataInstancesHealth(provider)
+        : [await checkMetadataInstanceHealth(provider, url)];
+      setInstanceHealth((prev) => {
+        const next = { ...prev };
+        for (const result of results) {
+          next[metadataInstanceHealthKey(provider, result.url)] = result;
+        }
+        return next;
+      });
+    } catch (error) {
+      setStatusMsg(error instanceof Error ? error.message : String(error));
+    } finally {
+      healthChecksInFlight.current.delete(provider);
+      setCheckingHealth((prev) => ({ ...prev, [provider]: undefined }));
+    }
+  };
+
   const handleSaveMetadataProvider = async () => {
     const normalized = normalizeMetadataProviderConfig(metadataDraft, { defaultYouTubeJsMode: 'proxy' });
     const nextState: TrackerState = {
@@ -714,19 +759,47 @@ export function App() {
   };
 
   const handleEnrichMetadata = async (videoIds?: string[]) => {
-    const res = await enrichLibraryMetadata(state, activeMetadataConfig, {
-      videoIds,
-      makeOp,
-    });
-    if (res.ops.length > 0) {
-      await persistOps([...ops, ...res.ops], res.state);
+    const controller = new AbortController();
+    enrichAbortRef.current = controller;
+    setEnriching(true);
+    const baseOps = ops;
+    let savedOpCount = 0;
+    const totalCount = videoIds?.length ?? videosNeedingMetadata.length;
+    const estimatedMs = estimateMetadataFetchMs(activeMetadataConfig.provider, totalCount);
+    setStatusMsg(
+      `Fetching metadata (${activeMetadataConfig.provider}): 0/${totalCount}${estimatedMs > 0 ? ` (${formatDurationEstimate(estimatedMs)} paced — progress saves automatically)` : ''}…`,
+    );
+    try {
+      const res = await enrichLibraryMetadata(state, activeMetadataConfig, {
+        videoIds,
+        makeOp,
+        signal: controller.signal,
+        onProgress: async (progress) => {
+          setStatusMsg(
+            `Fetching metadata (${activeMetadataConfig.provider}): ${progress.completed}/${progress.total} (${progress.updatedCount} updated${progress.estimatedRemainingMs > 0 ? `, ${formatDurationEstimate(progress.estimatedRemainingMs)} left` : ''})…`,
+          );
+          const changedCount = progress.updatedCount + progress.unavailableCount;
+          if (changedCount - savedOpCount >= 10) {
+            await persistOps([...baseOps, ...progress.ops], progress.state);
+            savedOpCount = changedCount;
+          }
+        },
+      });
+      if (res.ops.length > savedOpCount) {
+        await persistOps([...baseOps, ...res.ops], res.state);
+      }
+      const parts = [
+        res.cancelled ? 'Cancelled' : null,
+        `Updated ${res.updatedVideoIds.length}`,
+        res.unavailableVideoIds.length > 0 ? `${res.unavailableVideoIds.length} unavailable` : null,
+        res.remainingCount > 0 ? `${res.remainingCount} remaining` : null,
+        res.errors.length > 0 ? `${res.errors.length} error(s): ${res.errors[0]!.message}` : null,
+      ].filter(Boolean);
+      setStatusMsg(`Metadata (${res.provider}): ${parts.join(' · ')}.`);
+    } finally {
+      enrichAbortRef.current = null;
+      setEnriching(false);
     }
-    const parts = [
-      `Updated ${res.updatedVideoIds.length}`,
-      res.unavailableVideoIds.length > 0 ? `${res.unavailableVideoIds.length} unavailable` : null,
-      res.errors.length > 0 ? `${res.errors.length} error(s): ${res.errors[0]!.message}` : null,
-    ].filter(Boolean);
-    setStatusMsg(`Metadata (${res.provider}): ${parts.join(' · ')}.`);
   };
 
   const handleConfirmBulkResolution = async () => {
@@ -892,7 +965,14 @@ export function App() {
         </div>
       </header>
       <main className="shell">
-        <div role="status" className="feedback">{statusMsg || (!loaded ? 'Opening tracker data…' : '')}</div>
+        <div role="status" className="feedback">
+          {(statusMsg || !loaded) && <span>{statusMsg || 'Opening tracker data…'}</span>}
+          {enriching && (
+            <button type="button" onClick={() => enrichAbortRef.current?.abort()}>
+              Cancel fetch
+            </button>
+          )}
+        </div>
         {state.notifications.length > 0 && (
           <div role="alert" className="notice">
             <strong>Vault notifications</strong>
@@ -1785,41 +1865,107 @@ export function App() {
                     </div>
                   )}
 
-                  {metadataDraft.provider === 'piped' && (
-                    <div className="setting">
-                      <label htmlFor="piped-instance">Piped API instance URL</label>
-                      <input
-                        id="piped-instance"
-                        className="full-width"
-                        value={metadataDraft.piped.instanceUrl}
-                        onChange={(e) =>
-                          setMetadataDraft({
-                            ...metadataDraft,
-                            piped: { instanceUrl: e.target.value },
-                          })
-                        }
-                        placeholder="https://pipedapi.kavin.rocks"
-                      />
-                    </div>
-                  )}
+                  {(metadataDraft.provider === 'piped' || metadataDraft.provider === 'invidious') && (() => {
+                    const provider = metadataDraft.provider;
+                    const label = provider === 'piped' ? 'Piped API' : 'Invidious API';
+                    const currentUrl = metadataDraft[provider].instanceUrl;
+                    const setInstanceUrl = (instanceUrl: string) => {
+                      setMetadataDraft({ ...metadataDraft, [provider]: { instanceUrl } });
+                    };
+                    const currentKey = metadataInstanceHealthKey(provider, currentUrl);
+                    const currentHealth = instanceHealth[currentKey];
+                    const checking = checkingHealth[provider];
+                    const checkingCurrent = checking === currentKey;
+                    const checkingList = checking === 'public';
+                    const publicInstances = getPublicMetadataInstances(provider);
 
-                  {metadataDraft.provider === 'invidious' && (
-                    <div className="setting">
-                      <label htmlFor="invidious-instance">Invidious API instance URL</label>
-                      <input
-                        id="invidious-instance"
-                        className="full-width"
-                        value={metadataDraft.invidious.instanceUrl}
-                        onChange={(e) =>
-                          setMetadataDraft({
-                            ...metadataDraft,
-                            invidious: { instanceUrl: e.target.value },
-                          })
-                        }
-                        placeholder="https://inv.nadeko.net"
-                      />
-                    </div>
-                  )}
+                    return (
+                      <div className="setting">
+                        <label htmlFor={`${provider}-instance`}>{label} instance URL</label>
+                        <p className="muted">
+                          Choose a known public endpoint below or enter your own self-hosted or custom URL.
+                        </p>
+                        <div className="actions">
+                          <input
+                            id={`${provider}-instance`}
+                            className="instance-url-input"
+                            value={currentUrl}
+                            onChange={(e) => setInstanceUrl(e.target.value)}
+                            placeholder={publicInstances[0]?.url}
+                          />
+                          <button
+                            type="button"
+                            disabled={Boolean(checking) || !currentUrl.trim()}
+                            onClick={() => void handleCheckInstanceHealth(provider, currentUrl)}
+                          >
+                            {checkingCurrent ? 'Checking…' : 'Test URL'}
+                          </button>
+                        </div>
+                        {currentHealth && (
+                          <p className="instance-health-inline">
+                            <span
+                              className={`health-badge ${currentHealth.status === 'working' ? 'health-ok' : 'health-fail'}`}
+                            >
+                              {currentHealth.status === 'working'
+                                ? `Working · ${currentHealth.latencyMs}ms`
+                                : `Not working${currentHealth.error ? ` · ${currentHealth.error}` : ''}`}
+                            </span>
+                          </p>
+                        )}
+                        <div className="public-instances">
+                          <div className="section-heading">
+                            <h3>Public {label} instances</h3>
+                            <button
+                              type="button"
+                              disabled={Boolean(checking)}
+                              onClick={() => void handleCheckInstanceHealth(provider)}
+                            >
+                              {checkingList ? 'Checking…' : 'Check health'}
+                            </button>
+                          </div>
+                          <ul className="instance-list">
+                            {publicInstances.map((instance) => {
+                              const key = metadataInstanceHealthKey(provider, instance.url);
+                              const health = instanceHealth[key];
+                              const isSelected = currentKey === key;
+                              return (
+                                <li key={instance.url} className="instance-row">
+                                  <div className="instance-info">
+                                    <strong>{instance.name}</strong>
+                                    {instance.region && <span className="muted"> · {instance.region}</span>}
+                                    <div><code>{instance.url}</code></div>
+                                  </div>
+                                  <div className="actions">
+                                    {checkingList ? (
+                                      <span className="health-badge health-pending">Checking…</span>
+                                    ) : health ? (
+                                      <span
+                                        className={`health-badge ${health.status === 'working' ? 'health-ok' : 'health-fail'}`}
+                                        title={health.error}
+                                      >
+                                        {health.status === 'working'
+                                          ? `Working · ${health.latencyMs}ms`
+                                          : `Not working${health.httpStatus ? ` (${health.httpStatus})` : ''}`}
+                                      </span>
+                                    ) : (
+                                      <span className="health-badge health-pending">Unchecked</span>
+                                    )}
+                                    <button
+                                      type="button"
+                                      disabled={isSelected}
+                                      onClick={() => setInstanceUrl(instance.url)}
+                                    >
+                                      {isSelected ? 'Selected' : 'Use'}
+                                    </button>
+                                  </div>
+                                </li>
+                              );
+                            })}
+                          </ul>
+                        </div>
+                      </div>
+                    );
+                  })()}
 
                   {metadataDraft.provider === 'youtube_js' && (
                     <div className="setting">
@@ -1859,6 +2005,15 @@ export function App() {
                       )}
                     </div>
                   )}
+
+                  {(activeMetadataConfig.provider === 'piped' || activeMetadataConfig.provider === 'invidious') &&
+                    videosNeedingMetadata.length > 1 && (
+                      <p className="muted">
+                        Requests to public {activeMetadataConfig.provider === 'piped' ? 'Piped' : 'Invidious'} instances are paced (~3s apart,{' '}
+                        {formatDurationEstimate(estimateMetadataFetchMs(activeMetadataConfig.provider, videosNeedingMetadata.length))} for{' '}
+                        {videosNeedingMetadata.length} videos) to avoid overloading them. Progress is saved as it goes and you can cancel anytime.
+                      </p>
+                    )}
 
                   <div className="actions">
                     <button className="primary" onClick={() => runWorkspaceAction(handleSaveMetadataProvider)}>

@@ -11,15 +11,62 @@ import type {
   YouTubeJsMode,
 } from './types.ts';
 
+export type PublicMetadataProviderKind = 'piped' | 'invidious';
+
+export interface PublicMetadataInstance {
+  url: string;
+  name: string;
+  region?: string;
+}
+
 export const DEFAULT_PIPED_INSTANCE_URL = 'https://pipedapi.kavin.rocks';
 export const DEFAULT_INVIDIOUS_INSTANCE_URL = 'https://inv.nadeko.net';
+
+// https://github.com/TeamPiped/documentation/blob/main/content/docs/public-instances/index.md
+export const PUBLIC_PIPED_INSTANCES: readonly PublicMetadataInstance[] = [
+  { url: DEFAULT_PIPED_INSTANCE_URL, name: 'kavin.rocks (Official)', region: 'Global' },
+  { url: 'https://pipedapi.ducks.party', name: 'ducks.party', region: 'NL' },
+  { url: 'https://api.piped.private.coffee', name: 'private.coffee', region: 'AT' },
+];
+
+// https://docs.invidious.io/instances/ and https://www.chocolatemoo53.com/faq/
+export const PUBLIC_INVIDIOUS_INSTANCES: readonly PublicMetadataInstance[] = [
+  { url: DEFAULT_INVIDIOUS_INSTANCE_URL, name: 'inv.nadeko.net', region: 'CL' },
+  { url: 'https://yt.chocolatemoo53.com', name: 'yt.chocolatemoo53.com', region: 'US' },
+  { url: 'https://eu.yt.chocolatemoo53.com', name: 'eu.yt.chocolatemoo53.com', region: 'FR' },
+];
+
+export function getPublicMetadataInstances(
+  provider: PublicMetadataProviderKind,
+): readonly PublicMetadataInstance[] {
+  return provider === 'piped' ? PUBLIC_PIPED_INSTANCES : PUBLIC_INVIDIOUS_INSTANCES;
+}
+
 export const DEFAULT_METADATA_PROXY_URL = 'http://127.0.0.1:8787';
 export const YOUTUBE_DATA_API_VIDEOS_URL = 'https://www.googleapis.com/youtube/v3/videos';
 export const METADATA_PROXY_BATCH_SIZE = 100;
+export const PUBLIC_INSTANCE_DEFAULT_CONCURRENCY = 1;
+export const PUBLIC_INSTANCE_DEFAULT_DELAY_MS = 3000;
+export const YOUTUBE_JS_DEFAULT_CONCURRENCY = 2;
+
+export function estimateMetadataFetchMs(
+  provider: MetadataProviderKind,
+  videoCount: number,
+  options?: { requestDelayMs?: number },
+): number {
+  if (videoCount <= 1) return 0;
+  if (provider !== 'piped' && provider !== 'invidious') return 0;
+  const delayMs = resolveNonNegativeMs(options?.requestDelayMs, PUBLIC_INSTANCE_DEFAULT_DELAY_MS);
+  return (videoCount - 1) * delayMs;
+}
 
 const YOUTUBE_VIDEO_ID_RE = /^[a-zA-Z0-9_-]{11}$/;
 const YOUTUBE_API_BATCH_SIZE = 50;
 const DEFAULT_CONCURRENCY = 4;
+const CIRCUIT_BREAKER_CONSECUTIVE_ERRORS = 3;
+const DEFAULT_HEALTH_CHECK_TIMEOUT_MS = 8000;
+const HEALTH_CHECK_VIDEO_ID = 'jNQXAC9IVRw'; // Me at the zoo
+const HARD_STOP_ERROR_RE = /\bbot\b|\bcaptcha\b|LOGIN_REQUIRED|rate.?limit|too many requests|temporarily blocked|\bstatus code 429\b/i;
 
 export type MetadataFetch = (
   input: string | URL,
@@ -27,18 +74,75 @@ export type MetadataFetch = (
     method?: string;
     headers?: Record<string, string>;
     body?: string;
+    signal?: AbortSignal;
+    cache?: 'no-store';
   },
 ) => Promise<Response>;
+
+// React Native declares its own AbortSignal type on RequestInit.
+const defaultMetadataFetch: MetadataFetch = (input, init) => fetch(input, init as RequestInit | undefined);
+
+function readMetadataJson(response: Response): Promise<unknown> {
+  return response.json().catch((error: unknown) => {
+    if (error instanceof SyntaxError) return null;
+    throw error;
+  });
+}
+
+async function fetchMetadataJson(
+  fetchImpl: MetadataFetch,
+  input: string,
+  signal?: AbortSignal,
+  init?: Parameters<MetadataFetch>[1],
+): Promise<{ response: Response; body: unknown } | undefined> {
+  if (signal?.aborted) return;
+  try {
+    const response = await fetchImpl(input, signal ? { ...init, signal } : init);
+    const body = await readMetadataJson(response);
+    if (!signal?.aborted) return { response, body };
+  } catch (error) {
+    if (!signal?.aborted) throw error;
+  }
+}
+
+export type MetadataInstanceHealthStatus = 'working' | 'not_working';
+
+export interface MetadataInstanceHealthResult {
+  provider: PublicMetadataProviderKind;
+  url: string;
+  status: MetadataInstanceHealthStatus;
+  httpStatus?: number;
+  latencyMs: number;
+  error?: string;
+  checkedAt: string;
+}
+
+export interface MetadataHealthCheckOptions {
+  fetchImpl?: MetadataFetch;
+  timeoutMs?: number;
+  concurrency?: number;
+}
+
+export interface MetadataLookupProgress {
+  completed: number;
+  total: number;
+}
 
 export interface MetadataLookupOptions {
   fetchImpl?: MetadataFetch;
   concurrency?: number;
+  requestDelayMs?: number;
+  sleep?: (ms: number, signal?: AbortSignal) => Promise<void>;
+  signal?: AbortSignal;
+  onResult?: (result: MetadataLookupResult, progress: MetadataLookupProgress) => void | Promise<void>;
 }
 
 export interface MetadataLookupResult {
   videoId: string;
   metadata?: VideoMetadataSnapshot;
   error?: string;
+  // A proxy client must stop even when the breaker trips at the end of a batch.
+  stoppedEarly?: true;
 }
 
 export interface MetadataProvider {
@@ -86,6 +190,7 @@ export interface YouTubeJsClientLike {
 
 export type YouTubeJsClientLoader = (options?: {
   fetchImpl?: MetadataFetch;
+  signal?: AbortSignal;
 }) => Promise<YouTubeJsClientLike>;
 
 export function createDefaultMetadataProviderConfig(options?: {
@@ -162,6 +267,23 @@ function normalizeHttpBaseUrl(raw: string | undefined, label: string): string {
   return parsed.href.replace(/\/+$/, '');
 }
 
+export function normalizeMetadataInstanceUrl(provider: PublicMetadataProviderKind, url: string): string {
+  return normalizeHttpBaseUrl(url, provider === 'piped' ? 'Piped instance' : 'Invidious instance');
+}
+
+export function metadataInstanceHealthKey(provider: PublicMetadataProviderKind, url: string): string {
+  try {
+    return `${provider}:${normalizeMetadataInstanceUrl(provider, url)}`;
+  } catch {
+    return `${provider}:${url.trim()}`;
+  }
+}
+
+function metadataVideoUrl(provider: PublicMetadataProviderKind, baseUrl: string, videoId: string): string {
+  const path = provider === 'piped' ? 'streams' : 'api/v1/videos';
+  return `${baseUrl}/${path}/${encodeURIComponent(videoId)}`;
+}
+
 function normalizePositiveDurationSeconds(value: unknown): number | null {
   return typeof value === 'number' && Number.isFinite(value) && value > 0
     ? value
@@ -225,6 +347,174 @@ function isUnavailableResponse(status: number, reason: string): boolean {
   );
 }
 
+const defaultSleep = (ms: number, signal?: AbortSignal): Promise<void> =>
+  new Promise((resolve) => {
+    if (signal?.aborted) {
+      resolve();
+      return;
+    }
+    const onAbort = () => {
+      clearTimeout(timer);
+      resolve();
+    };
+    const timer = setTimeout(() => {
+      signal?.removeEventListener('abort', onAbort);
+      resolve();
+    }, ms);
+    signal?.addEventListener('abort', onAbort, { once: true });
+  });
+
+function isHardStopLookupError(status?: number, reason?: string): boolean {
+  return status === 429 || Boolean(reason && HARD_STOP_ERROR_RE.test(reason));
+}
+
+function readPublicInstanceError(body: unknown): string | undefined {
+  if (!body || typeof body !== 'object' || Array.isArray(body)) return;
+  const record = body as Record<string, unknown>;
+  const messages = [record.message, record.error].filter(
+    (value): value is string => typeof value === 'string' && Boolean(value.trim()),
+  );
+  return (messages.find((message) => isHardStopLookupError(undefined, message)) ?? messages[0])?.trim();
+}
+
+function publicInstanceLabel(provider: PublicMetadataProviderKind): string {
+  return provider === 'piped' ? 'Piped' : 'Invidious';
+}
+
+function publicLookupFailure(
+  provider: PublicMetadataProviderKind,
+  videoId: string,
+  response: Response,
+  body: unknown,
+  fetchedAt: string,
+): { result: MetadataLookupResult; hardStop?: boolean } | undefined {
+  const error = readPublicInstanceError(body);
+  if (response.ok && !error && body && typeof body === 'object' && !Array.isArray(body)) return;
+  const label = publicInstanceLabel(provider);
+  const reason = error ?? (response.ok ? `Invalid ${label} API response` : `HTTP ${response.status}`);
+  const hardStop = isHardStopLookupError(response.status, reason);
+  if (!hardStop && !response.ok && isUnavailableResponse(response.status, reason)) {
+    return { result: unavailableResult(videoId, classifyAvailabilityFromReason(reason), provider, fetchedAt) };
+  }
+  return { result: { videoId, error: `${label} error: ${reason}` }, hardStop };
+}
+
+function publicLookupResult(
+  provider: PublicMetadataProviderKind,
+  videoId: string,
+  metadata: VideoMetadataSnapshot,
+  isLive: boolean | undefined,
+): { result: MetadataLookupResult } {
+  if (
+    isLive === true || metadata.title || metadata.channelId || metadata.channelTitle ||
+    metadata.durationSeconds || metadata.audioLanguage || metadata.publishedAt
+  ) {
+    return { result: { videoId, metadata } };
+  }
+  return { result: { videoId, error: `Invalid ${publicInstanceLabel(provider)} API response` } };
+}
+
+function resolvePositiveInt(value: number | undefined, fallback: number): number {
+  return typeof value === 'number' && Number.isFinite(value) && value >= 1
+    ? Math.floor(value)
+    : fallback;
+}
+
+function resolveNonNegativeMs(value: number | undefined, fallback: number): number {
+  return typeof value === 'number' && Number.isFinite(value) && value >= 0
+    ? value
+    : fallback;
+}
+
+async function runPacedLookups(
+  videoIds: string[],
+  options: {
+    concurrency: number;
+    requestDelayMs: number;
+    sleep: (ms: number, signal?: AbortSignal) => Promise<void>;
+    signal?: AbortSignal;
+    onResult?: (result: MetadataLookupResult, progress: MetadataLookupProgress) => void | Promise<void>;
+  },
+  worker: (videoId: string) => Promise<{ result: MetadataLookupResult; hardStop?: boolean } | undefined>,
+): Promise<MetadataLookupResult[]> {
+  if (videoIds.length === 0 || options.signal?.aborted) return [];
+  const limit = Math.max(1, Math.min(options.concurrency, videoIds.length));
+  const results: Array<MetadataLookupResult | undefined> = new Array(videoIds.length);
+  let cursor = 0;
+  let startedCount = 0;
+  let completedCount = 0;
+  let consecutiveErrors = 0;
+  let stopped = false;
+  let triggerIndex = -1;
+  let paceGate = Promise.resolve();
+  let resultGate = Promise.resolve();
+  const onResult = options.onResult;
+
+  const waitForPaceSlot = async (): Promise<boolean> => {
+    const slot = paceGate.then(async () => {
+      if (stopped || options.signal?.aborted) return false;
+      const isFirst = startedCount === 0;
+      startedCount += 1;
+      if (!isFirst && options.requestDelayMs > 0) {
+        await options.sleep(options.requestDelayMs, options.signal);
+      }
+      return !stopped && !options.signal?.aborted;
+    });
+    paceGate = slot.then(() => undefined, () => undefined);
+    return slot;
+  };
+
+  async function next() {
+    while (!stopped && !options.signal?.aborted) {
+      const idx = cursor++;
+      if (idx >= videoIds.length) return;
+      if (!(await waitForPaceSlot())) return;
+      const lookup = await worker(videoIds[idx]!);
+      if (!lookup) return;
+      const { result, hardStop } = lookup;
+      results[idx] = result;
+      completedCount += 1;
+      if (result.error) {
+        consecutiveErrors += 1;
+        if (!stopped && (hardStop || consecutiveErrors >= CIRCUIT_BREAKER_CONSECUTIVE_ERRORS)) {
+          stopped = true;
+          triggerIndex = idx;
+        }
+      } else {
+        consecutiveErrors = 0;
+      }
+      if (onResult) {
+        const progress = { completed: completedCount, total: videoIds.length };
+        resultGate = resultGate.then(() => onResult(result, progress));
+        await resultGate;
+      }
+    }
+  }
+
+  const workers = await Promise.allSettled(Array.from({ length: limit }, async () => {
+    try {
+      await next();
+    } catch (error) {
+      stopped = true;
+      throw error;
+    }
+  }));
+  const failed = workers.find((worker) => worker.status === 'rejected');
+  if (failed) throw failed.reason;
+  const trigger = results[triggerIndex];
+  if (trigger?.error) {
+    const skippedCount = videoIds.length - completedCount;
+    results[triggerIndex] = {
+      ...trigger,
+      error: skippedCount > 0 && !options.signal?.aborted
+        ? `${trigger.error} (stopped remaining ${skippedCount} lookup(s) to avoid overloading the provider)`
+        : trigger.error,
+      stoppedEarly: true,
+    };
+  }
+  return results.filter((item): item is MetadataLookupResult => item !== undefined);
+}
+
 async function runWithConcurrency<T, R>(
   items: T[],
   concurrency: number,
@@ -273,16 +563,19 @@ async function fetchViaMetadataProxy(
   const { valid, invalid } = dedupeVideoIds(videoIds);
   if (valid.length === 0) return unresolvableResults(invalid);
 
-  const fetchImpl: MetadataFetch = options?.fetchImpl ?? ((input, init) => fetch(input, init));
+  const fetchImpl: MetadataFetch = options?.fetchImpl ?? defaultMetadataFetch;
   const results: MetadataLookupResult[] = [];
   for (let i = 0; i < valid.length; i += METADATA_PROXY_BATCH_SIZE) {
+    if (options?.signal?.aborted) break;
     const batch = valid.slice(i, i + METADATA_PROXY_BATCH_SIZE);
-    const response = await fetchImpl(`${baseUrl}/api/metadata/lookup`, {
+    const fetched = await fetchMetadataJson(fetchImpl, `${baseUrl}/api/metadata/lookup`, options?.signal, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ provider, videoIds: batch }),
     });
-    const body = (await response.json().catch(() => null)) as {
+    if (!fetched) break;
+    const { response } = fetched;
+    const body = fetched.body as {
       results?: MetadataLookupResult[];
       error?: string;
     } | null;
@@ -290,10 +583,11 @@ async function fetchViaMetadataProxy(
       const detail = body?.error ?? `HTTP ${response.status}`;
       throw new Error(`Metadata proxy (${provider}) failed: ${detail}`);
     }
-    if (!Array.isArray(body?.results) || body.results.length !== batch.length) {
+    if (!Array.isArray(body?.results) || body.results.length === 0 || body.results.length > batch.length) {
       throw new Error('Metadata proxy returned an invalid response.');
     }
     const pendingIds = new Set(batch);
+    let stoppedEarly = false;
     for (const result of body.results) {
       if (!result || !pendingIds.delete(result.videoId)) {
         throw new Error('Metadata proxy returned an invalid result.');
@@ -301,11 +595,22 @@ async function fetchViaMetadataProxy(
       const validPayload = result.error === undefined
         ? isValidProxyMetadata(result.metadata, provider)
         : typeof result.error === 'string' && result.error.length > 0 && result.metadata === undefined;
-      if (!validPayload) {
+      if (!validPayload || (result.stoppedEarly !== undefined && (
+        result.stoppedEarly !== true || !result.error || stoppedEarly || provider !== 'youtube_js'
+      ))) {
         throw new Error('Metadata proxy returned an invalid result.');
       }
-      results.push(result);
+      if (result.stoppedEarly) stoppedEarly = true;
     }
+    const incomplete = pendingIds.size > 0;
+    if (incomplete && !stoppedEarly) {
+      throw new Error('Metadata proxy returned an incomplete response.');
+    }
+    for (const result of body.results) {
+      results.push(result);
+      await options?.onResult?.(result, { completed: results.length, total: valid.length });
+    }
+    if (stoppedEarly) break;
   }
   return [...results, ...unresolvableResults(invalid)];
 }
@@ -346,19 +651,22 @@ export function createYouTubeApiMetadataProvider(
         throw new Error('YouTube Data API key is required in API Key mode.');
       }
       const { valid, invalid } = dedupeVideoIds(videoIds);
-      const fetchImpl: MetadataFetch = options?.fetchImpl ?? ((input, init) => fetch(input, init));
+      const fetchImpl: MetadataFetch = options?.fetchImpl ?? defaultMetadataFetch;
       const fetchedAt = new Date().toISOString();
       const results: MetadataLookupResult[] = [];
 
       for (let i = 0; i < valid.length; i += YOUTUBE_API_BATCH_SIZE) {
+        if (options?.signal?.aborted) break;
         const batch = valid.slice(i, i + YOUTUBE_API_BATCH_SIZE);
         const url = new URL(YOUTUBE_DATA_API_VIDEOS_URL);
         url.searchParams.set('part', 'snippet,contentDetails');
         url.searchParams.set('id', batch.join(','));
         url.searchParams.set('key', apiKey);
 
-        const res = await fetchImpl(url.toString());
-        const body = (await res.json().catch(() => null)) as YouTubeDataApiVideosResponse | null;
+        const fetched = await fetchMetadataJson(fetchImpl, url.toString(), options?.signal);
+        if (!fetched) break;
+        const { response: res } = fetched;
+        const body = fetched.body as YouTubeDataApiVideosResponse | null;
         if (!res.ok) {
           const message = body?.error?.message ?? `YouTube Data API HTTP ${res.status}`;
           throw new Error(message);
@@ -378,7 +686,9 @@ export function createYouTubeApiMetadataProvider(
         for (const videoId of batch) {
           const item = byId.get(videoId);
           if (!item) {
-            results.push(unavailableResult(videoId, 'unavailable', 'youtube_api', fetchedAt));
+            const resItem = unavailableResult(videoId, 'unavailable', 'youtube_api', fetchedAt);
+            results.push(resItem);
+            await options?.onResult?.(resItem, { completed: results.length, total: valid.length });
             continue;
           }
           const broadcast = item.snippet?.liveBroadcastContent;
@@ -389,7 +699,7 @@ export function createYouTubeApiMetadataProvider(
           const fallbackLang = normalizeLanguageCode(item.snippet?.defaultLanguage);
           const audioLanguage = defaultAudioLang ?? fallbackLang;
 
-          results.push({
+          const resItem: MetadataLookupResult = {
             videoId,
             metadata: {
               title: item.snippet?.title?.trim() || undefined,
@@ -404,7 +714,9 @@ export function createYouTubeApiMetadataProvider(
               metadataSource: 'youtube_api',
               fetchedAt,
             },
-          });
+          };
+          results.push(resItem);
+          await options?.onResult?.(resItem, { completed: results.length, total: valid.length });
         }
       }
 
@@ -426,8 +738,6 @@ interface PipedStreamResponse {
     audioTrackLocale?: string | null;
     audioTrackType?: string | null;
   }>;
-  error?: string;
-  message?: string;
 }
 
 function extractPipedAudioLanguage(streams?: PipedStreamResponse['audioStreams']): {
@@ -462,39 +772,41 @@ export function createPipedMetadataProvider(
     kind: 'piped',
     label: 'Piped API',
     async fetchVideos(videoIds, options) {
-      const baseUrl = normalizeHttpBaseUrl(config.instanceUrl, 'Piped instance');
+      const baseUrl = normalizeMetadataInstanceUrl('piped', config.instanceUrl);
       const { valid, invalid } = dedupeVideoIds(videoIds);
-      const fetchImpl: MetadataFetch = options?.fetchImpl ?? ((input, init) => fetch(input, init));
-      const concurrency = options?.concurrency ?? DEFAULT_CONCURRENCY;
+      const fetchImpl: MetadataFetch = options?.fetchImpl ?? defaultMetadataFetch;
+      const concurrency = resolvePositiveInt(options?.concurrency, PUBLIC_INSTANCE_DEFAULT_CONCURRENCY);
+      const requestDelayMs = resolveNonNegativeMs(options?.requestDelayMs, PUBLIC_INSTANCE_DEFAULT_DELAY_MS);
+      const sleep = options?.sleep ?? defaultSleep;
       const fetchedAt = new Date().toISOString();
 
-      const results = await runWithConcurrency(valid, concurrency, async (videoId): Promise<MetadataLookupResult> => {
-        try {
-          const res = await fetchImpl(`${baseUrl}/streams/${encodeURIComponent(videoId)}`);
-          const body = (await res.json().catch(() => null)) as PipedStreamResponse | null;
-          if (!res.ok) {
-            const reason = body?.message ?? body?.error ?? `HTTP ${res.status}`;
-            if (isUnavailableResponse(res.status, reason)) {
-              return unavailableResult(videoId, classifyAvailabilityFromReason(reason), 'piped', fetchedAt);
-            }
-            return { videoId, error: `Piped error: ${reason}` };
-          }
-          if (!body || body.error) {
-            return { videoId, error: `Piped error: ${body?.message ?? body?.error ?? 'Empty response'}` };
-          }
-          const durationSeconds = body.livestream ? null : normalizePositiveDurationSeconds(body.duration);
-          const channelId = body.uploaderUrl
-            ? extractYouTubeChannelId(
-                /^https?:\/\//i.test(body.uploaderUrl)
-                  ? body.uploaderUrl
-                  : `https://www.youtube.com${body.uploaderUrl.startsWith('/') ? '' : '/'}${body.uploaderUrl}`,
-              ) ?? undefined
-            : undefined;
-          const { audioLanguage, languageUncertain } = extractPipedAudioLanguage(body.audioStreams);
+      const results = await runPacedLookups(
+        valid,
+        {
+          concurrency,
+          requestDelayMs,
+          sleep,
+          signal: options?.signal,
+          onResult: options?.onResult,
+        },
+        async (videoId) => {
+          try {
+            const fetched = await fetchMetadataJson(fetchImpl, metadataVideoUrl('piped', baseUrl, videoId), options?.signal);
+            if (!fetched) return;
+            const failure = publicLookupFailure('piped', videoId, fetched.response, fetched.body, fetchedAt);
+            if (failure) return failure;
+            const body = fetched.body as PipedStreamResponse;
+            const durationSeconds = body.livestream ? null : normalizePositiveDurationSeconds(body.duration);
+            const channelId = body.uploaderUrl
+              ? extractYouTubeChannelId(
+                  /^https?:\/\//i.test(body.uploaderUrl)
+                    ? body.uploaderUrl
+                    : `https://www.youtube.com${body.uploaderUrl.startsWith('/') ? '' : '/'}${body.uploaderUrl}`,
+                ) ?? undefined
+              : undefined;
+            const { audioLanguage, languageUncertain } = extractPipedAudioLanguage(body.audioStreams);
 
-          return {
-            videoId,
-            metadata: {
+            return publicLookupResult('piped', videoId, {
               title: body.title?.trim() || undefined,
               channelId,
               channelTitle: body.uploader?.trim() || undefined,
@@ -503,15 +815,15 @@ export function createPipedMetadataProvider(
               audioLanguage,
               languageUncertain,
               availability: 'available',
-              publishedAt: body.uploadDate,
+              publishedAt: typeof body.uploadDate === 'string' ? body.uploadDate : undefined,
               metadataSource: 'piped',
               fetchedAt,
-            },
-          };
-        } catch (err) {
-          return { videoId, error: `Piped request failed: ${(err as Error).message}` };
-        }
-      });
+            }, body.livestream);
+          } catch (err) {
+            return { result: { videoId, error: `Piped request failed: ${(err as Error).message}` } };
+          }
+        },
+      );
 
       return [...results, ...unresolvableResults(invalid)];
     },
@@ -533,7 +845,6 @@ interface InvidiousVideoResponse {
       audioIsDefault?: boolean;
     };
   }>;
-  error?: string;
 }
 
 function extractInvidiousAudioLanguage(formats?: InvidiousVideoResponse['adaptiveFormats']): {
@@ -567,36 +878,38 @@ export function createInvidiousMetadataProvider(
     kind: 'invidious',
     label: 'Invidious API',
     async fetchVideos(videoIds, options) {
-      const baseUrl = normalizeHttpBaseUrl(config.instanceUrl, 'Invidious instance');
+      const baseUrl = normalizeMetadataInstanceUrl('invidious', config.instanceUrl);
       const { valid, invalid } = dedupeVideoIds(videoIds);
-      const fetchImpl: MetadataFetch = options?.fetchImpl ?? ((input, init) => fetch(input, init));
-      const concurrency = options?.concurrency ?? DEFAULT_CONCURRENCY;
+      const fetchImpl: MetadataFetch = options?.fetchImpl ?? defaultMetadataFetch;
+      const concurrency = resolvePositiveInt(options?.concurrency, PUBLIC_INSTANCE_DEFAULT_CONCURRENCY);
+      const requestDelayMs = resolveNonNegativeMs(options?.requestDelayMs, PUBLIC_INSTANCE_DEFAULT_DELAY_MS);
+      const sleep = options?.sleep ?? defaultSleep;
       const fetchedAt = new Date().toISOString();
 
-      const results = await runWithConcurrency(valid, concurrency, async (videoId): Promise<MetadataLookupResult> => {
-        try {
-          const res = await fetchImpl(`${baseUrl}/api/v1/videos/${encodeURIComponent(videoId)}`);
-          const body = (await res.json().catch(() => null)) as InvidiousVideoResponse | null;
-          if (!res.ok) {
-            const reason = body?.error ?? `HTTP ${res.status}`;
-            if (isUnavailableResponse(res.status, reason)) {
-              return unavailableResult(videoId, classifyAvailabilityFromReason(reason), 'invidious', fetchedAt);
-            }
-            return { videoId, error: `Invidious error: ${reason}` };
-          }
-          if (!body || body.error) {
-            return { videoId, error: `Invidious error: ${body?.error ?? 'Empty response'}` };
-          }
-          const durationSeconds = body.liveNow ? null : normalizePositiveDurationSeconds(body.lengthSeconds);
-          const publishedAt =
-            typeof body.published === 'number' && Number.isFinite(body.published) && body.published > 0
-              ? new Date(body.published * 1000).toISOString()
-              : undefined;
-          const { audioLanguage, languageUncertain } = extractInvidiousAudioLanguage(body.adaptiveFormats);
+      const results = await runPacedLookups(
+        valid,
+        {
+          concurrency,
+          requestDelayMs,
+          sleep,
+          signal: options?.signal,
+          onResult: options?.onResult,
+        },
+        async (videoId) => {
+          try {
+            const fetched = await fetchMetadataJson(fetchImpl, metadataVideoUrl('invidious', baseUrl, videoId), options?.signal);
+            if (!fetched) return;
+            const failure = publicLookupFailure('invidious', videoId, fetched.response, fetched.body, fetchedAt);
+            if (failure) return failure;
+            const body = fetched.body as InvidiousVideoResponse;
+            const durationSeconds = body.liveNow ? null : normalizePositiveDurationSeconds(body.lengthSeconds);
+            const publishedAt =
+              typeof body.published === 'number' && Number.isFinite(body.published) && body.published > 0
+                ? new Date(body.published * 1000).toISOString()
+                : undefined;
+            const { audioLanguage, languageUncertain } = extractInvidiousAudioLanguage(body.adaptiveFormats);
 
-          return {
-            videoId,
-            metadata: {
+            return publicLookupResult('invidious', videoId, {
               title: body.title?.trim() || undefined,
               channelId: body.authorId?.trim() || undefined,
               channelTitle: body.author?.trim() || undefined,
@@ -608,16 +921,115 @@ export function createInvidiousMetadataProvider(
               publishedAt,
               metadataSource: 'invidious',
               fetchedAt,
-            },
-          };
-        } catch (err) {
-          return { videoId, error: `Invidious request failed: ${(err as Error).message}` };
-        }
-      });
+            }, body.liveNow);
+          } catch (err) {
+            return { result: { videoId, error: `Invidious request failed: ${(err as Error).message}` } };
+          }
+        },
+      );
 
       return [...results, ...unresolvableResults(invalid)];
     },
   };
+}
+
+// --- Public Instance Health Checks ---
+
+async function probeMetadataInstance(
+  provider: PublicMetadataProviderKind,
+  baseUrl: string,
+  fetchImpl: MetadataFetch,
+  signal: AbortSignal | undefined,
+): Promise<Pick<MetadataInstanceHealthResult, 'status' | 'httpStatus' | 'error'>> {
+  const response = await fetchImpl(metadataVideoUrl(provider, baseUrl, HEALTH_CHECK_VIDEO_ID), {
+    headers: { Accept: 'application/json' },
+    cache: 'no-store',
+    signal,
+  });
+  const body = await readMetadataJson(response);
+  const record = body && typeof body === 'object' && !Array.isArray(body)
+    ? body as Record<string, unknown>
+    : undefined;
+  const error = readPublicInstanceError(record);
+  const httpStatus = response.status;
+  if (!response.ok || error) {
+    return { status: 'not_working', httpStatus, error: error ?? `HTTP ${httpStatus}` };
+  }
+  const duration = provider === 'piped' ? record?.duration : record?.lengthSeconds;
+  if (typeof record?.title !== 'string' || !record.title.trim() || !normalizePositiveDurationSeconds(duration)) {
+    const label = publicInstanceLabel(provider);
+    return { status: 'not_working', httpStatus, error: `Invalid ${label} API response` };
+  }
+  return { status: 'working', httpStatus };
+}
+
+export async function checkMetadataInstanceHealth(
+  provider: PublicMetadataProviderKind,
+  instanceUrl: string,
+  options?: MetadataHealthCheckOptions,
+): Promise<MetadataInstanceHealthResult> {
+  const checkedAt = new Date().toISOString();
+  let baseUrl: string;
+  try {
+    baseUrl = normalizeMetadataInstanceUrl(provider, instanceUrl);
+  } catch (err) {
+    return {
+      provider,
+      url: instanceUrl.trim(),
+      status: 'not_working',
+      latencyMs: 0,
+      error: (err as Error).message,
+      checkedAt,
+    };
+  }
+
+  const fetchImpl: MetadataFetch = options?.fetchImpl ?? defaultMetadataFetch;
+  const timeoutMs = options?.timeoutMs ?? DEFAULT_HEALTH_CHECK_TIMEOUT_MS;
+  const controller = timeoutMs > 0 && typeof AbortController !== 'undefined' ? new AbortController() : undefined;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const startedAt = Date.now();
+
+  try {
+    const probe = probeMetadataInstance(provider, baseUrl, fetchImpl, controller?.signal);
+    const result = timeoutMs > 0 ? await Promise.race([
+      probe,
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(() => {
+          reject(new Error(`Timed out after ${timeoutMs}ms`));
+          controller?.abort();
+        }, timeoutMs);
+      }),
+    ]) : await probe;
+    return {
+      ...result,
+      provider,
+      url: baseUrl,
+      latencyMs: Math.max(0, Date.now() - startedAt),
+      checkedAt,
+    };
+  } catch (err) {
+    return {
+      provider,
+      url: baseUrl,
+      status: 'not_working',
+      latencyMs: Math.max(0, Date.now() - startedAt),
+      error: err instanceof Error ? err.message : String(err ?? 'Request failed'),
+      checkedAt,
+    };
+  } finally {
+    if (timer !== undefined) clearTimeout(timer);
+  }
+}
+
+export async function checkPublicMetadataInstancesHealth(
+  provider: PublicMetadataProviderKind,
+  options?: MetadataHealthCheckOptions & { instances?: readonly PublicMetadataInstance[] },
+): Promise<MetadataInstanceHealthResult[]> {
+  const instances = options?.instances ?? getPublicMetadataInstances(provider);
+  const concurrency = resolvePositiveInt(options?.concurrency, DEFAULT_CONCURRENCY);
+  return runWithConcurrency([...instances], concurrency, (instance) =>
+    checkMetadataInstanceHealth(provider, instance.url, options),
+  );
 }
 
 // --- 4. YouTube.js (InnerTube) Provider ---
@@ -649,17 +1061,21 @@ function extractYouTubeJsAudioLanguage(formats?: YouTubeJsFormatLike[]): {
 
 async function defaultLoadYouTubeJsClient(options?: {
   fetchImpl?: MetadataFetch;
+  signal?: AbortSignal;
 }): Promise<YouTubeJsClientLike> {
   const { Innertube, Utils } = await import('youtubei.js');
-  const fetchImpl = options?.fetchImpl;
+  const { fetchImpl, signal } = options ?? {};
   const fetchMetadata = async (input: string | URL | Request, init?: RequestInit) => {
-    if (!fetchImpl) return fetch(input, { ...init, credentials: 'omit' });
+    if (!fetchImpl) {
+      return fetch(input, { ...init, ...(signal ? { signal } : {}), credentials: 'omit' } as RequestInit);
+    }
     const request = input instanceof Request ? new Request(input, init) : new Request(String(input), init);
     const body = await request.text();
     return fetchImpl(request.url, {
       method: request.method,
       headers: Object.fromEntries(request.headers),
       body: body || undefined,
+      signal,
     });
   };
   const client = await Innertube.create({
@@ -694,60 +1110,88 @@ export function createYouTubeJsMetadataProvider(
         return fetchViaMetadataProxy(config.proxyUrl, 'youtube_js', videoIds, options);
       }
       const { valid, invalid } = dedupeVideoIds(videoIds);
-      if (valid.length === 0) return unresolvableResults(invalid);
+      if (valid.length === 0 || options?.signal?.aborted) return unresolvableResults(invalid);
 
       const loadClient = deps?.loadClient ?? defaultLoadYouTubeJsClient;
-      const client = await loadClient({ fetchImpl: options?.fetchImpl });
-      const concurrency = options?.concurrency ?? DEFAULT_CONCURRENCY;
+      const client = await loadClient({ fetchImpl: options?.fetchImpl, signal: options?.signal }).catch((error: unknown) => {
+        if (!options?.signal?.aborted) throw error;
+      });
+      if (!client) return unresolvableResults(invalid);
+      const concurrency = resolvePositiveInt(options?.concurrency, YOUTUBE_JS_DEFAULT_CONCURRENCY);
+      const requestDelayMs = resolveNonNegativeMs(options?.requestDelayMs, 0);
+      const sleep = options?.sleep ?? defaultSleep;
       const fetchedAt = new Date().toISOString();
 
-      const results = await runWithConcurrency(valid, concurrency, async (videoId): Promise<MetadataLookupResult> => {
-        try {
-          const info = await client.getBasicInfo(videoId);
-          const status = info.playability_status?.status;
-          const reason = info.playability_status?.reason || status;
-          const awaitingLivestream = status === 'LIVE_STREAM_OFFLINE';
-          if (status && status !== 'OK' && !awaitingLivestream) {
-            const availability = classifyAvailabilityFromReason(reason);
-            if (
-              /\bbot\b|\bcaptcha\b/i.test(reason ?? '') ||
-              (status === 'LOGIN_REQUIRED' && availability === 'unavailable')
-            ) {
-              return { videoId, error: `YouTube.js lookup failed: ${reason}` };
+      const results = await runPacedLookups(
+        valid,
+        {
+          concurrency,
+          requestDelayMs,
+          sleep,
+          signal: options?.signal,
+          onResult: options?.onResult,
+        },
+        async (videoId) => {
+          try {
+            const info = await client.getBasicInfo(videoId);
+            if (options?.signal?.aborted) return;
+            const status = info.playability_status?.status;
+            const reason = info.playability_status?.reason || status;
+            const awaitingLivestream = status === 'LIVE_STREAM_OFFLINE';
+            if (status && status !== 'OK' && !awaitingLivestream) {
+              const availability = classifyAvailabilityFromReason(reason);
+              if (
+                /\bbot\b|\bcaptcha\b/i.test(reason ?? '') ||
+                (status === 'LOGIN_REQUIRED' && availability === 'unavailable')
+              ) {
+                return {
+                  result: { videoId, error: `YouTube.js lookup failed: ${reason}` },
+                  hardStop: isHardStopLookupError(undefined, reason) || status === 'LOGIN_REQUIRED',
+                };
+              }
+              return {
+                result: unavailableResult(
+                  videoId,
+                  availability,
+                  'youtube_js',
+                  fetchedAt,
+                ),
+              };
             }
-            return unavailableResult(
-              videoId,
-              availability,
-              'youtube_js',
-              fetchedAt,
+            const basic = info.basic_info;
+            const durationSeconds = awaitingLivestream || basic?.is_live || basic?.is_upcoming
+              ? null
+              : normalizePositiveDurationSeconds(basic?.duration);
+            const { audioLanguage, languageUncertain } = extractYouTubeJsAudioLanguage(
+              info.streaming_data?.adaptive_formats,
             );
+            return {
+              result: {
+                videoId,
+                metadata: {
+                  title: basic?.title?.trim() || undefined,
+                  channelId: basic?.channel_id?.trim() || undefined,
+                  channelTitle: basic?.author?.trim() || undefined,
+                  durationSeconds,
+                  durationSource: durationSeconds ? 'youtube_js' : 'unknown',
+                  audioLanguage,
+                  languageUncertain,
+                  availability: 'available',
+                  metadataSource: 'youtube_js',
+                  fetchedAt,
+                },
+              },
+            };
+          } catch (err) {
+            if (options?.signal?.aborted) return;
+            const reason = err instanceof Error ? err.message : String(err);
+            return {
+              result: { videoId, error: `YouTube.js request failed: ${reason}` },
+              hardStop: isHardStopLookupError(undefined, reason),
+            };
           }
-          const basic = info.basic_info;
-          const durationSeconds = awaitingLivestream || basic?.is_live || basic?.is_upcoming
-            ? null
-            : normalizePositiveDurationSeconds(basic?.duration);
-          const { audioLanguage, languageUncertain } = extractYouTubeJsAudioLanguage(
-            info.streaming_data?.adaptive_formats,
-          );
-          return {
-            videoId,
-            metadata: {
-              title: basic?.title?.trim() || undefined,
-              channelId: basic?.channel_id?.trim() || undefined,
-              channelTitle: basic?.author?.trim() || undefined,
-              durationSeconds,
-              durationSource: durationSeconds ? 'youtube_js' : 'unknown',
-              audioLanguage,
-              languageUncertain,
-              availability: 'available',
-              metadataSource: 'youtube_js',
-              fetchedAt,
-            },
-          };
-        } catch (err) {
-          return { videoId, error: `YouTube.js request failed: ${(err as Error).message}` };
-        }
-      });
+        },
+      );
 
       return [...results, ...unresolvableResults(invalid)];
     },
@@ -875,6 +1319,17 @@ export function applyMetadataEnrichment(
   };
 }
 
+export interface MetadataEnrichmentProgress {
+  completed: number;
+  total: number;
+  updatedCount: number;
+  unavailableCount: number;
+  errorCount: number;
+  estimatedRemainingMs: number;
+  state: TrackerState;
+  ops: OpEnvelope[];
+}
+
 export async function enrichLibraryMetadata(
   state: TrackerState,
   config: MetadataProviderConfig,
@@ -883,8 +1338,15 @@ export async function enrichLibraryMetadata(
     makeOp?: (payload: OpPayload) => OpEnvelope;
     lookupOptions?: MetadataLookupOptions;
     loadYouTubeJsClient?: YouTubeJsClientLoader;
+    signal?: AbortSignal;
+    onProgress?: (progress: MetadataEnrichmentProgress) => void | Promise<void>;
   },
-): Promise<MetadataEnrichmentSummary & { ops: OpEnvelope[]; provider: MetadataProviderKind }> {
+): Promise<MetadataEnrichmentSummary & {
+  ops: OpEnvelope[];
+  provider: MetadataProviderKind;
+  remainingCount: number;
+  cancelled: boolean;
+}> {
   const provider = createMetadataProvider(config, {
     loadYouTubeJsClient: options?.loadYouTubeJsClient,
   });
@@ -901,16 +1363,86 @@ export async function enrichLibraryMetadata(
       unavailableVideoIds: [],
       errors: [],
       provider: provider.kind,
+      remainingCount: 0,
+      cancelled: false,
     };
   }
 
-  const lookupResults = await provider.fetchVideos(targetIds, options?.lookupOptions);
+  const signal = options?.signal ?? options?.lookupOptions?.signal;
+  const userOnResult = options?.lookupOptions?.onResult;
+  const onProgress = options?.onProgress;
+  const makeOp = options?.makeOp;
+  const metadataEntries: Array<[string, VideoMetadataSnapshot]> = [];
+  const incrementalOps: OpEnvelope[] = [];
+  const emittedOpIds = new Set<string>();
+  let updatedCount = 0;
+  let unavailableCount = 0;
+  let errorCount = 0;
+
+  const lookupResults = await provider.fetchVideos(targetIds, {
+    ...options?.lookupOptions,
+    signal,
+    onResult: async (result, progress) => {
+      await userOnResult?.(result, progress);
+      if (makeOp && !result.error && result.metadata) {
+        emittedOpIds.add(result.videoId);
+        incrementalOps.push(makeOp({
+          type: 'enrich_video_metadata',
+          videoId: result.videoId,
+          metadata: result.metadata,
+        }));
+      }
+      if (onProgress) {
+        if (result.error) {
+          errorCount += 1;
+        } else if (result.metadata) {
+          const metadata = mergeVideoMetadataSnapshot(
+            state.videoMetadata?.[result.videoId], result.metadata, result.videoId,
+          );
+          metadataEntries.push([result.videoId, metadata]);
+          if (metadata.availability && metadata.availability !== 'available') unavailableCount += 1;
+          else updatedCount += 1;
+        }
+        const remaining = Math.max(0, progress.total - progress.completed);
+        const estimatedRemainingMs = estimateMetadataFetchMs(
+          provider.kind,
+          remaining + 1,
+          { requestDelayMs: options?.lookupOptions?.requestDelayMs },
+        );
+        const metadataCount = metadataEntries.length;
+        const opCount = incrementalOps.length;
+        await onProgress({
+          completed: progress.completed,
+          total: progress.total,
+          updatedCount,
+          unavailableCount,
+          errorCount,
+          estimatedRemainingMs,
+          // Display-only updates avoid copying checkpoint data.
+          get state() {
+            if (metadataCount === 0) return state;
+            return {
+              ...state,
+              videoMetadata: {
+                ...state.videoMetadata,
+                ...Object.fromEntries(metadataEntries.slice(0, metadataCount)),
+              },
+            };
+          },
+          get ops() {
+            return incrementalOps.slice(0, opCount);
+          },
+        });
+      }
+    },
+  });
+
   const applied = applyMetadataEnrichment(state, lookupResults);
-  const ops: OpEnvelope[] = [];
-  if (options?.makeOp) {
+  const ops: OpEnvelope[] = [...incrementalOps];
+  if (makeOp) {
     for (const res of lookupResults) {
-      if (res.error || !res.metadata) continue;
-      ops.push(options.makeOp({
+      if (res.error || !res.metadata || emittedOpIds.has(res.videoId)) continue;
+      ops.push(makeOp({
         type: 'enrich_video_metadata',
         videoId: res.videoId,
         metadata: res.metadata,
@@ -918,9 +1450,14 @@ export async function enrichLibraryMetadata(
     }
   }
 
+  const processedIds = new Set(lookupResults.map((res) => res.videoId));
+  const remainingCount = targetIds.filter((id) => !processedIds.has(id.trim())).length;
+
   return {
     ...applied,
     ops,
     provider: provider.kind,
+    remainingCount,
+    cancelled: Boolean(signal?.aborted),
   };
 }

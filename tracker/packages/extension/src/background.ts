@@ -18,6 +18,8 @@ import {
 } from '@tracker/core';
 
 const STORAGE_KEY = 'tracker_local_state_v1';
+// Five paced lookups leave room for network latency before Chrome's idle limit.
+const METADATA_CHECKPOINT_SIZE = 5;
 
 export interface ExtensionStateStore {
   load(): Promise<TrackerState>;
@@ -110,16 +112,28 @@ export async function handleExtensionMessage(
     const config = normalizeMetadataProviderConfig(state.settings.metadataProvider, {
       defaultYouTubeJsMode: 'direct',
     });
+    let savedCount = 0;
     const res = await enrichLibraryMetadata(state, config, {
       videoIds: msg.videoIds,
       lookupOptions: { fetchImpl: options?.fetchImpl },
       loadYouTubeJsClient: options?.loadYouTubeJsClient,
+      onProgress: async (progress) => {
+        const changedCount = progress.updatedCount + progress.unavailableCount;
+        if (changedCount - savedCount >= METADATA_CHECKPOINT_SIZE) {
+          await store.save(progress.state);
+          savedCount = changedCount;
+        }
+      },
     });
-    await store.save(res.state);
+    if (res.updatedVideoIds.length + res.unavailableVideoIds.length > savedCount) {
+      await store.save(res.state);
+    }
     return {
       provider: res.provider,
       updatedVideoIds: res.updatedVideoIds,
       unavailableVideoIds: res.unavailableVideoIds,
+      remainingCount: res.remainingCount,
+      cancelled: res.cancelled,
       errors: res.errors,
       totals: computeTotals(res.state),
     };

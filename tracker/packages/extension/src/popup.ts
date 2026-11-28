@@ -1,11 +1,18 @@
 import {
+  checkMetadataInstanceHealth,
+  checkPublicMetadataInstancesHealth,
+  getPublicMetadataInstances,
+  metadataInstanceHealthKey,
+  normalizeMetadataInstanceUrl,
   normalizeMetadataProviderConfig,
   YOUTUBE_DATA_API_VIDEOS_URL,
   type ImportBatchRecord,
   type ImportPreview,
   type LibraryItem,
+  type MetadataInstanceHealthResult,
   type MetadataProviderConfig,
   type MetadataProviderKind,
+  type PublicMetadataProviderKind,
   type TotalsReport,
 } from '@tracker/core';
 import type { ExtensionMessage } from './background.ts';
@@ -28,13 +35,24 @@ let pendingScrape: PageScrape | null = null;
 let activeMetadataConfig = normalizeMetadataProviderConfig();
 let metadataConfig = activeMetadataConfig;
 let missingMetadataCount = 0;
+const instanceHealth: Record<string, MetadataInstanceHealthResult> = {};
 
 const metaProviderEl = document.querySelector<HTMLSelectElement>('#metaProvider')!;
 const metaModeEl = document.querySelector<HTMLSelectElement>('#metaMode')!;
+const metaPresetEl = document.querySelector<HTMLSelectElement>('#metaPreset')!;
 const metaEndpointEl = document.querySelector<HTMLInputElement>('#metaEndpoint')!;
+const metaHealthStatusEl = document.querySelector<HTMLDivElement>('#metaHealthStatus')!;
 const metaApiKeyEl = document.querySelector<HTMLInputElement>('#metaApiKey')!;
+const testMetaUrlBtn = document.querySelector<HTMLButtonElement>('#testMetaUrlBtn')!;
+const checkMetaHealthBtn = document.querySelector<HTMLButtonElement>('#checkMetaHealthBtn')!;
 const saveMetaBtn = document.querySelector<HTMLButtonElement>('#saveMetaBtn')!;
 const enrichMetaBtn = document.querySelector<HTMLButtonElement>('#enrichMetaBtn')!;
+
+const CUSTOM_PRESET_VALUE = '__custom__';
+
+function originPatternForUrl(url: URL): string {
+  return `${url.protocol}//${url.hostname}/*`;
+}
 
 function metadataEndpoint(config: MetadataProviderConfig): string | undefined {
   switch (config.provider) {
@@ -63,16 +81,76 @@ async function requestMetadataHostPermission(config: MetadataProviderConfig) {
   if (url.protocol !== 'https:' && url.protocol !== 'http:') {
     throw new Error('The metadata provider URL must use HTTP or HTTPS.');
   }
-  const granted = await chrome.permissions.request({ origins: [`${url.protocol}//${url.hostname}/*`] });
+  const granted = await chrome.permissions.request({ origins: [originPatternForUrl(url)] });
   if (!granted) throw new Error(`Allow access to ${url.hostname} to fetch video metadata.`);
+}
+
+function renderPublicInstanceControls(provider: PublicMetadataProviderKind, currentUrl: string) {
+  const instances = getPublicMetadataInstances(provider);
+  const currentKey = metadataInstanceHealthKey(provider, currentUrl);
+
+  metaPresetEl.innerHTML = '';
+  let matchedUrl = CUSTOM_PRESET_VALUE;
+  for (const instance of instances) {
+    const key = metadataInstanceHealthKey(provider, instance.url);
+    const health = instanceHealth[key];
+    const healthTag = health
+      ? health.status === 'working'
+        ? ` [Working ${health.latencyMs}ms]`
+        : ' [Not working]'
+      : '';
+    const option = document.createElement('option');
+    option.value = instance.url;
+    option.textContent = `${instance.name}${instance.region ? ` (${instance.region})` : ''}${healthTag}`;
+    metaPresetEl.appendChild(option);
+    if (key === currentKey) matchedUrl = instance.url;
+  }
+
+  const customOption = document.createElement('option');
+  customOption.value = CUSTOM_PRESET_VALUE;
+  customOption.textContent = 'Custom URL…';
+  metaPresetEl.appendChild(customOption);
+  metaPresetEl.value = matchedUrl;
+  metaPresetEl.style.display = 'block';
+
+  metaEndpointEl.placeholder = provider === 'piped' ? 'Piped instance URL' : 'Invidious instance URL';
+  if (document.activeElement !== metaEndpointEl) {
+    metaEndpointEl.value = currentUrl;
+  }
+  metaEndpointEl.style.display = 'block';
+  testMetaUrlBtn.style.display = 'inline-block';
+  checkMetaHealthBtn.style.display = 'inline-block';
+
+  const currentHealth = instanceHealth[currentKey];
+  const checkedPublic = instances
+    .map((inst) => instanceHealth[metadataInstanceHealthKey(provider, inst.url)])
+    .filter((res): res is MetadataInstanceHealthResult => Boolean(res));
+  const summaryParts: string[] = [];
+  if (currentHealth) {
+    summaryParts.push(
+      currentHealth.status === 'working'
+        ? `Selected: Working (${currentHealth.latencyMs}ms)`
+        : `Selected: Not working${currentHealth.error ? ` (${currentHealth.error})` : ''}`,
+    );
+  }
+  if (checkedPublic.length > 0) {
+    const workingCount = checkedPublic.filter((res) => res.status === 'working').length;
+    summaryParts.push(`${workingCount}/${checkedPublic.length} public working`);
+  }
+  metaHealthStatusEl.textContent = summaryParts.join(' · ');
+  metaHealthStatusEl.style.display = summaryParts.length > 0 ? 'block' : 'none';
 }
 
 function renderMetadataControls() {
   const provider = metadataConfig.provider;
   metaProviderEl.value = provider;
   metaModeEl.style.display = 'none';
+  metaPresetEl.style.display = 'none';
   metaEndpointEl.style.display = 'none';
+  metaHealthStatusEl.style.display = 'none';
   metaApiKeyEl.style.display = 'none';
+  testMetaUrlBtn.style.display = 'none';
+  checkMetaHealthBtn.style.display = 'none';
 
   if (provider === 'youtube_api') {
     metaModeEl.innerHTML =
@@ -87,14 +165,8 @@ function renderMetadataControls() {
       metaApiKeyEl.value = metadataConfig.youtubeApi.apiKey ?? '';
       metaApiKeyEl.style.display = 'block';
     }
-  } else if (provider === 'piped') {
-    metaEndpointEl.placeholder = 'Piped instance URL';
-    metaEndpointEl.value = metadataConfig.piped.instanceUrl;
-    metaEndpointEl.style.display = 'block';
-  } else if (provider === 'invidious') {
-    metaEndpointEl.placeholder = 'Invidious instance URL';
-    metaEndpointEl.value = metadataConfig.invidious.instanceUrl;
-    metaEndpointEl.style.display = 'block';
+  } else if (provider === 'piped' || provider === 'invidious') {
+    renderPublicInstanceControls(provider, metadataConfig[provider].instanceUrl);
   } else if (provider === 'youtube_js') {
     metaModeEl.innerHTML =
       '<option value="direct">Direct InnerTube</option><option value="proxy">Server proxy URL</option>';
@@ -217,6 +289,8 @@ async function saveCorrection(message: Extract<ExtensionMessage, { type: 'SET_LA
 async function runPopupAction(action: () => Promise<void>) {
   scanBtn.disabled = true;
   applyBtn.disabled = true;
+  testMetaUrlBtn.disabled = true;
+  checkMetaHealthBtn.disabled = true;
   saveMetaBtn.disabled = true;
   enrichMetaBtn.disabled = true;
   statusEl.textContent = '';
@@ -227,6 +301,8 @@ async function runPopupAction(action: () => Promise<void>) {
   } finally {
     scanBtn.disabled = false;
     applyBtn.disabled = pendingScrape === null;
+    testMetaUrlBtn.disabled = false;
+    checkMetaHealthBtn.disabled = false;
     saveMetaBtn.disabled = false;
     enrichMetaBtn.disabled = activeMetadataConfig.provider === 'none' || missingMetadataCount === 0;
   }
@@ -292,6 +368,20 @@ metaModeEl.addEventListener('change', () => {
   renderMetadataControls();
 });
 
+metaPresetEl.addEventListener('change', () => {
+  if (metaPresetEl.value === CUSTOM_PRESET_VALUE) {
+    metaEndpointEl.focus();
+    metaEndpointEl.select();
+    return;
+  }
+  const provider = metadataConfig.provider;
+  if (provider === 'piped' || provider === 'invidious') {
+    metadataConfig = { ...metadataConfig, [provider]: { instanceUrl: metaPresetEl.value } };
+    metaEndpointEl.value = metaPresetEl.value;
+    renderPublicInstanceControls(provider, metaPresetEl.value);
+  }
+});
+
 metaEndpointEl.addEventListener('input', () => {
   const endpoint = metaEndpointEl.value.trim();
   switch (metadataConfig.provider) {
@@ -302,11 +392,12 @@ metaEndpointEl.addEventListener('input', () => {
       };
       break;
     case 'piped':
-      metadataConfig = { ...metadataConfig, piped: { instanceUrl: endpoint } };
+    case 'invidious': {
+      const provider = metadataConfig.provider;
+      metadataConfig = { ...metadataConfig, [provider]: { instanceUrl: endpoint } };
+      renderPublicInstanceControls(provider, endpoint);
       break;
-    case 'invidious':
-      metadataConfig = { ...metadataConfig, invidious: { instanceUrl: endpoint } };
-      break;
+    }
     case 'youtube_js':
       metadataConfig = {
         ...metadataConfig,
@@ -315,6 +406,38 @@ metaEndpointEl.addEventListener('input', () => {
       break;
   }
 });
+
+function checkInstanceHealth(button: HTMLButtonElement, checkPublic: boolean) {
+  const provider = metadataConfig.provider;
+  if (provider !== 'piped' && provider !== 'invidious') return;
+  const currentUrl = metadataConfig[provider].instanceUrl;
+  void runPopupAction(async () => {
+    const urls = checkPublic
+      ? getPublicMetadataInstances(provider).map(({ url }) => url)
+      : [normalizeMetadataInstanceUrl(provider, currentUrl)];
+    const origins = [...new Set(urls.map((url) => originPatternForUrl(new URL(url))))];
+    const label = button.textContent;
+    button.textContent = 'Checking…';
+    try {
+      const granted = await chrome.permissions.request({ origins });
+      if (!granted) throw new Error('Allow host access to check instance health.');
+      const results = checkPublic
+        ? await checkPublicMetadataInstancesHealth(provider)
+        : [await checkMetadataInstanceHealth(provider, currentUrl)];
+      for (const result of results) {
+        instanceHealth[metadataInstanceHealthKey(provider, result.url)] = result;
+      }
+    } finally {
+      button.textContent = label;
+      if (metadataConfig.provider === provider) {
+        renderPublicInstanceControls(provider, metadataConfig[provider].instanceUrl);
+      }
+    }
+  });
+}
+
+testMetaUrlBtn.addEventListener('click', () => checkInstanceHealth(testMetaUrlBtn, false));
+checkMetaHealthBtn.addEventListener('click', () => checkInstanceHealth(checkMetaHealthBtn, true));
 
 metaApiKeyEl.addEventListener('input', () => {
   metadataConfig = {
@@ -345,11 +468,12 @@ enrichMetaBtn.addEventListener('click', () => {
       provider: string;
       updatedVideoIds: string[];
       unavailableVideoIds: string[];
+      remainingCount: number;
       errors: Array<{ videoId: string; message: string }>;
     }>({ type: 'ENRICH_METADATA' });
     if (!res.ok) throw new Error(res.error);
-    const { provider, updatedVideoIds, unavailableVideoIds, errors } = res.data;
-    statusEl.textContent = `Metadata (${provider}): updated ${updatedVideoIds.length}, unavailable ${unavailableVideoIds.length}, errors ${errors.length}.${errors[0] ? ` ${errors[0].message}` : ''}`;
+    const { provider, updatedVideoIds, unavailableVideoIds, remainingCount, errors } = res.data;
+    statusEl.textContent = `Metadata (${provider}): updated ${updatedVideoIds.length}, unavailable ${unavailableVideoIds.length}${remainingCount > 0 ? `, remaining ${remainingCount}` : ''}, errors ${errors.length}.${errors[0] ? ` ${errors[0].message}` : ''}`;
     await refreshSummary();
   });
 });
