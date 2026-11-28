@@ -16,7 +16,7 @@ export function TrackerGuide() {
           <li>Choose <strong>Next step</strong>, create a one-time export, and download and extract the archive when it is ready.</li>
           <li>Set up the channels and playlists you care about first, then import watch history in <a href="#import">Import</a>:
             <ul>
-              <li><strong>Channels:</strong> Add channels directly by URL (<code>youtube.com/channel/UC…</code>) or channel ID in <a href="#settings">Settings</a>, or import <code>subscriptions/subscriptions.csv</code> with <strong>Google Takeout Subscriptions CSV</strong> and assign languages in <a href="#settings">Settings</a>.</li>
+              <li><strong>Channels:</strong> Add channels by their YouTube channel ID (<code>UC…</code>) in <a href="#settings">Settings</a> — on YouTube, open the channel page → <strong>More</strong> in the description → <strong>Share channel</strong> → <strong>Copy channel ID</strong> — or import <code>subscriptions/subscriptions.csv</code> with <strong>Google Takeout Subscriptions CSV</strong> and assign languages in <a href="#settings">Settings</a>.</li>
               <li><code>playlists/*.csv</code> (custom study playlists or <code>Liked videos.csv</code> when included) — choose <strong>Google Takeout Playlist CSV</strong> or <strong>Google Takeout Liked Videos CSV</strong> to import all videos in those playlists.</li>
               <li><code>history/watch-history.json</code> — choose <strong>Google Takeout Watch History JSON</strong>. Tracker imports only watched entries matching your tracked channels or videos already in your imported playlists, skipping unrelated history.</li>
             </ul>
@@ -30,7 +30,7 @@ export function TrackerGuide() {
         <ul>
           <li><strong>Watch history:</strong> Import Takeout periodically to add new activity. The preview shows records that match earlier imports.</li>
           <li><strong>Curated videos:</strong> Import Takeout playlist CSVs (works for private study playlists and avoids the 1,000-video ratings API cap), a public playlist API export, or ratings exports. Playlist addition dates can be used as estimated completion dates.</li>
-          <li><strong>Channels:</strong> Add channels directly by URL or ID in <a href="#settings">Settings</a>, or import <code>subscriptions.csv</code> from Takeout and assign a default language to the channels you study with.</li>
+          <li><strong>Channels:</strong> Add channels by their channel ID (<code>UC…</code>) in <a href="#settings">Settings</a> (open the channel on YouTube → <strong>More</strong> → <strong>Share channel</strong> → <strong>Copy channel ID</strong>), or import <code>subscriptions.csv</code> from Takeout and assign a default language to the channels you study with.</li>
           <li><strong>Counting rules:</strong> In <a href="#settings">Settings</a>, choose your time zone for assigning videos to calendar days and decide whether disliked videos qualify. Preview the effect before applying either change.</li>
           <li><strong>Review:</strong> In <a href="#library">Library</a>, resolve conflicting dates and adjust each video’s language, credited minutes, or inclusion. Full video durations are estimates of listening time.</li>
           <li><strong>Multiple devices:</strong> Open <a href="#settings">Settings</a> for encrypted backups, relay sync, and pairing.</li>

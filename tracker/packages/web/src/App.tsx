@@ -479,7 +479,7 @@ export function App() {
     const lang = newChannelLang.trim();
     const title = newChannelTitle.trim();
     if (!rawInput) {
-      setStatusMsg('Enter a YouTube channel URL or channel ID.');
+      setStatusMsg('Enter a YouTube channel ID (starts with UC…).');
       return;
     }
     const channelId = extractYouTubeChannelId(rawInput);
@@ -487,8 +487,8 @@ export function App() {
       const looksLikeHandle = rawInput.startsWith('@') || /\/@[^/?#]+/.test(rawInput);
       setStatusMsg(
         looksLikeHandle
-          ? 'Channel @handles cannot be resolved offline. Paste a /channel/UC… URL (from Share channel → Copy channel ID) or import subscriptions.csv.'
-          : 'Enter a YouTube channel URL (https://www.youtube.com/channel/UC…) or channel ID.',
+          ? 'Channel @handles cannot be resolved offline. On YouTube, open the channel → More → Share channel → Copy channel ID (starts with UC…), or import subscriptions.csv.'
+          : 'Enter a valid YouTube channel ID (starts with UC…).',
       );
       return;
     }
@@ -1177,13 +1177,14 @@ export function App() {
                 </section>
                 <section className="panel">
                   <h2>Channels ({Object.keys(state.channels).length})</h2>
-                  <p>Add channels by pasting a YouTube channel URL (<code>youtube.com/channel/UC…</code>) or channel ID, or <a href="#import">import Takeout subscriptions.csv</a> to seed them in bulk.</p>
+                  <p>Add channels by their YouTube channel ID (starts with <code>UC…</code>), or <a href="#import">import Takeout subscriptions.csv</a> to seed them in bulk.</p>
                   <div className="setting">
                     <h3>Add a channel</h3>
+                    <p className="muted">On YouTube, open the channel → <strong>More</strong> in the description → <strong>Share channel</strong> → <strong>Copy channel ID</strong> (<a href="#guide">guide</a>).</p>
                     <div className="actions">
                       <input
-                        aria-label="Channel URL or ID"
-                        placeholder="https://www.youtube.com/channel/UC… or UC…"
+                        aria-label="Channel ID"
+                        placeholder="Channel ID (e.g. UC…)"
                         value={newChannelInput}
                         onChange={(e) => setNewChannelInput(e.target.value)}
                       />
