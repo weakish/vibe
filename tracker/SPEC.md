@@ -2,6 +2,12 @@
 
 Status: product specification. Research checked 26 November 2026. “Settled” describes requested product decisions; recommendations and open questions are not decisions.
 
+## Implementation snapshot — 28 November 2026
+
+The requirements below describe the intended product, not a guarantee that every feature is connected or release-ready on every target. The repository now has a TypeScript core and web, mobile, extension and server packages. The web guide describes importing Takeout files and externally prepared ratings or playlist JSON; live OAuth exchange and API fetching are not wired. Takeout history entries can lack duration and language. The extension can scan visible history or liked-video page entries on request; its page scanner leaves dates unknown. Real source coverage, platform behavior and policy compliance still require validation.
+
+The core implements configurable boolean qualification expressions over watched, liked, disliked and playlist evidence, with AND, OR, NOT and parentheses. Its current default counts watch, like or playlist evidence and leaves dislike-only evidence unqualified; the product default for dislikes remains an open decision. The web includes an optional embedded video preview. These are implementation observations, not a claim that all acceptance scenarios have been validated across targets. See [README.md](./README.md) and [docs/POLICY.md](./docs/POLICY.md) for the package layout and current integration constraints.
+
 ## Problem and outcome
 
 A learner wants a credible estimate of time spent acquiring selected languages from YouTube videos, with enough evidence to inspect and correct it. This is not a general screen-time or YouTube usage tracker. The product works locally first, with optional synchronization across web, mobile and browser extension.
@@ -53,6 +59,7 @@ Use TypeScript end-to-end for shared application and domain logic across the ext
 
 ### Comparable products
 
+- [YouTube Log comparison](./docs/YOUTUBE_LOG_COMPARISON.md) explains the earlier project's manual playlist-range workflow and its single-page Invidious lookup.
 - [Dreaming Spanish](https://www.dreamingspanish.com/method) organizes progress around comprehensible-input hours. Its language-specific progress is a useful benchmark; this product uses evidence from YouTube videos instead of a curated catalog.
 - [Ente Auth offline mode](https://help-content.ente.io/help/auth/features/offline-mode) offers local-only use and warns that a device-protected key may be lost during migration. It recommends an encrypted export and separately held password. Apply that lesson to explicit backup and restore testing, without assuming the same key design.
 - [Standard Notes encryption](https://www.standard-notes.com/guide/standard-notes-encryption-explained) describes client-side encryption and a key hierarchy for server-stored ciphertext. Its model illustrates why a server can synchronize data without reading it; metadata exposure and recovery still need separate analysis.
@@ -61,6 +68,25 @@ Use TypeScript end-to-end for shared application and domain logic across the ext
 ### Possible future language detection
 
 Investigate audio-based language detection as a fallback when metadata is unavailable, using local processing or an external service with user permission, only when audio is obtained through an authorized route. Detection can be wrong and must remain correctable. This is not a committed feature: [YouTube API policies](https://developers.google.com/youtube/terms/developer-policies) prohibit API clients from downloading audiovisual content without prior written approval. Verify applicable permissions, policy, privacy and feasibility first.
+
+### Public video metadata without a user-supplied API key
+
+Research checked 28 November 2026. The goal is to fill missing public video metadata, especially duration, title, channel and, if available, audio language. This is separate from obtaining evidence of a user's viewing or its date. No candidate below has been integrated or tested against Tracker's targets; project documentation describes capabilities, not independent verification. Metadata-only requests do not require downloading audiovisual streams.
+
+| Candidate | Approach and reported capability | Fit and questions |
+| --- | --- | --- |
+| [Invidious API](https://docs.invidious.io/api/) | An instance extracts YouTube data and exposes video and paginated playlist APIs; playlist items include duration. | Familiar from YouTube Log. Public instances can fail, be blocked or rate-limit; self-hosting adds operations. The instance sees requested video IDs and client network information. Test CORS, pagination and field coverage. |
+| [Piped API](https://docs.piped.video/docs/api-documentation/) | A public or self-hosted instance exposes video and paginated playlist metadata, including duration. The stream schema defines nullable `audioTrackLocale` and `audioTrackType` fields. [OpenAPI schema](https://github.com/TeamPiped/OpenAPI/blob/main/swagger.yaml) | Similar availability and privacy tradeoffs to Invidious. Verify CORS, limits and how often audio-track fields are populated on candidate instances. |
+| [YouTube.js](https://github.com/LuanRT/YouTube.js) (`youtubei.js`) | TypeScript client for YouTube's private InnerTube interface. It exposes video information independently of its download function. Its format parser can report a track language and a default-audio flag when supplied by YouTube. [Format parser](https://github.com/LuanRT/YouTube.js/blob/main/src/parser/classes/misc/Format.ts) | The project documents browser and React Native support. Verify networking, extension permissions, mobile integration and field coverage. YouTube interface changes can break it. |
+| [tytube](https://github.com/hallelx2/tytube) | TypeScript watch-page extractor reporting title, channel, duration and playlists without a Data API key. | Its authors describe it as pre-release and say browser access needs a CORS proxy. Check maintenance, mobile compatibility, field coverage and resilience before considering it. |
+| [@distube/ytdl-core](https://github.com/distubejs/ytdl-core/tree/main) | JavaScript/TypeScript video-information and download library; metadata can be requested separately. | Its documented runtime is Node or Bun, so it is a server-side candidate rather than an established browser/mobile solution. Verify the maintained branch and release before evaluating. |
+| [yt-dlp](https://github.com/yt-dlp/yt-dlp) | Python-based extractor can emit metadata JSON without downloading video. | A useful server or desktop reference, but runtime packaging makes it a less direct fit for the browser extension and mobile. Metadata fields can be absent. |
+| User-supplied data | Existing Takeout and externally prepared JSON imports, plus user-entered corrections. | No user API key is needed for Takeout or manual correction. These routes may lack duration and audio language and do not automatically enrich all videos. |
+| Application-managed [YouTube Data API](https://developers.google.com/youtube/v3/docs/videos/list) | Application credentials support public metadata lookups. The video resource documents title, channel ID, duration and `snippet.defaultAudioLanguage`. [Video resource](https://developers.google.com/youtube/data/reference/rest/v3/videos#snippet.defaultAudioLanguage) | Verify audio-language coverage. Requires credential protection, quota management and policy review. Personal-data imports require separate OAuth authorization. |
+
+Prioritize evaluating Invidious, Piped and YouTube.js for the cross-device goal; this is a research priority, not a choice to implement them. Check duration, channel identity, default audio language versus caption or display language, made-for-kids videos, unavailable/private/deleted videos, live streams, large playlists, pagination, throttling, freshness and error handling. Test browser CORS and extension permissions, mobile lifecycle, server operation, license and dependency maintenance; measure whether any proxy is needed and what it can observe. Preserve source and uncertainty, allow manual correction, and do not silently substitute zero for missing duration.
+
+[YouTube's developer policies](https://developers.google.com/youtube/terms/developer-policies) prohibit API clients from obtaining scraped YouTube data and using undocumented APIs without permission. Tracker contemplates official API use and already embeds a YouTube player; assess the policies' applicability to the whole product and each proposed source before combining or shipping them. Other YouTube terms and platform-store rules also need review. Avoiding an API key, using a proxy, or extracting metadata only does not establish permission. The policy and integration outcome is unresolved.
 
 ### Security, recovery and offline changes
 
