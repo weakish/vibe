@@ -3,15 +3,17 @@ title = "A grandmother, an arena, and a night at the movies in Thailand"
 byline = "Journay"
 +++
 
-*24 November 2026*
+*29 November 2026*
 
-Thailand’s biggest box-office draw this weekend was an 85-year-old grandmother
+Thailand’s biggest box-office draw entering the week was an 85-year-old grandmother
 who looks about thirty and turns up at the family mansion with a centipede
-tattoo. The Thai horror film *Inherit* led the nationwide box-office estimate
+tattoo. The Thai horror film *Inherit* led the latest nationwide box-office estimate
 for 19–22 November. *The Hunger Games: Sunrise on the Reaping* came second.
 If you have one free evening, see the story drawing the biggest local crowd,
 or see what happens to an IMAX screen when Haymitch walks into the arena.
-[Thailand Box Office’s nationwide chart](https://thailandboxoffice.com/2026/11/23/tbo-22-11-69/)
+[Thailand Box Office’s nationwide chart](https://thailandboxoffice.com/2026/11/23/tbo-22-11-69/) ·
+[Showtimes](https://cinematic.asia/movie/inherit) ·
+[IMAX pick showtimes](https://cinematic.asia/movie/hunger-games-sunrise-on-the-reaping)
 
 ## The local pick · Inherit (คุณยายวรนาฏ)
 
@@ -51,35 +53,27 @@ is a sensible ticket too.
 
 ## What else is on screen
 
-On 24 November, 117 venue pages in the [Thai cinema directory](https://th.movietronic.com/en/cinemas) carried dated listings. This guide combines their titles with dated [Bangkok showtimes](https://cinematic.asia/), [independent screenings](https://www.bangkok-comedy.com/independent-cinema-bangkok) and [Chiang Mai schedules](https://cnxlocal.com/showtimes/). Showtimes and subtitles vary by branch. National coverage depends on cinemas publishing their programmes.
+On 29 November, 80 venue pages in the [Thai cinema directory](https://th.movietronic.com/en/cinemas) carried dated listings. This guide combines their titles with dated [Bangkok showtimes](https://cinematic.asia/), [independent screenings](https://www.bangkok-comedy.com/independent-cinema-bangkok) and [Chiang Mai schedules](https://cnxlocal.com/showtimes/). Showtimes and subtitles vary by branch. National coverage depends on cinemas publishing their programmes.
 
-**Film-stock picks:** Start with *Club Kid* for 35mm close-ups or *Digger* for the much wider VistaVision negative. The format describes the original photography; ask the venue separately about projection.
+**Film-stock picks:** Start with *Club Kid* or *The Black Ball* for 35mm photography, or catch archival 16mm and 35mm classics at the Thai Film Archive and Bangkok’s independent screening rooms. The format describes the original photography; ask the venue separately about projection.
 
 Each entry links to its listing and available artwork and trailer. A camera model is given where verified. OMDb readers can use the listed title or film identifier in the [Open Movie Database lookup](https://www.omdbapi.com/).
 
-### Beast
+### The Black Ball (La bola negra)
 
-For an action night, check the cast on the booking screen: multiple films circulate under this English title.
+Three linked queer lives across 1932, 1937 and 2017 draw on an unfinished play by Federico García Lorca; a pick for viewers who like multi-era Spanish drama.
 
-Director: Renny Harlin. Cinematography: Jacques Jouffret.
+Director: Javier Calvo, Javier Ambrossi. Cinematography: Gris Jordana. **Shot on 35mm.**
 
-[Showtimes](https://cinematic.asia/movie/beast) · [Poster](https://cinematic.asia/p_posters/beast.jpg) · [Official teaser on YouTube](https://www.youtube.com/watch?v=A2L5wQej_es) · [Crew credits](https://www.themoviedb.org/movie/1185344/cast)
+[Showtimes](https://cinematic.asia/movie/black-ball) · [Poster](https://cinematic.asia/p_posters/black-ball.jpg) · [Trailer on YouTube](https://www.youtube.com/watch?v=PoPP4UueUOg) · [Crew credits](https://www.themoviedb.org/movie/1422041/cast) · OMDb ID `tt35511966`
 
-### The Cat in the Hat
+### Casino Cambodia
 
-A family pick for children who enjoy the Cat’s anarchic attempts to help.
+An archival documentary pick for travelers curious about post-war Cambodia in the 1990s as it reopened to foreign business and tourism.
 
-Director: Alessandro Carloni, Erica Rivinoja. Cinematography: unconfirmed.
+Director: Ing Kanjanavanit. Cinematography: unconfirmed.
 
-[Showtimes](https://cinematic.asia/movie/cat-in-the-hat) · [Poster](https://cinematic.asia/p_posters/cat-in-the-hat.jpg) · [Trailer on YouTube](https://www.youtube.com/watch?v=Vuv0kqGWjno) · [Crew credits](https://www.themoviedb.org/movie/1117898/cast) · OMDb ID `tt2321555`
-
-### Chiikawa the Movie: The Secret of the Mermaid Island
-
-Small creatures on an island adventure make this a gentle entry point for fans of the Japanese characters.
-
-Director: Kei Oikawa. Cinematography: Masaharu Okazaki.
-
-[Showtimes](https://cinematic.asia/movie/chiikawa-the-movie-the-secret-of-the-mermaid-island) · [Poster](https://cinematic.asia/p_posters/chiikawa-the-movie-the-secret-of-the-mermaid-island.jpg) · [Trailer on YouTube](https://www.youtube.com/watch?v=bqN9wLOsKdM) · [Crew credits](https://www.themoviedb.org/movie/1586876/cast)
+[Showtimes](https://cinematic.asia/movie/casino-cambodia) · [Poster](https://cinematic.asia/p_posters/casino-cambodia.jpg) · [Trailer on YouTube](https://www.youtube.com/watch?v=lWvuPFzVkYA) · [Crew credits](https://www.themoviedb.org/movie/1159937/cast)
 
 ### Clayface
 
@@ -97,29 +91,13 @@ Director: Jordan Firstman. Cinematography: Adam Newport-Berra. **Shot on 35mm.**
 
 [Showtimes](https://cinematic.asia/movie/club-kid) · [Poster](https://cinematic.asia/p_posters/club-kid.jpg) · [Trailer on YouTube](https://www.youtube.com/watch?v=guKEdb_iRXw) · [Crew credits](https://www.themoviedb.org/movie/1585239/cast) · OMDb ID `tt38058097`
 
-### The Cursed War
+### Detective Conan: The Crimson Closing Day
 
-A choice for fans of Thai myth: the Garuda and Naga conflict makes a pair of lovers answer for their loyalties.
+For viewers who like working through an Osaka theatre mystery alongside Conan and Heiji Hattori ahead of its wider December run; check the subtitle language.
 
-Director: Pongpat Wachirabunjong. Cinematography: unconfirmed.
+Director: Yasuichiro Yamamoto, Nobuharu Kamanaka. Cinematography: unconfirmed.
 
-[Showtimes](https://cinematic.asia/movie/cursed-war) · [Poster](https://cinematic.asia/p_posters/cursed-war.jpg) · [Trailer on Vimeo](https://vimeo.com/1227622601) · [Crew credits](https://www.themoviedb.org/movie/1658657/cast) · OMDb ID `tt34986619`
-
-### Detective Conan Counterfeit Case of Ultra 30
-
-For viewers who like working through a mystery alongside Conan; check the subtitle language.
-
-Director: Nobuharu Kamanaka. Cinematography: unconfirmed.
-
-[Showtimes](https://cinematic.asia/movie/detective-conan-counterfeit-case-of-ultra-30) · [Poster](https://cinematic.asia/p_posters/detective-conan-counterfeit-case-of-ultra-30.jpg) · [Trailer on YouTube](https://www.youtube.com/watch?v=GneSeN1OKF4) · [Crew credits](https://www.themoviedb.org/movie/1777750/cast) · OMDb ID `tt46656123`
-
-### Digger
-
-See how much detail fits around Tom Cruise in the large VistaVision frame as a powerful man tries to contain a disaster.
-
-Director: Alejandro G. Iñárritu. Cinematography: Emmanuel Lubezki. **Shot on film**, including eight-perforation 35mm VistaVision. [Panavision production interview](https://www.panavision.com/highlights/highlights-detail/alejandro-g-inarritu-tom-cruise-filming-digger-in-vistavision)
-
-[Showtimes](https://cinematic.asia/movie/digger) · [Poster](https://cinematic.asia/p_posters/digger.jpg) · [Trailer on YouTube](https://www.youtube.com/watch?v=job8V254NAE) · [Crew credits](https://www.themoviedb.org/movie/1248832/cast)
+[Showtimes](https://cinematic.asia/movie/detective-conan-the-crimson-closing-day) · [Poster](https://cinematic.asia/p_posters/detective-conan-the-crimson-closing-day.jpg) · [Trailer on YouTube](https://www.youtube.com/watch?v=hpEOCyHCPaM)
 
 ### Ebenezer
 
@@ -127,23 +105,23 @@ Pick this if the ghosts in Dickens are your favorite part of Scrooge’s Christm
 
 Director: Ti West. Cinematography: Checco Varese. **Shot on 35mm.** [Production format](https://www.rogerebert.com/reviews/ebenezer-scrooge-johnny-depp-film-review-2026)
 
-[Showtimes](https://cinematic.asia/movie/ebenezer) · [Poster](https://cinematic.asia/p_posters/ebenezer.jpg) · [Trailer on YouTube](https://www.youtube.com/watch?v=A7lyvgnDuDE) · [Crew credits](https://www.themoviedb.org/movie/1567605/cast)
+[Showtimes](https://cinematic.asia/movie/ebenezer) · [Poster](https://cinematic.asia/p_posters/ebenezer.jpg) · [Trailer on YouTube](https://www.youtube.com/watch?v=A7lyvgnDuDE) · [Crew credits](https://www.themoviedb.org/movie/1567605/cast) · OMDb ID `tt38773219`
 
-### Embers
+### Focker in-Law
 
-A decades-delayed conversation between old friends makes this a pick for lovers of chamber drama.
+A studio-comedy night if you want to see Greg Focker and Jack Byrnes clash again when Greg’s son brings home a former hostage negotiator.
 
-Director: István Szabó. Cinematography: Dániel Garas.
+Director: John Hamburg. Cinematography: Barry Peterson. Sony VENICE 2, digital. [Sony production credits](https://sony-cinematography.com/shot-on-sony/fockerinlaw/)
 
-[Showtimes](https://cinematic.asia/movie/embers) · [Poster](https://cinematic.asia/p_posters/embers.jpg) · Trailer not verified · [Crew credits](https://www.themoviedb.org/movie/1678855/cast)
+[Showtimes](https://cinematic.asia/movie/focker-in-law) · [Poster](https://cinematic.asia/p_posters/focker-in-law.jpg) · [Trailer on YouTube](https://www.youtube.com/watch?v=9CKu3WoMYCg) · [Crew credits](https://www.themoviedb.org/movie/1400336/cast) · OMDb ID `tt34966140`
 
-### Fahrenheit 451
+### The Further Mis-Adventures of Cliff Booth
 
-Look at the bright surfaces of a society that burns books; the cheerful color makes the premise more unsettling.
+Set eight years after *Once Upon a Time in... Hollywood*, Cliff Booth works as a studio fixer in 1977 Los Angeles; watch how the film-scanned image gives digital capture a seventies grain.
 
-Director: François Truffaut. Cinematography: Nicolas Roeg. **Shot on 35mm** in color.
+Director: David Fincher. Cinematography: Erik Messerschmidt. RED V-Raptor, digital (scanned to film). [Panavision production credits](https://www.panavision.com/highlights/credits/credits-detail/the-further-mis-adventures-of-cliff-booth)
 
-[Showtimes](https://cinematic.asia/movie/fahrenheit-451) · [Poster](https://cinematic.asia/p_posters/fahrenheit-451.jpg) · [Trailer on IMDb](https://www.imdb.com/video/vi961855001/) · [Crew credits](https://www.themoviedb.org/movie/1714/cast) · OMDb ID `tt0060390`
+[Showtimes](https://cinematic.asia/movie/further-mis-adventures-of-cliff-booth) · [Poster](https://cinematic.asia/p_posters/further-mis-adventures-of-cliff-booth.jpg) · [Trailer on YouTube](https://www.youtube.com/watch?v=fJH-wfSXnWg) · [Crew credits](https://www.themoviedb.org/movie/1457866/cast) · OMDb ID `tt36408401`
 
 ### Godzilla Minus Zero
 
@@ -151,7 +129,7 @@ For kaiju fans, the scale of a battered city gives the monster a human point of 
 
 Director: Takashi Yamazaki. Cinematography: Kōzō Shibasaki.
 
-[Showtimes](https://cinematic.asia/movie/godzilla-minus-zero) · [Poster](https://cinematic.asia/p_posters/godzilla-minus-zero.jpg) · [Trailer on YouTube](https://www.youtube.com/watch?v=pWJjYoqVSjQ) · [Crew credits](https://www.themoviedb.org/movie/1381071/cast)
+[Showtimes](https://cinematic.asia/movie/godzilla-minus-zero) · [Poster](https://cinematic.asia/p_posters/godzilla-minus-zero.jpg) · [Trailer on YouTube](https://www.youtube.com/watch?v=pWJjYoqVSjQ) · [Crew credits](https://www.themoviedb.org/movie/1381071/cast) · OMDb ID `tt34384661`
 
 ### Heals
 
@@ -159,55 +137,15 @@ See the documentary for the life behind Thai drag performer Pangina Heals’s st
 
 Director: Pailin Wedel. Cinematography: unconfirmed.
 
-[Showtimes](https://cinematic.asia/movie/heals) · [Poster](https://cinematic.asia/p_posters/heals.jpg) · [Trailer on YouTube](https://www.youtube.com/watch?v=1w0va4EKPgI) · [Crew credits](https://www.themoviedb.org/movie/1574630/cast)
+[Showtimes](https://cinematic.asia/movie/heals) · [Poster](https://cinematic.asia/p_posters/heals.jpg) · [Trailer on YouTube](https://www.youtube.com/watch?v=1w0va4EKPgI) · [Crew credits](https://www.themoviedb.org/movie/1574630/cast) · OMDb ID `tt29085018`
 
-### Heart of the Beast
+### Hexed
 
-A survival pick if a handler and dog stranded together interest you more than a large ensemble.
+A family-friendly animated adventure following a teenager and her cautious mother into a hidden witch realm.
 
-Director: David Ayer. Cinematography: Mauro Fiore.
+Director: Jason Hand, Josie Trinidad. Cinematography: Nathan Detroit Warner (layout), Amol Sathe, Adolph Lusinsky, Brian Leach (lighting).
 
-[Showtimes](https://cinematic.asia/movie/heart-of-the-beast) · [Poster](https://cinematic.asia/p_posters/heart-of-the-beast.jpg) · [Trailer on YouTube](https://www.youtube.com/watch?v=JFQcDFhNh4o) · [Crew credits](https://www.themoviedb.org/movie/1263337/cast) · OMDb ID `tt7526136`
-
-### Homeless
-
-A Thai artist’s work with unhoused New Yorkers makes this a documentary choice for travelers interested in portraiture.
-
-Director: Jariya Moongwattana. Cinematography: unconfirmed.
-
-[Showtimes](https://cinematic.asia/movie/homeless) · [Poster](https://cinematic.asia/p_posters/homeless.jpg) · [Trailer on YouTube](https://www.youtube.com/watch?v=zuK1oRSTa-g)
-
-### How to Rob a Bank
-
-A heist for viewers who like a complication: the robbers broadcast their own crimes.
-
-Director: David Leitch. Cinematography: Jonathan Sela.
-
-[Showtimes](https://cinematic.asia/movie/how-to-rob-a-bank) · [Poster](https://cinematic.asia/p_posters/how-to-rob-a-bank.jpg) · [Trailer on YouTube](https://www.youtube.com/watch?v=ORxw68y3lyw) · [Crew credits](https://www.themoviedb.org/movie/1437511/cast)
-
-### Look Back
-
-Two schoolgirls drawing manga make a fine short outing for anyone who has shared a creative obsession.
-
-Director: Kiyotaka Oshiyama. Cinematography: Kazuto Izumita.
-
-[Showtimes](https://cinematic.asia/movie/look-back) · [Poster](https://cinematic.asia/p_posters/look-back.jpg) · [Trailer on YouTube](https://www.youtube.com/watch?v=gH6zVJVHEaM) · [Crew credits](https://www.themoviedb.org/movie/1244492/cast) · OMDb ID `tt31711040`
-
-### Mahout
-
-Choose this for a family’s return to Surin and its ties to the region’s elephant-keeping traditions.
-
-Director: Wattanachai Doonyakowit. Cinematography: unconfirmed.
-
-[Showtimes](https://cinematic.asia/movie/mahout) · [Poster](https://cinematic.asia/p_posters/mahout.jpg) · [Trailer](https://zolotube.com/watch?v=ZVtUvN6i7LY) · [Crew credits](https://www.themoviedb.org/movie/1788727/cast)
-
-### Masked Rider Zeztz the Movie Farewell Mission
-
-For tokusatsu fans who come for the suits, transformations and live-action stunt work.
-
-Director: Kazuya Kamihoriuchi. Cinematography: unconfirmed. [Japan Academy film credits](https://www.japan-academy-prize.jp/films/8222)
-
-[Showtimes](https://cinematic.asia/movie/masked-rider-zeztz-the-movie-farewell-mission) · [Poster](https://cinematic.asia/p_posters/masked-rider-zeztz-the-movie-farewell-mission.jpg) · [Japanese trailer for the double feature](https://www.youtube.com/watch?v=c5ys_NXfCto)
+[Showtimes](https://cinematic.asia/movie/hexed) · [Poster](https://cinematic.asia/p_posters/hexed.jpg) · [Trailer on YouTube](https://www.youtube.com/watch?v=9ke5KSOUl-U) · [Crew credits](https://www.themoviedb.org/movie/1538497/cast) · OMDb ID `tt38077943`
 
 ### Never After Dark
 
@@ -215,23 +153,23 @@ A medium who refuses to work after sunset gives this Japanese ghost story a rule
 
 Director: Dave Boyle. Cinematography: Patrick Ouziel.
 
-[Showtimes](https://cinematic.asia/movie/never-after-dark) · [Poster](https://cinematic.asia/p_posters/never-after-dark.jpg) · [Trailer on YouTube](https://www.youtube.com/watch?v=fu33xTw654A) · [Crew credits](https://www.themoviedb.org/movie/1629051/cast)
+[Showtimes](https://cinematic.asia/movie/never-after-dark) · [Poster](https://cinematic.asia/p_posters/never-after-dark.jpg) · [Trailer on YouTube](https://www.youtube.com/watch?v=fu33xTw654A) · [Crew credits](https://www.themoviedb.org/movie/1629051/cast) · OMDb ID `tt38589433`
 
-### Now I Met Her
+### Pha-Jaan: Deathbound (ผ่าจ้าน)
 
-A teenager reading his late mother’s diary makes this a quieter choice for a family-drama evening.
+For fans of Thai occult horror, a young couple become entangled in a ritual meant to sever ties between lovers—or between the living and the dead.
 
-Director: Luxi Xiao. Cinematography: Zilong Liu.
+Director: Sorawit Muangkaew, Asada Likhiboonma. Cinematography: unconfirmed.
 
-[Showtimes](https://cinematic.asia/movie/now-i-met-her) · [Poster](https://cinematic.asia/p_posters/now-i-met-her.jpg) · [Trailer on YouTube](https://www.youtube.com/watch?v=cgT2jbsYDYI) · [Crew credits](https://www.themoviedb.org/movie/1421609/cast)
+[Showtimes](https://cinematic.asia/movie/pha-jaan-deathbound) · [Poster](https://cinematic.asia/p_posters/pha-jaan-deathbound.jpg) · [Trailer on YouTube](https://www.youtube.com/watch?v=p8tzUCCDYgI) · [Crew credits](https://www.themoviedb.org/movie/1610933/cast)
 
-### Once Upon a Time in the Middle East
+### Prasert (ประเสริฐ)
 
-A Chinese cook trying to build a life abroad offers a food-centered way into the story.
+A wide-release Thai crime thriller in which a car-rental shop owner witnesses a murder and has to protect his family from a ruthless gang.
 
-Director: Muye Wen. Cinematography: Wang Boxue.
+Director: Kongkiat Khomsiri. Cinematography: unconfirmed.
 
-[Showtimes](https://cinematic.asia/movie/once-upon-a-time-in-the-middle-east) · [Poster](https://cinematic.asia/p_posters/once-upon-a-time-in-the-middle-east.jpg) · [Trailer on YouTube](https://www.youtube.com/watch?v=iHDNxZF7LRw) · [Crew credits](https://www.themoviedb.org/movie/1391021/cast) · OMDb ID `tt34386754`
+[Showtimes](https://cinematic.asia/movie/prasert) · [Poster](https://cinematic.asia/p_posters/prasert.jpg) · [Trailer on YouTube](https://www.youtube.com/watch?v=KFuJJrASAGc) · [Crew credits](https://www.themoviedb.org/movie/1653298/cast)
 
 ### Puella Magi Madoka Magica the Movie -Walpurgisnacht: Rising-
 
@@ -239,7 +177,7 @@ Best for viewers who already follow Madoka and Homura; the magical-girl imagery 
 
 Director: Yukihiro Miyamoto. Cinematography: Takayuki Aizu.
 
-[Showtimes](https://cinematic.asia/movie/puella-magi-madoka-magica-the-movie-walpurgisnacht-rising) · [Poster](https://cinematic.asia/p_posters/puella-magi-madoka-magica-the-movie-walpurgisnacht-rising.jpg) · [Trailer on YouTube](https://www.youtube.com/watch?v=UXQwGC2P9gw) · [Crew credits](https://www.themoviedb.org/movie/822653/cast)
+[Showtimes](https://cinematic.asia/movie/puella-magi-madoka-magica-the-movie-walpurgisnacht-rising) · [Poster](https://cinematic.asia/p_posters/puella-magi-madoka-magica-the-movie-walpurgisnacht-rising.jpg) · [Trailer on YouTube](https://www.youtube.com/watch?v=UXQwGC2P9gw) · [Crew credits](https://www.themoviedb.org/movie/822653/cast) · OMDb ID `tt14521412`
 
 ### Ramayana: Rise of a Legend
 
@@ -247,23 +185,15 @@ Choose the epic for Rama’s exile and the scale of the journey. Check the editi
 
 Director: Nitesh Tiwari. Cinematography: Mahesh Limaye, Pankaj Kumar.
 
-[Showtimes](https://cinematic.asia/movie/ramayana-rise-of-a-legend) · [Poster](https://cinematic.asia/p_posters/ramayana-rise-of-a-legend.jpg) · [Trailer on YouTube](https://www.youtube.com/watch?v=AYkPRN874m8) · [Crew credits](https://www.themoviedb.org/movie/656908/cast) · [Director’s cut showtimes](https://cinematic.asia/movie/ramayana-rise-of-a-legend-director-cut)
+[Showtimes](https://cinematic.asia/movie/ramayana-rise-of-a-legend-director-cut) · [Poster](https://cinematic.asia/p_posters/ramayana-rise-of-a-legend.jpg) · [Trailer on YouTube](https://www.youtube.com/watch?v=AYkPRN874m8) · [Crew credits](https://www.themoviedb.org/movie/656908/cast) · OMDb ID `tt27988879`
 
-### Resident Evil
-
-Follow the courier for a street-level view of a survival-horror outbreak.
-
-Director: Zach Cregger. Cinematography: Dariusz Wolski. Sony VENICE 2, digital. [Sony production interview](https://sony-cinematography.com/resident-evil-director-zach-cregger-and-sony-venice-2-reinvent-an-iconic-horror-franchise/)
-
-[Showtimes](https://cinematic.asia/movie/resident-evil) · [Poster](https://cinematic.asia/p_posters/resident-evil.jpg) · [Trailer on YouTube](https://www.youtube.com/watch?v=mNd1gb19A-c) · [Crew credits](https://www.themoviedb.org/movie/1423191/cast)
-
-### Tame
+### Tame (TAME เลี้ยงไม่เชื่อง)
 
 A girl growing up around fighting bulls in Sukhothai gives this a specific rural Thai setting worth seeking out.
 
 Director: Thamuya Thasananukulkij. Cinematography: Phaklao Jiraungkoonkun.
 
-[Showtimes](https://cinematic.asia/movie/tame) · [Poster](https://cinematic.asia/p_posters/tame.jpg) · [Trailer on YouTube](https://www.youtube.com/watch?v=N0nk0ZrWNBM) · [Crew credits](https://www.themoviedb.org/movie/1704811/cast)
+[Showtimes](https://cinematic.asia/movie/tame-liang-mai-cheung) · [Poster](https://cinematic.asia/p_posters/tame-liang-mai-cheung.jpg) · [Trailer on YouTube](https://www.youtube.com/watch?v=hUXxcN5bs2M) · [Crew credits](https://www.themoviedb.org/movie/1704811/cast)
 
 ### Tee Yod: Saming the Werebeast
 
@@ -271,7 +201,7 @@ For Thai creature-horror fans, a missing-person search in the forest is the draw
 
 Director: Chalit Krileadmongkon, Thanadet Pradit, Narit Yuvaboon. Cinematography: Kritsadapol Samanukul.
 
-[Showtimes](https://cinematic.asia/movie/tee-yod-saming-the-werebeast) · [Poster](https://cinematic.asia/p_posters/tee-yod-saming-the-werebeast.jpg) · [Trailer on YouTube](https://www.youtube.com/watch?v=_6ItzNmUo4A) · [Crew credits](https://www.themoviedb.org/movie/1556321/cast)
+[Showtimes](https://cinematic.asia/movie/tee-yod-saming-the-werebeast) · [Poster](https://cinematic.asia/p_posters/tee-yod-saming-the-werebeast.jpg) · [Trailer on YouTube](https://www.youtube.com/watch?v=_6ItzNmUo4A) · [Crew credits](https://www.themoviedb.org/movie/1556321/cast) · OMDb ID `tt42680348`
 
 ### Terminator 2 Re-Release
 
@@ -279,31 +209,19 @@ The truck pursuit is worth a big screen: watch how clearly the cuts keep the bik
 
 Director: James Cameron. Cinematography: Adam Greenberg. **Shot on 35mm** (Super 35).
 
-[Showtimes](https://cinematic.asia/movie/terminator-2-re-release) · [Poster](https://cinematic.asia/p_posters/terminator-2-re-release.jpg) · [Trailer on YouTube](https://www.youtube.com/watch?v=BuBD2s2NmEM)
+[Showtimes](https://cinematic.asia/movie/terminator-2-re-release) · [Poster](https://cinematic.asia/p_posters/terminator-2-re-release.jpg) · [Trailer on YouTube](https://www.youtube.com/watch?v=BuBD2s2NmEM) · OMDb ID `tt0103064`
 
-### The Thai Interpreter
+### Yeh Prem Mol Liya
 
-Choose this for the courtroom language work and the Thai community around an interpreter in California.
+A Hindi romantic family drama for viewers who enjoy musical numbers and the fallout when a lie tests two best friends’ marriage.
 
-Director: Christopher Gosch. Cinematography: Christopher Gosch.
+Director: Sooraj R. Barjatya. Cinematography: Manoj Kumar Khatoi.
 
-[Showtimes](https://cinematic.asia/movie/thai-interpreter) · [Poster](https://cinematic.asia/p_posters/thai-interpreter.jpg) · [Trailer on YouTube](https://www.youtube.com/watch?v=ITKCcsVIQY0) · [Crew credits](https://www.themoviedb.org/movie/1721237/cast)
+[Showtimes](https://cinematic.asia/movie/yeh-prem-mol-liya) · [Poster](https://cinematic.asia/p_posters/yeh-prem-mol-liya.jpg) · [Trailer on YouTube](https://www.youtube.com/watch?v=vdhNar4uxm4) · [Crew credits](https://www.themoviedb.org/movie/1209723/cast) · OMDb ID `tt38907401`
 
-### Womb of the Dead
+### A Grin Without a Cat · archival film
 
-A nurse returns to the hospital where his sister vanished; a pick for viewers who like a mystery inside a ghost story.
-
-Director: Phichit Kaentong. Cinematography: unconfirmed.
-
-[Showtimes](https://cinematic.asia/movie/womb-of-the-dead) · [Poster](https://cinematic.asia/p_posters/womb-of-the-dead.jpg) · [Trailer on YouTube](https://www.youtube.com/watch?v=RV1kLWHs-rU) · [Crew credits](https://www.themoviedb.org/movie/1749270/cast)
-
-### Full Metal Jacket · shot on film
-
-Stanley Kubrick directed and Douglas Milsome photographed this 35mm war film. Watch the change from the rigid geometry of training to the broken sightlines of the ruined city. Doc Club & Friends listed a 17:20 screening. [Programme](https://docclubandfriends.com/showtimes) · [Poster and film reference](https://en.wikipedia.org/wiki/Full_Metal_Jacket) · [Trailer on YouTube](https://www.youtube.com/watch?v=n2i917l5RFc)
-
-### Dr. Strangelove · shot on film
-
-Stanley Kubrick directed and Gilbert Taylor photographed the black-and-white 35mm satire. See it for the war room: a handful of men around a brightly lit table seems absurdly small next to the decisions they make. Doc Club & Friends listed it at 19:45. [Programme](https://docclubandfriends.com/showtimes) · [Poster and film reference](https://en.wikipedia.org/wiki/Dr._Strangelove) · [Trailer on YouTube](https://www.youtube.com/watch?v=IE9CmX15PYA)
+Chris Marker’s three-hour essay film, with cinematography credits including Pierre-William Glenn and Willy Kurant, assembles 1967–1977 political upheaval from archival newsreels and 16mm footage. Doc Club & Friends listed a 14:00 Reading Cinéma screening. [Programme](https://docclubandfriends.com/films/a-grin-without-a-cat) · [Poster](https://www.bangkok-comedy.com/photos/films/a-grin-without-a-cat.jpg) · [Film reference](https://en.wikipedia.org/wiki/A_Grin_Without_a_Cat) · [Clip on YouTube](https://www.youtube.com/watch?v=oiq1eNYpCoA) · OMDb ID `tt0076042`
 
 ## Where to find IMAX in Thailand
 
