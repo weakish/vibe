@@ -204,4 +204,8 @@ export default {
     updateNotFastForward: 'Bô-hoat-tō͘ fast-forward kàu oán-toan hun-ki.',
     updateFailed: 'Bô-hoat-tō͘ tùi chhng-khò͘ keng-sin.',
     inviteOnly: 'Tī chit kai-tōaⁿ, Boffin chí-ū ia̍h-chhiáⁿ.',
+    notificationsEnable: 'Khui thê-ki̍p thong-ti',
+    notificationsDisable: 'Koaiⁿ thê-ki̍p thong-ti',
+    notificationsDenied: 'Thong-ti tī liû-lám-khì siat-tēng lāi hō͘ tòng-tiâu.',
+    notificationsFailed: 'Bô-hoat-tō͘ keng-sin thong-ti siat-tēng.',
   };

@@ -204,4 +204,8 @@ export default {
     updateNotFastForward: 'Could not fast-forward to the remote branch.',
     updateFailed: 'Could not update from the repository.',
     inviteOnly: 'At this phase, Boffin is invite-only.',
+    notificationsEnable: 'Enable mention notifications',
+    notificationsDisable: 'Disable mention notifications',
+    notificationsDenied: 'Notifications are blocked in your browser settings.',
+    notificationsFailed: 'Could not update notification settings.',
   };

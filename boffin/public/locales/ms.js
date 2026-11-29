@@ -204,4 +204,8 @@ export default {
     updateNotFastForward: 'Tidak dapat fast-forward ke cawangan jauh.',
     updateFailed: 'Tidak dapat mengemas kini daripada repositori.',
     inviteOnly: 'Pada fasa ini, Boffin hanya melalui jemputan.',
+    notificationsEnable: 'Aktifkan pemberitahuan sebutan',
+    notificationsDisable: 'Nyahaktifkan pemberitahuan sebutan',
+    notificationsDenied: 'Pemberitahuan disekat dalam tetapan pelayar anda.',
+    notificationsFailed: 'Tidak dapat mengemas kini tetapan pemberitahuan.',
   };

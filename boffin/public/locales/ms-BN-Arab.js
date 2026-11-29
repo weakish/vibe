@@ -204,4 +204,8 @@ export default {
     updateNotFastForward: 'ايندا داڤت ماجو تروس ک چواڠن جاوه.',
     updateFailed: 'ايندا داڤت مڠمس کيني درڤد ريڤوسيتوري.',
     inviteOnly: 'ڤد فاس اين، Boffin هاڽ ملليوي جمڤتن.',
+    notificationsEnable: 'اکتيفکن ڤمبريتاهوان سبوتن',
+    notificationsDisable: 'ماتيکن ڤمبريتاهوان سبوتن',
+    notificationsDenied: 'ڤمبريتاهوان دسکت د اتورن ڤلاير.',
+    notificationsFailed: 'ايندا داڤت مڠمس کيني اتورن ڤمبريتاهوان.',
   };

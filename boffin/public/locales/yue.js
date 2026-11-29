@@ -204,4 +204,8 @@ export default {
     updateNotFastForward: '無法快進到遠端分支。',
     updateFailed: '無法從儲存庫更新。',
     inviteOnly: '呢個階段，Boffin 淨係靠邀請。',
+    notificationsEnable: '開啟提及通知',
+    notificationsDisable: '關閉提及通知',
+    notificationsDenied: '瀏覽器設定已封鎖通知。',
+    notificationsFailed: '無法更新通知設定。',
   };

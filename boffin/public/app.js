@@ -182,6 +182,9 @@ const el = {
   updateField: document.getElementById('update-field'),
   updateApp: document.getElementById('update-app'),
   updateStatus: document.getElementById('update-status'),
+  notificationsField: document.getElementById('notifications-field'),
+  notificationsToggle: document.getElementById('notifications-toggle'),
+  notificationsStatus: document.getElementById('notifications-status'),
   theme: document.getElementById('theme'),
   themeLabel: document.getElementById('theme-label'),
   size: document.getElementById('size'),
@@ -345,6 +348,7 @@ let updateBusy = false;
 let updateRefresh = null;
 let updateGeneration = 0;
 let renderUpdateStatus = () => '';
+let pushSettings = null;
 let grokUsage = null;
 let grokUsageLoaded = false;
 let grokUsageRefresh = null;
@@ -459,6 +463,7 @@ function applyChrome() {
   }
   syncUpdateControl();
   paintUpdateStatus();
+  syncNotificationsControl();
   el.exportLabel.textContent = msg('exportLog');
   el.exportJson.textContent = msg('exportJson');
   el.exportMarkdown.textContent = msg('exportMarkdown');
@@ -1483,6 +1488,159 @@ function onLanguageClick() {
 function onSettingsClick() {
   const opening = el.settingsPanel.hidden;
   setSettingsOpen(opening);
+  if (opening) {
+    refreshNotificationsState();
+  }
+}
+
+function pushSupported() {
+  return 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+}
+
+function syncNotificationsControl() {
+  if (!el.notificationsField) {
+    return;
+  }
+  const available = sessionToken && state.you?.inConversation && pushSupported();
+  el.notificationsField.hidden = !available;
+  if (!available) {
+    return;
+  }
+  el.notificationsToggle.textContent = msg(pushSettings?.enabled ? 'notificationsDisable' : 'notificationsEnable');
+  el.notificationsToggle.disabled = !pushSettings || pushSettings.busy;
+  const text = pushSettings?.status ? msg(pushSettings.status) : '';
+  el.notificationsStatus.textContent = text;
+  el.notificationsStatus.hidden = !text;
+}
+
+async function refreshNotificationsState() {
+  if (!sessionToken || !state.you?.inConversation || !pushSupported() || pushSettings?.busy) {
+    return;
+  }
+  const settings = { busy: true, enabled: false, status: '' };
+  pushSettings = settings;
+  syncNotificationsControl();
+  try {
+    const [registration, { publicKey }] = await Promise.all([
+      navigator.serviceWorker.register('/sw.js', { scope: '/' }).then(() => navigator.serviceWorker.ready),
+      pushApi('/api/push/config'),
+    ]);
+    if (pushSettings !== settings) {
+      return;
+    }
+    const key = decodeBase64UrlToUint8Array(publicKey);
+    let subscription = await registration.pushManager.getSubscription();
+    if (pushSettings !== settings) {
+      return;
+    }
+    const currentKey = new Uint8Array(subscription?.options?.applicationServerKey ?? 0);
+    if (subscription && (key.length !== currentKey.length || !key.every((byte, index) => byte === currentKey[index]))) {
+      await subscription.unsubscribe();
+      subscription = null;
+    }
+    if (pushSettings !== settings) {
+      return;
+    }
+    if (subscription) {
+      const { enabled } = await pushApi('/api/push/status', { method: 'POST', body: { endpoint: subscription.endpoint } });
+      if (pushSettings !== settings) {
+        return;
+      }
+      settings.enabled = enabled;
+    }
+    Object.assign(settings, { registration, key, subscription });
+    if (Notification.permission === 'denied') {
+      settings.status = 'notificationsDenied';
+    }
+  } catch (error) {
+    handleNotificationsError(error, settings, 'notificationsFailed');
+  } finally {
+    settings.busy = false;
+    syncNotificationsControl();
+  }
+}
+
+function handleNotificationsError(error, settings, statusKey) {
+  if (error instanceof SessionEndedError || pushSettings !== settings) {
+    return;
+  }
+  if (error instanceof AuthError) {
+    handleFailure(error);
+    return;
+  }
+  settings.status = statusKey;
+}
+
+function decodeBase64UrlToUint8Array(base64Url) {
+  const padded = base64Url.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - (base64Url.length % 4)) % 4);
+  const raw = atob(padded);
+  const bytes = new Uint8Array(raw.length);
+  for (let i = 0; i < raw.length; i += 1) {
+    bytes[i] = raw.charCodeAt(i);
+  }
+  return bytes;
+}
+
+async function pushApi(path, options) {
+  const response = await api(path, options);
+  if (!response.ok) {
+    throw new RequestError(await readServerError(response), response.status);
+  }
+  return response.json();
+}
+
+function onNotificationsToggleClick() {
+  const settings = pushSettings;
+  if (!settings || settings.busy) {
+    return;
+  }
+  if (!settings.registration) {
+    refreshNotificationsState();
+    return;
+  }
+  settings.toggle = toggleNotifications(settings);
+}
+
+async function toggleNotifications(settings) {
+  settings.busy = true;
+  settings.status = '';
+  syncNotificationsControl();
+  try {
+    if (settings.enabled) {
+      await pushApi('/api/push/subscribe', {
+        method: 'DELETE',
+        body: { endpoint: settings.subscription.endpoint },
+      });
+      settings.enabled = false;
+      if (pushSettings === settings) {
+        await settings.subscription.unsubscribe();
+        settings.subscription = null;
+      }
+    } else {
+      const subscription = settings.subscription ?? await settings.registration.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey: settings.key,
+      });
+      if (pushSettings !== settings) {
+        return;
+      }
+      settings.subscription = subscription;
+      await pushApi('/api/push/subscribe', {
+        method: 'POST',
+        body: subscription.toJSON(),
+      });
+      settings.enabled = true;
+    }
+  } catch (error) {
+    handleNotificationsError(
+      error,
+      settings,
+      Notification.permission === 'denied' ? 'notificationsDenied' : 'notificationsFailed',
+    );
+  } finally {
+    settings.busy = false;
+    syncNotificationsControl();
+  }
 }
 
 function onViewClick() {
@@ -1576,6 +1734,7 @@ function readSession() {
 function storeSession(token) {
   sessionToken = token;
   chatEpoch += 1;
+  pushSettings = null;
   try {
     localStorage.setItem(SESSION_KEY, token);
     localStorage.removeItem(CREDENTIALS_KEY);
@@ -1589,6 +1748,8 @@ function forgetSession() {
   sessionToken = null;
   sessionRequest += 1;
   chatEpoch += 1;
+  pushSettings = null;
+  syncNotificationsControl();
   try {
     localStorage.removeItem(SESSION_KEY);
   } catch {
@@ -1707,6 +1868,7 @@ async function loadSession({ open } = {}) {
 
 function applySessionIdentity(session) {
   state.you = session.you ?? null;
+  syncNotificationsControl();
   state.canManage = Boolean(session.canManage);
   if (typeof session.canSwitchConversation === 'boolean') {
     state.canSwitchConversation = session.canSwitchConversation;
@@ -1960,6 +2122,9 @@ function captureAppElements() {
   el.updateField = document.getElementById('update-field');
   el.updateApp = document.getElementById('update-app');
   el.updateStatus = document.getElementById('update-status');
+  el.notificationsField = document.getElementById('notifications-field');
+  el.notificationsToggle = document.getElementById('notifications-toggle');
+  el.notificationsStatus = document.getElementById('notifications-status');
   el.theme = document.getElementById('theme');
   el.themeLabel = document.getElementById('theme-label');
   el.size = document.getElementById('size');
@@ -2187,6 +2352,7 @@ function bindAppEvents() {
   });
   el.settings.addEventListener('click', onSettingsClick);
   el.updateApp?.addEventListener('click', onUpdateAppClick);
+  el.notificationsToggle?.addEventListener('click', onNotificationsToggleClick);
   el.usageRefresh?.addEventListener('click', onUsageRefreshClick);
   el.conversationSwitch?.addEventListener('click', () => {
     switchConversation().catch(handleFailure);
@@ -4031,6 +4197,7 @@ async function logOut({ revokeServer = true } = {}) {
   closeDialog(el.passkeysDialog);
   closeDialog(el.newChatDialog);
   const token = sessionToken;
+  const pendingPushToggle = pushSettings?.toggle;
   settleNewChatChoice?.('cancel');
   forgetSession();
   state.following = false;
@@ -4067,9 +4234,32 @@ async function logOut({ revokeServer = true } = {}) {
   setStatus('');
   setPeopleStatus('');
   updateComposer();
+  el.landingSignIn.disabled = true;
   showLanding();
-  const revokeError = revokeServer ? await revokeServerSession(token) : null;
-  await refreshLoggedOutGate(revokeError);
+  const [revokeError, pushError] = await Promise.all([
+    revokeServer ? revokeServerSession(token) : null,
+    clearDeviceNotifications(pendingPushToggle).catch((error) => error),
+  ]);
+  await refreshLoggedOutGate(revokeError ?? pushError);
+}
+
+async function clearDeviceNotifications(pendingPushToggle) {
+  if (!pushSupported()) {
+    return;
+  }
+  await pendingPushToggle;
+  const registration = await navigator.serviceWorker.getRegistration('/');
+  if (!registration) {
+    return;
+  }
+  const subscription = await registration.pushManager.getSubscription();
+  try {
+    await subscription?.unsubscribe();
+  } finally {
+    for (const notification of await registration.getNotifications()) {
+      notification.close();
+    }
+  }
 }
 
 async function revokeServerSession(token) {

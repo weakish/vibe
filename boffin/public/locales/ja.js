@@ -204,4 +204,8 @@ export default {
     updateNotFastForward: 'リモートブランチにファストフォワードできませんでした。',
     updateFailed: 'リポジトリからアップデートできませんでした。',
     inviteOnly: 'この段階では、招待された人だけが参加できます。',
+    notificationsEnable: 'メンション通知を有効にする',
+    notificationsDisable: 'メンション通知を無効にする',
+    notificationsDenied: 'ブラウザの設定で通知がブロックされています。',
+    notificationsFailed: '通知設定を更新できませんでした。',
   };

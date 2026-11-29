@@ -204,4 +204,8 @@ export default {
     updateNotFastForward: 'Inda dapat fast-forward ke cawangan jauh.',
     updateFailed: 'Inda dapat mangamas kini daipada repositori.',
     inviteOnly: 'Pada fasa ani, Boffin hanya ngan jampatan.',
+    notificationsEnable: 'Aktifkan pambaritahuan sabutan',
+    notificationsDisable: 'Matikan pambaritahuan sabutan',
+    notificationsDenied: 'Pambaritahuan disakat di aturan pelayar.',
+    notificationsFailed: 'Inda dapat mangamas kini aturan pambaritahuan.',
   };

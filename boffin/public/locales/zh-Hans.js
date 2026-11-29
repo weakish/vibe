@@ -204,4 +204,8 @@ export default {
     updateNotFastForward: '无法快进到远程分支。',
     updateFailed: '无法从仓库更新。',
     inviteOnly: '现阶段，Boffin 仅限邀请。',
+    notificationsEnable: '开启提及通知',
+    notificationsDisable: '关闭提及通知',
+    notificationsDenied: '浏览器设置已阻止通知。',
+    notificationsFailed: '无法更新通知设置。',
   };

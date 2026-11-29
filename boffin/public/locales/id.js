@@ -204,4 +204,8 @@ export default {
     updateNotFastForward: 'Tidak dapat fast-forward ke cabang jarak jauh.',
     updateFailed: 'Tidak dapat memperbarui dari repositori.',
     inviteOnly: 'Pada fase ini, Boffin hanya lewat undangan.',
+    notificationsEnable: 'Aktifkan notifikasi sebutan',
+    notificationsDisable: 'Nonaktifkan notifikasi sebutan',
+    notificationsDenied: 'Notifikasi diblokir di pengaturan browser Anda.',
+    notificationsFailed: 'Tidak dapat memperbarui pengaturan notifikasi.',
   };

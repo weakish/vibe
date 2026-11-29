@@ -18,7 +18,9 @@ import { MAX_SPEC_CHARS, DEFAULT_SPEC } from '../shared/default-spec.js';
 import { MAX_ATTACHMENT_BYTES, MAX_ATTACHMENTS } from '../shared/limits.js';
 import { AttachmentError, parseAttachments } from './attachments.js';
 import { listConversationFiles, listWorkdirFiles, readStashFile, readWorkdirFileForOwner } from './file-view.js';
+import { findMentionedPeople } from './mentions.js';
 import { buildConversationOverview, overviewPathForState, readOverviewStory } from './overview.js';
+import { PushError, createPushStore, pushStorePathForState } from './web-push.js';
 import { GROK, PI } from './backends.js';
 import { ConfigError, DEFAULT_BUN_BIN, DEFAULT_REPO_BRANCH } from './config.js';
 import { BusyError, ChoiceError, MembershipError, checkedPasskeyLabel } from './conversation.js';
@@ -129,6 +131,7 @@ const STATIC_FILES = new Map([
   ['/shared/limits.js', 'shared/limits.js'],
   ['/passkey.js', 'public/passkey.js'],
   ['/member-color.js', 'public/member-color.js'],
+  ['/sw.js', 'public/sw.js'],
 ]);
 for (const { id } of LOCALES) {
   STATIC_FILES.set(`/locales/${id}.js`, `public/locales/${id}.js`);
@@ -215,6 +218,7 @@ export function createServer({
   }),
   readGrokUsage: readGrokUsageOverride,
   refreshGrokUsage: refreshGrokUsageOverride,
+  pushFetch = fetch,
 } = {}) {
   if (password !== null && password !== undefined && (typeof password !== 'string' || password === '')) {
     throw new ConfigError('"password" must be a non-empty string.');
@@ -259,6 +263,10 @@ export function createServer({
     specFile,
     shoppingFile: shoppingListPathForState(conversation.stateFile),
     overviewFile: overviewPathForState(conversation.stateFile),
+    pushStore: createPushStore(pushStorePathForState(conversation.workdir, conversation.stateFile), {
+      fetchImpl: pushFetch,
+      logger,
+    }),
     workdir: conversation.workdir,
     projectRoot,
     staticAssetsState: defaultStaticAssetsState(),
@@ -475,6 +483,36 @@ async function handleApi(req, res, url, context) {
     }
     return handleMessage(req, res, context, person);
   }
+  if (req.method === 'GET' && url.pathname === '/api/push/config') {
+    if (!canEnter(person, conversation)) {
+      return sendJson(res, 403, { error: NOT_IN_CONVERSATION });
+    }
+    const publicKey = await context.pushStore.getPublicKey();
+    return sendJson(res, 200, { publicKey });
+  }
+  if (req.method === 'POST' && url.pathname === '/api/push/status') {
+    if (!canEnter(person, conversation)) {
+      return sendJson(res, 403, { error: NOT_IN_CONVERSATION });
+    }
+    const body = await readBody(req, res, SMALL_BODY_BYTES);
+    if (body === undefined) {
+      return undefined;
+    }
+    const enabled = await context.pushStore.isSubscribed(person.personId, body?.endpoint);
+    return sendJson(res, 200, { enabled });
+  }
+  if (req.method === 'POST' && url.pathname === '/api/push/subscribe') {
+    if (!canEnter(person, conversation)) {
+      return sendJson(res, 403, { error: NOT_IN_CONVERSATION });
+    }
+    return handlePushSubscribe(req, res, context.pushStore, person);
+  }
+  if (req.method === 'DELETE' && url.pathname === '/api/push/subscribe') {
+    if (!canEnter(person, conversation)) {
+      return sendJson(res, 403, { error: NOT_IN_CONVERSATION });
+    }
+    return handlePushUnsubscribe(req, res, context.pushStore, person);
+  }
   if (req.method === 'POST' && url.pathname === '/api/cancel') {
     if (!canEnter(person, conversation)) {
       return sendJson(res, 403, { error: NOT_IN_CONVERSATION });
@@ -618,7 +656,7 @@ async function handleSpec(req, res, specFile, logger, canEdit) {
 
 // Streams transcript operations as NDJSON. The run keeps going if the client disconnects;
 // the transcript is the source of truth and the browser can reload it at any time.
-async function handleMessage(req, res, { conversation, logger }, person) {
+async function handleMessage(req, res, { conversation, logger, pushStore, username }, person) {
   const body = await readBody(req, res, MAX_BODY_BYTES);
   if (body === undefined) {
     return undefined;
@@ -645,6 +683,8 @@ async function handleMessage(req, res, { conversation, logger }, person) {
   // the user turn before returning. Reserve the run first so a conflict is still
   // a 409, then flush those ops once the stream headers exist.
   const buffered = [];
+  const items = conversation.items;
+  const turnStart = items.length;
   let deliver = (op) => buffered.push(op);
   let finished;
   try {
@@ -654,6 +694,14 @@ async function handleMessage(req, res, { conversation, logger }, person) {
       return sendJson(res, 409, { error: error.message });
     }
     throw error;
+  }
+
+  if (text) {
+    notifyMentions(pushStore, conversation, username, text, {
+      senderName: person.name,
+      excludePersonId: person.personId,
+      logger,
+    });
   }
 
   res.writeHead(200, {
@@ -680,12 +728,76 @@ async function handleMessage(req, res, { conversation, logger }, person) {
   const heartbeat = setInterval(() => writeLine(''), HEARTBEAT_MS);
   try {
     await finished;
+    const replyText = items
+      .slice(turnStart)
+      .filter((item) => item.role === 'assistant' && item.text)
+      .map((item) => item.text)
+      .join('\n');
+    if (replyText) {
+      notifyMentions(pushStore, conversation, username, replyText, {
+        senderName: 'Boffin',
+        logger,
+      });
+    }
   } catch (error) {
     logger.error(`[boffin] message failed: ${error.stack || error}`);
   } finally {
     clearInterval(heartbeat);
     res.end();
   }
+}
+
+function notifyMentions(pushStore, conversation, ownerName, text, { senderName, excludePersonId = null, logger }) {
+  const participants = conversation.people(ownerName);
+  const targets = findMentionedPeople(text, participants)
+    .filter((entry) => entry.id !== excludePersonId)
+    .map((entry) => entry.id);
+  if (targets.length === 0) {
+    return;
+  }
+  const snippet = [...text.replace(/\s+/g, ' ').trim()].slice(0, 140).join('');
+  const payload = {
+    title: `${senderName} mentioned you`,
+    body: snippet,
+    url: '/',
+  };
+  pushStore.notifyPeople(targets, payload).catch((error) => {
+    logger.error(`[boffin] mention notification failed: ${error.message}`);
+  });
+}
+
+async function handlePushSubscribe(req, res, pushStore, person) {
+  const body = await readBody(req, res, SMALL_BODY_BYTES);
+  if (body === undefined) {
+    return undefined;
+  }
+  const origin = passkeyOrigin(req.headers.origin ?? '', req.headers.host ?? '')?.origin;
+  const subject = origin?.startsWith('https:') ? origin : undefined;
+  try {
+    await pushStore.subscribe(person.personId, body, subject);
+  } catch (error) {
+    if (error instanceof PushError) {
+      return sendJson(res, error.status, { error: error.message });
+    }
+    throw error;
+  }
+  return sendJson(res, 200, { ok: true });
+}
+
+async function handlePushUnsubscribe(req, res, pushStore, person) {
+  const body = await readBody(req, res, SMALL_BODY_BYTES);
+  if (body === undefined) {
+    return undefined;
+  }
+  try {
+    await pushStore.unsubscribe(person.personId, body?.endpoint);
+  } catch (error) {
+    if (error instanceof PushError) {
+      return sendJson(res, error.status, { error: error.message });
+    }
+    throw error;
+  }
+  return sendJson(res, 200, { ok: true });
 }
 
 function sendMedia(res, conversation, id) {
