@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { findMentionedPeople } from '../src/mentions.js';
+import { findMentionedPeople } from '../shared/mentions.js';
 
 const participants = [
   { id: 'owner', name: 'Alice' },

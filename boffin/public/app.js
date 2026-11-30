@@ -58,6 +58,7 @@ import { resolveSize, resolveTheme, resolvedScheme } from './theme.js';
 import { renderMarkdown } from './markdown.js';
 import { createJoinPasskey, createPasskey, getPasskey, JoinDeclinedError, supportsPasskey } from './passkey.js';
 import { readWithStallTimeout } from './stream.js';
+import { bindMentionCompletion } from './mention-completion.js';
 
 const STATIC_ASSET_MODES = ['dev', 'release'];
 const STATIC_ASSET_LABELS = { dev: 'staticAssetsDevelopment', release: 'staticAssetsRelease' };
@@ -2267,6 +2268,7 @@ function bindDemoEvents() {
 }
 
 function bindAppEvents() {
+  bindMentionCompletion(el.input, () => state.people, () => state.you?.id, () => msg('people'));
   el.files.addEventListener('change', () => {
     // Copy first. The FileList is live, and clearing the input empties it.
     // iOS also invalidates those File blobs once the input is cleared, so the
@@ -2285,8 +2287,7 @@ function bindAppEvents() {
       const start = el.input.selectionStart ?? el.input.value.length;
       const end = el.input.selectionEnd ?? start;
       el.input.setRangeText(text, start, end, 'end');
-      autoGrow();
-      updateComposer();
+      el.input.dispatchEvent(new Event('input', { bubbles: true }));
     }
     void ingestFiles(files);
   });
@@ -2797,11 +2798,10 @@ async function sendMessage() {
   el.input.value = '';
   pending.length = 0;
   renderPending();
-  autoGrow();
   state.busy = true;
   state.forceScroll = true;
   setStatus('');
-  updateComposer();
+  el.input.dispatchEvent(new Event('input', { bubbles: true }));
 
   let response;
   try {

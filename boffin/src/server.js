@@ -16,9 +16,9 @@ import {
 } from '../shared/export.js';
 import { MAX_SPEC_CHARS, DEFAULT_SPEC } from '../shared/default-spec.js';
 import { MAX_ATTACHMENT_BYTES, MAX_ATTACHMENTS } from '../shared/limits.js';
+import { findMentionedPeople } from '../shared/mentions.js';
 import { AttachmentError, parseAttachments } from './attachments.js';
 import { listConversationFiles, listWorkdirFiles, readStashFile, readWorkdirFileForOwner } from './file-view.js';
-import { findMentionedPeople } from './mentions.js';
 import { buildConversationOverview, overviewPathForState, readOverviewStory } from './overview.js';
 import { PushError, createPushStore, pushStorePathForState } from './web-push.js';
 import { GROK, PI } from './backends.js';
@@ -112,6 +112,7 @@ const STATIC_FILES = new Map([
   ['/join-link.js', 'public/join-link.js'],
   ['/markdown.js', 'public/markdown.js'],
   ['/stream.js', 'public/stream.js'],
+  ['/mention-completion.js', 'public/mention-completion.js'],
   ['/i18n.js', 'public/i18n.js'],
   ['/flags.js', 'public/flags.js'],
   ['/theme.js', 'public/theme.js'],
@@ -124,6 +125,7 @@ const STATIC_FILES = new Map([
   ['/shared/transcript.js', 'shared/transcript.js'],
   ['/shared/export.js', 'shared/export.js'],
   ['/shared/log-items.js', 'shared/log-items.js'],
+  ['/shared/mentions.js', 'shared/mentions.js'],
   ['/shared/export-markdown.js', 'shared/export-markdown.js'],
   ['/shared/export-html.js', 'shared/export-html.js'],
   ['/shared/export-epub.js', 'shared/export-epub.js'],
@@ -685,23 +687,16 @@ async function handleMessage(req, res, { conversation, logger, pushStore, userna
   const buffered = [];
   const items = conversation.items;
   const turnStart = items.length;
+  const targets = mentionedPersonIds(conversation, username, text, person.personId);
   let deliver = (op) => buffered.push(op);
   let finished;
   try {
-    finished = conversation.start(text, (op) => deliver(op), attachments, person.name);
+    finished = conversation.start(text, (op) => deliver(op), attachments, person.name, targets.length === 0);
   } catch (error) {
     if (error instanceof BusyError) {
       return sendJson(res, 409, { error: error.message });
     }
     throw error;
-  }
-
-  if (text) {
-    notifyMentions(pushStore, conversation, username, text, {
-      senderName: person.name,
-      excludePersonId: person.personId,
-      logger,
-    });
   }
 
   res.writeHead(200, {
@@ -728,13 +723,14 @@ async function handleMessage(req, res, { conversation, logger, pushStore, userna
   const heartbeat = setInterval(() => writeLine(''), HEARTBEAT_MS);
   try {
     await finished;
+    notifyMentions(pushStore, targets, text, { senderName: person.name, logger });
     const replyText = items
       .slice(turnStart)
       .filter((item) => item.role === 'assistant' && item.text)
       .map((item) => item.text)
       .join('\n');
     if (replyText) {
-      notifyMentions(pushStore, conversation, username, replyText, {
+      notifyMentions(pushStore, mentionedPersonIds(conversation, username, replyText), replyText, {
         senderName: 'Boffin',
         logger,
       });
@@ -747,11 +743,13 @@ async function handleMessage(req, res, { conversation, logger, pushStore, userna
   }
 }
 
-function notifyMentions(pushStore, conversation, ownerName, text, { senderName, excludePersonId = null, logger }) {
-  const participants = conversation.people(ownerName);
-  const targets = findMentionedPeople(text, participants)
+function mentionedPersonIds(conversation, ownerName, text, excludePersonId = null) {
+  return findMentionedPeople(text, conversation.people(ownerName))
     .filter((entry) => entry.id !== excludePersonId)
     .map((entry) => entry.id);
+}
+
+function notifyMentions(pushStore, targets, text, { senderName, logger }) {
   if (targets.length === 0) {
     return;
   }

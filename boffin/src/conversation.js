@@ -201,12 +201,21 @@ export class Conversation {
     return false;
   }
 
-  // Starts one agent run. `emit` receives each transcript operation as it is applied.
-  // The returned promise settles after the run has finished and state has been saved.
+  // Adds a user turn and optionally runs the agent. `emit` receives each transcript operation as it is applied.
+  // The returned promise settles once the turn is complete and state has been saved.
   // Throws BusyError synchronously, before any file is written.
-  start(text, emit, attachments = [], author = '') {
+  start(text, emit, attachments = [], author = '', respond = true) {
     if (this.busy) {
       throw new BusyError();
+    }
+    if (!respond) {
+      const files = attachments.map((file) => this.media.saveFile(file));
+      const op = userMessageOp(text, author, files);
+      this.#commit(() => {
+        this.items = applyOp([...this.items], op);
+      });
+      emit(op);
+      return Promise.resolve();
     }
     const stored = this.#storeUploads(attachments);
     const run = { cancelled: false, handle: null, finished: null };
@@ -662,14 +671,7 @@ export class Conversation {
     };
 
     try {
-      const user = { id: randomUUID(), role: 'user', text };
-      if (author) {
-        user.author = author;
-      }
-      if (stored.length > 0) {
-        user.attachments = stored.map((file) => file.attachment);
-      }
-      emitOps([{ op: 'add', item: user }]);
+      emitOps([userMessageOp(text, author, stored.map((file) => file.attachment))]);
       // Other clients already have this turn. Keep it if the process stops during the run.
       // A failed save is reported once, from the final save. It is not a crashed run.
       try {
@@ -1042,6 +1044,17 @@ function canonicalPaths(files) {
     }
   }
   return paths;
+}
+
+function userMessageOp(text, author, files) {
+  const item = { id: randomUUID(), role: 'user', text };
+  if (author) {
+    item.author = author;
+  }
+  if (files.length > 0) {
+    item.attachments = files;
+  }
+  return { op: 'add', item };
 }
 
 function agentPrompt(text, stored, author, workdir, stateFile) {
