@@ -67,6 +67,18 @@ A *quiet* *station*.
                     assert (document.parent / url).is_file(), (document, url)
     items = XML.parse(dist / "web/feed.xml").findall("./channel/item")
     assert len(items) == 1 and items[0].findtext("link") == "https://example.org/magazine/1/"
+    assert "draft/" not in (dist / "web/index.html").read_text()
+    build(root, dist, "https://example.org/magazine/", include_drafts=True)
+    draft = (dist / "web/draft/later/index.html").read_text()
+    assert "Later" in draft and "Fixture Writer" in draft
+    assert "A <em>quiet</em> <em>station</em>." in draft
+    assert (dist / "web/draft/later/station.png").read_bytes() == b"fixture photo bytes"
+    assert (dist / "web/draft/later/clip.webm").read_bytes() == b"fixture video bytes"
+    assert "draft/crossing" not in (dist / "web/index.html").read_text()
+    assert "draft/later/index.html" in (dist / "web/index.html").read_text()
+    assert not any("later" in p.parts for p in (dist / "gemini").rglob("*"))
+    assert not any("later" in p.parts for p in (dist / "ipfs").rglob("*"))
+    assert "later" not in (dist / "web/feed.xml").read_text()
     plan = distribution(dist / "web", 1)
     assert plan["videos"] == ["arrival/clip.webm", "crossing/clip.webm"]
     env = dict(MASTODON_ORIGIN="https://example.org", MASTODON_TOKEN="test",

@@ -35,7 +35,29 @@ def current_date_in_earliest_timezone():
     return datetime.now(timezone(timedelta(hours=14))).date()
 
 
-def stage(source, site):
+def load_story(folder):
+    raw = (folder / "index.md").read_text()
+    match = re.fullmatch(r"\+\+\+\n(.*?)\n\+\+\+\n(.*)", raw, re.S)
+    if not match:
+        raise ValueError(f"Expected TOML front matter in {folder}")
+    story = tomllib.loads(match[1])
+    meta = {key: story[key].strip() for key in ("title", "byline")}
+    if not all(meta.values()) or not match[2].strip():
+        raise ValueError(f"Missing title, byline or text in {folder}")
+    return story, meta, match[2]
+
+
+def stage_story(story, meta, body, folder, page_path, assets, weight):
+    photos = {".jpg", ".jpeg", ".png", ".webp", ".avif", ".gif"}
+    for photo in story.get("photos", []):
+        copy_media(folder, photo, assets, photos)
+    if video := story.get("video"):
+        copy_media(folder, video, assets, {".mp4", ".webm"})
+        meta["video"] = video
+    page(page_path, dict(meta, weight=weight), body)
+
+
+def stage(source, site, include_drafts=False):
     seen = set()
     releases = []
     photos = {".jpg", ".jpeg", ".png", ".webp", ".avif", ".gif"}
@@ -58,21 +80,24 @@ def stage(source, site):
                 raise ValueError(f"Duplicate or invalid story: {slug}")
             seen.add(slug)
             folder = source / "stories" / slug
-            raw = (folder / "index.md").read_text()
-            match = re.fullmatch(r"\+\+\+\n(.*?)\n\+\+\+\n(.*)", raw, re.S)
-            if not match:
-                raise ValueError(f"Expected TOML front matter in {folder}")
-            story = tomllib.loads(match[1])
-            meta = {key: story[key].strip() for key in ("title", "byline")}
-            if not all(meta.values()) or not match[2].strip():
-                raise ValueError(f"Missing title, byline or text in {folder}")
-            for photo in story.get("photos", []):
-                copy_media(folder, photo, assets / slug, photos)
-            if video := story.get("video"):
-                copy_media(folder, video, assets / slug, {".mp4", ".webm"})
-                meta["video"] = video
-            page(volume / slug / "index.md", dict(meta, weight=order), match[2])
+            story, meta, body = load_story(folder)
+            stage_story(story, meta, body, folder, volume / slug / "index.md", assets / slug, order)
         releases.append((number, released))
+    if include_drafts:
+        stories = source / "stories"
+        drafts = sorted((p for p in stories.iterdir() if (p / "index.md").is_file()),
+                        key=lambda p: p.name) if stories.is_dir() else []
+        drafts = [folder for folder in drafts if folder.name not in seen]
+        for folder in drafts:
+            if not re.fullmatch("[a-z][a-z0-9-]*", folder.name):
+                raise ValueError(f"Invalid story: {folder.name}")
+        if drafts:
+            page(site / "content" / "draft" / "_index.md", dict(title="Drafts"))
+            for order, folder in enumerate(drafts, 1):
+                story, meta, body = load_story(folder)
+                stage_story(story, meta, body, folder,
+                            site / "content" / "draft" / folder.name / "index.md",
+                            site / "static" / "draft" / folder.name, order)
     return releases
 
 
@@ -96,12 +121,12 @@ class CheckLinks(HTMLParser):
                 raise ValueError(f"Invalid link in {self.page_path}: {value}")
 
 
-def build(source, output, base):
+def build(source, output, base, include_drafts=False):
     with tempfile.TemporaryDirectory() as tmp:
         site = Path(tmp)
         shutil.copytree(PROJECT / "layouts", site / "layouts")
         shutil.copy(PROJECT / "hugo.toml", site)
-        releases = stage(source, site)
+        releases = stage(source, site, include_drafts)
         artifacts = site / "artifacts"
         web = artifacts / "web"
         subprocess.run(["hugo", "--source", str(site), "--destination", str(web),
@@ -138,6 +163,10 @@ def build(source, output, base):
         (capsule / "index.gmi").write_text("\n".join(home) + "\n")
         XML.ElementTree(rss).write(web / "feed.xml", encoding="utf-8", xml_declaration=True)
         CheckLinks(web / "index.html", web).feed((web / "index.html").read_text())
+        draft_root = web / "draft"
+        if draft_root.is_dir():
+            for entry in draft_root.rglob("*.html"):
+                CheckLinks(entry, draft_root).feed(entry.read_text())
         if output.exists():
             shutil.rmtree(output)
         shutil.copytree(artifacts, output)
@@ -146,7 +175,9 @@ def build(source, output, base):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--base-url", default="http://localhost:8000/")
+    parser.add_argument("--drafts", action="store_true",
+                        help="render unreleased stories at /draft/ in the web edition")
     args = parser.parse_args()
     if urlsplit(args.base_url).scheme not in ("http", "https") or not urlsplit(args.base_url).netloc:
         parser.error("Expected an absolute HTTP(S) base URL")
-    build(PROJECT, PROJECT / "dist", args.base_url.rstrip("/") + "/")
+    build(PROJECT, PROJECT / "dist", args.base_url.rstrip("/") + "/", args.drafts)

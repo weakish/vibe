@@ -17,10 +17,13 @@ copies to support the project, the editors may consider offering them later.
 
 ## Build and release
 
-Use Python 3.11+, Hugo 0.139.5 and Git. From this directory run
-`python3 test_release.py`, then `python3 build.py`. Preview with
-`python3 -m http.server 8000 --directory dist/web`. The empty archive is
-intentional until an editor releases volume 1.
+Use Python 3.11+, Git and [mise](https://mise.jdx.dev/). From this directory run
+`mise install` to get the Hugo version pinned in `mise.toml`, then run
+`mise exec -- python3 test_release.py` and `mise exec -- python3 build.py`.
+Add `--drafts` to that build to preview unreleased stories at `/draft/<slug>/`
+in the web edition only, then run `python3 -m http.server 8000 --directory dist/web`.
+The feed, Gemini capsule and IPFS bundles stay limited to released volumes.
+The empty archive is intentional until an editor releases volume 1.
 
 For publication, pass `--base-url` with the site's actual HTTPS URL, including
 any hosting subpath. On GitHub, set the repository variable

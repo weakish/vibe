@@ -17,11 +17,10 @@ jobs:
         working-directory: journay
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
+      - uses: jdx/mise-action@v2
         with:
-          go-version: '1.24'
-          cache: false
-      - run: go install github.com/gohugoio/hugo@v0.139.5
+          working_directory: journay
+          cache: false # contents: read cannot write the Actions cache
       - run: python3 test_release.py
       - run: python3 build.py --base-url "${PUBLIC_URL:-http://localhost:8000/}"
         env:

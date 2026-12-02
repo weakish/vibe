@@ -1,0 +1,2 @@
+{{ define "main" }}<h1>Drafts</h1>
+<ol>{{ range .RegularPages.ByWeight }}<li><a href="{{ .File.ContentBaseName }}/index.html">{{ .Title }}</a> · {{ .Params.byline }}</li>{{ end }}</ol>{{ end }}
