@@ -1,24 +1,23 @@
 # Stylist notes for the Princess Hemwadee portrait
 
-[Four-view reconstruction](hemwadee_4view.png)
+[Four-view haircut reconstruction](hemwadee_4view.png)
 
-The near-frontal sepia photograph shows a clear forehead and ears, very close-looking temples, and a broad pale oval sitting low and slightly tilted over the crown. A darker narrow shape shows near the far rim of the oval. The photo does not resolve whether that area is hair or shadow. The reconstruction preserves the visible contrast and gives the oval a restrained side and rear shape.
+The near-frontal sepia portrait shows a clear forehead and ears and very close-looking temples. The pale headpiece covers the entire crown. The ImageGen sheet omits it so the head and haircut are visible from every angle, and extends the close trim across the hidden area as one plausible reconstruction.
 
-| Zone | Visual target | Evidence |
-| --- | --- | --- |
-| Front and temples | Near-bare appearance. About 0–2 mm is a starting point for recreating the visible effect. | The forehead is clear and no longer strands are visible at the temples. |
-| Sides and ear area | Close, even coverage with clear ears and minimal visible sideburns. | Only the near-front edges are visible in the source. |
-| Back and nape | Short, close outline in the preview. | Inferred. |
-| Crown and top | Keep covered in the preview. | The source does not establish length, sectioning, or how the oval was attached. |
+| Zone | What to use from the preview |
+| --- | --- |
+| Front and temples | Aim for the near-bare appearance visible at the temples. About 0–2 mm is a starting point for that effect. The exact upper hairline is partly hidden. |
+| Sides and ear area | Keep the ears clear and sideburns minimal. The photo shows only the near-front edges. |
+| Back and nape | The short, even outline is inferred. |
+| Crown and top | The matching close trim is illustrative. The original does not establish the actual length, shape, or sectioning here. |
 
-Fit the oval low and a little lower on the viewer's left from the front. Judge the overhang relative to the head. The suggested trim is a visual approximation. The front is supported by the photo, and both profiles and the back are reconstructed.
+The original supports the near-frontal view. Both profiles and the back are reconstructed. Avoid using the exposed crown in this sheet as evidence for a historical cutting length.
 
 <details>
-<summary>ImageGen prompts</summary>
+<summary>ImageGen prompt</summary>
 
 ```text
-Make a faithful archival photographic four-view reference sheet of the person and presentation in image 1 (the original Princess Hemwadee portrait), using image 2 as a close crop of the exact same source. The target is the visible head treatment only. The primary image is nearly frontal and the top is obscured. Keep the very closely cropped or near-bare-looking temples, clear ears, open forehead, and the distinctive large LOW, broad ivory oval headpiece that sits on the crown with a slight tilt: viewer-left edge a little lower than viewer-right in the front view. The headpiece is smooth and pale, like a gently rounded flat oval with a slim darker narrow oval area visible toward the far rim. The photo does not resolve whether that darker area is hair or shadow. Reproduce the visible contrast without exposing any unknown hair under the headpiece, adding a bun or high topknot, or inventing a tall hat, black band, floral trim, frills, jewels, crown points, or veil. Keep the edge low, broad and softly rounded with a thin low profile clearly visible in both side panels. All four views use the same headpiece, not a new design between views. The unseen sides and rear are a restrained continuation of the visible close treatment, with any crown hair concealed.
-Preserve the original sitter's likeness, apparent age, expression, ornate closed high collar and bright detailed period garment, warm faded brown-and-cream sepia, soft low-contrast portrait lighting, tactile fine archival grain, mottled patterned brown backdrop. Preserve the source's softness and light faded highlights without making it a modern glamour portrait. Tightly crop head and upper shoulders but keep full headpiece and ears in view. Output one 2×2 sheet with simple thin dividers, exact labels FRONT top left, RIGHT SIDE top right (nose right), LEFT SIDE bottom left (nose left), BACK bottom right (straight rear). Keep all four panels photographic.
+Edit image 1, the existing four-view hairstyle sheet, to remove the large pale oval headpiece completely from all four panels. Forehead, temples, entire top and crown, both ears and nape must be visible and unobstructed. Keep the same specific sitter from image 1, age, face, proportions, posture, lighting, archive sepia color, mottled background, original period high-collar garment, 2x2 layout and exact FRONT / RIGHT SIDE / LEFT SIDE / BACK labels and angles. Image 2, the original Princess Hemwadee portrait, is the primary evidence for the closely cut hair visible at the temples. No head ornaments, veil, straps, band, bun, topknot, or styling added. The original photo hides the top, so reveal it as a minimal visual inference: continue the very close even fine stubble at the sides and temples high over the rest of the head, respecting the sitter's natural growth, head shape and thin or bare areas. Use close approximately 0–2 mm, no longer patch, fade or thick flat haircut on top. Show genuine extremely fine hair texture in the exposed areas, natural head shape and seamless background where the object was removed. Center each head with enough air above it. Preserve all other features. The sitter of the existing reconstruction is used. Preserve the very close-looking sides in the source and render the hidden top conservatively with the same unobtrusive stubble.
 ```
 
 </details>
