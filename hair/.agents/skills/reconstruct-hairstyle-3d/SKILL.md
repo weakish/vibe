@@ -23,7 +23,8 @@ This skill is agent-agnostic: any agent and model combination that can generate/
 
 | Input | Default if omitted | Notes |
 | --- | --- | --- |
-| Source photo | Required — ask if missing | Portrait showing the target hairstyle. |
+| Source photo | Required — ask if missing | Primary photo showing the target hairstyle and photographic style. |
+| Supplemental references | Optional | User-provided photos or illustrations that clarify specific details of the source hairstyle. |
 | Output image | `outputs/<stem>_4view.png` (or `.jpg`) | 2×2 grid labeled `FRONT`, `RIGHT SIDE`, `LEFT SIDE`, `BACK`. |
 | Cut notes | `outputs/<stem>_cut_notes.md` | Zone-by-zone lengths, technique, hairline, and styling notes. |
 | Wearer photos or video | Omit for a reference sheet only | A front view and at least one true profile are required. A second profile, a back view, and a top view improve coverage. |
@@ -45,6 +46,8 @@ View the input image directly before writing any prompt or cut notes. Record:
 3. **Evidence for the cut notes:** record which details are visible, which are partly obscured, and which must be inferred. Treat lengths estimated from the photo as approximate.
 4. **Defining features:** name the few visible details a wearer preview must preserve for the style to remain recognizable. Crop the original around subtle features such as a hairline. Record the contour and its direction against landmarks, the open skin around it, the edge definition, and whether the hair lies in one layer or overlaps. Use the original crop to check details that a generated reference can smooth away.
 
+Inspect any supplemental references alongside the source. Identify what each helps explain, such as the direction of a part or how two sections meet. The source photo governs the haircut, subject, and photographic style. When the images disagree, follow what is visible in the source. Treat details the source cannot confirm as inferences informed by the supplemental image.
+
 ### Critical fidelity rules
 
 - **Preserve the original photo's era and photographic style.** Do not turn a vintage portrait into a modern editorial studio photo — modernizing the photo causes both image generators and hairstylists to subconsciously default to contemporary fades and styled quiffs.
@@ -65,6 +68,7 @@ Never silently fall back to drawing a synthetic/cartoon Python plot when image g
 
 Prompt the chosen image-generation backend with:
 - The source photo attached/referenced directly.
+- When useful, the supplemental images with a brief instruction identifying the specific detail each clarifies and the source photo as the primary reference.
 - Explicit instruction to **match the source photo's era, color/sepia tone, lighting, film grain, and attire**.
 - Explicit **2×2 grid layout** with clean, understated labels: `FRONT` (top-left), `RIGHT SIDE` (top-right, showing the subject's right ear), `LEFT SIDE` (bottom-left, showing the subject's left ear), `BACK` (bottom-right). Keep the same subject, lighting, and hair proportions across all four panels.
 - The exact observed hairstyle traits from Step 1, including explicit negative constraints against unwanted modernization (e.g., `no modern fade`, `no razor lineup`, `no lifted quiff`).
@@ -83,7 +87,7 @@ Create `outputs/<stem>_cut_notes.md` alongside the 4-view image with:
 - **Cut overview:** style name, era/finish context (e.g., natural scissor-cut vs clipper fade), and overall silhouette.
 - **Zone-by-zone table:** `Front / Center Top`, `Mid-Crown to Back Crown`, `Sides & Temples`, `Sideburns`, and `Back & Nape` with estimated lengths (`mm` / inches) and matching technique (scissor-over-comb, uniform scissor cut, or specific clipper guards only when actually applicable).
 - **Hairline & styling notes:** natural vs lined-up hairline, ear outline, nape finish (natural tapered vs blocked), and minimal/dry vs product styling.
-- **Source coverage:** identify which views or details are inferred in the notes themselves so a stylist can check them before cutting.
+- **Source coverage:** identify any supplemental reference used, what it clarified, and which views or details are still inferred so a stylist can check them before cutting.
 
 ## Step 5 — Visually verify the reference sheet
 
@@ -114,7 +118,7 @@ Inspect the stills before prompting. Record visible head shape, ears, neck, hair
 
 ### Generate
 
-Attach the wearer stills for identity, the reference 4-view sheet for the haircut, and the source portrait for visible defining details and photographic style. For the full wearer sheet, use the same 2×2 layout and labels as Step 3.
+Attach the wearer stills for identity, the reference 4-view sheet for the haircut, and the source portrait for visible defining details and photographic style. Give any supplemental image the same limited role as in Step 3. For the full wearer sheet, use the same 2×2 layout and labels as Step 3.
 
 Save the wearer output from the inputs table.
 
