@@ -1,5 +1,5 @@
 ---
-name: reconstruct-hairstyle-3d
+name: hairstyle-reference
 description: >-
   Generate a photorealistic 4-view hairstylist reference sheet (FRONT, RIGHT
   SIDE, LEFT SIDE, BACK) and actionable cut notes from a hairstyle photo.
