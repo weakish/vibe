@@ -43,6 +43,7 @@ The sides and nape need roughly 3–6 mm of growth before they can reach the ref
 ## Check
 
 - All four panels are the same wearer.
-- `RIGHT SIDE` shows her right ear (stud cluster), with the nose toward the left of that panel.
-- `LEFT SIDE` shows her left ear (one hoop), with the nose toward the right of that panel.
+- `RIGHT SIDE` shows her right ear, with the nose toward the left of that panel. That ear is the lobe cluster: a tiny stud, an eye-shaped stud, a short green stone, and one small hoop.
+- `LEFT SIDE` shows her left ear, with the nose toward the right of that panel. That ear is a column of four thin hoops plus lobe pieces.
+- The front and back use those same two sets. On both, her left ear is on the viewer's right.
 - The print matches the sepia reference. The crop matches the reference sheet except for the shorter sides and nape.
