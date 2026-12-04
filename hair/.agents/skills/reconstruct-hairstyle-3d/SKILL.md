@@ -2,16 +2,20 @@
 name: reconstruct-hairstyle-3d
 description: >-
   Generate a photorealistic 4-view hairstylist reference sheet (FRONT, RIGHT
-  SIDE, LEFT SIDE, BACK) and actionable cut notes from a single photo of a
-  hairstyle. Generic across any image-capable agent/model (prefers Codex over
-  Grok and Antigravity when all three are available). Use when the user
-  provides a hairstyle photo and wants a multi-view reference for a hairstylist
-  or barber.
+  SIDE, LEFT SIDE, BACK) and actionable cut notes from a hairstyle photo.
+  With photos or turnaround video of a real person's head, also preview
+  that haircut on them.
+  Generic across any image-capable agent/model (prefers Codex over Grok and
+  Antigravity when all three are available). Use when the user provides a
+  hairstyle photo and wants a multi-view stylist reference, or a preview of
+  that haircut on someone else.
 ---
 
 # Hairstyle 4-View Stylist Reference from Photo
 
-Turn a single portrait or hairstyle photo into a **4-view photorealistic reference sheet** (`FRONT`, `RIGHT SIDE`, `LEFT SIDE`, `BACK`) paired with **actionable hairstylist cut notes** that work natively in any browser or phone.
+Turn a hairstyle photo into a **4-view photorealistic reference sheet** (`FRONT`, `RIGHT SIDE`, `LEFT SIDE`, `BACK`) paired with **actionable hairstylist cut notes** that work natively in any browser or phone.
+
+When the user also supplies photos or a turnaround video of a real person's head, build the reference sheet first, then preview the haircut on that person using the eligible views in Step 6.
 
 This skill is agent-agnostic: any agent and model combination that can generate/edit images from a reference photo can run it.
 
@@ -22,8 +26,11 @@ This skill is agent-agnostic: any agent and model combination that can generate/
 | Source photo | Required — ask if missing | Portrait showing the target hairstyle. |
 | Output image | `outputs/<stem>_4view.png` (or `.jpg`) | 2×2 grid labeled `FRONT`, `RIGHT SIDE`, `LEFT SIDE`, `BACK`. |
 | Cut notes | `outputs/<stem>_cut_notes.md` | Zone-by-zone lengths, technique, hairline, and styling notes. |
+| Wearer photos or video | Omit for a reference sheet only | A front view and at least one true profile are required. A second profile, a back view, and a top view improve coverage. |
+| Wearer output | `outputs/<wearer-stem>_4view.png` | Second 2×2 sheet. If this default resolves to the reference image path, use `outputs/<wearer-stem>_wearer_4view.png`. |
+| Adaptation notes | `outputs/<wearer-stem>_adaptation.md` | What transferred, what changed, and why. |
 
-Do not invent a missing photo path or silently swap a different hairstyle photo.
+Do not invent a missing photo path or silently swap a different hairstyle photo. Choose a stem that identifies the wearer. Before writing, ensure that each output resolves to a distinct path.
 
 ## Step 1 — Inspect the source photo carefully
 
@@ -77,7 +84,7 @@ Create `outputs/<stem>_cut_notes.md` alongside the 4-view image with:
 - **Hairline & styling notes:** natural vs lined-up hairline, ear outline, nape finish (natural tapered vs blocked), and minimal/dry vs product styling.
 - **Source coverage:** identify which views or details are inferred in the notes themselves so a stylist can check them before cutting.
 
-## Step 5 — Visually verify before delivery
+## Step 5 — Visually verify the reference sheet
 
 1. **Open and inspect** the generated 4-view image side-by-side against the source photo.
 2. Check:
@@ -85,4 +92,50 @@ Create `outputs/<stem>_cut_notes.md` alongside the 4-view image with:
    - Do the top-to-side thickness contrast, front wave height, side texture/edges, and sideburns match the source photo without modern drift?
    - Are all 4 panels (`FRONT`, `RIGHT SIDE`, `LEFT SIDE`, `BACK`) consistent in subject, length, and lighting?
    - Do the two profile panels show opposite sides, with each label matching the visible ear?
-3. Report the saved image path, the cut-notes path, which backend generated the image, and which views (typically back/far side) were inferred.
+
+## Step 6 — Preview the haircut on a real person
+
+Go to Delivery when the user supplied neither wearer photos nor video.
+
+### Wearer stills
+
+For a turnaround video, extract one sharp frame for each available view. A top view can help show the crown whorl and top density.
+
+Check the required views after extracting any frames. If the front view or a true profile is missing, go to Delivery and name the missing requirement.
+
+Inspect the stills before prompting. Record visible head shape, ears, neck, hairline, growth direction, density, curl, current length, and hair color. Mark missing views and distinguish observed traits from estimates or unknowns. When the top view is absent, report any crown details that had to be inferred.
+
+### Adapt the haircut
+
+- **Haircut:** transfer relative zone lengths, silhouette, part, weight line, taper, and finish. Scale those lengths onto this head and write the adjusted lengths in the adaptation notes.
+- **Person:** keep this person's face, ears, head shape, neck, hairline, growth direction, density, curl, and hair color. Skin texture stays theirs. The reference color grade tints their skin and hair the same way it tints the reference.
+- **Limits:** when their current length or density cannot support a zone, show the closest cut they can wear now. Record how much additional length is needed where it can be estimated, and identify any adaptations due to density. Match the reference curl or hair color only when they ask.
+
+### Generate
+
+Attach the wearer stills for identity, the reference 4-view sheet for the haircut, and the source portrait for lighting, color grade, grain, backdrop, and attire. Use the same 2×2 layout and labels as Step 3.
+
+Save the wearer output from the inputs table.
+
+### Adaptation notes
+
+Write the adaptation notes from the inputs table:
+
+- what transferred
+- what changed and why (head shape, volume, length, hairline, curl, color)
+- adjusted zone lengths for this head
+- additional length needed and adaptations due to density, if any
+- which wearer views were inferred
+
+### Verify
+
+Open the wearer sheet beside the reference sheet, the wearer stills, and the source portrait. Check:
+
+- every panel is the same wearer, with their face, ears, and head shape
+- the haircut matches the reference sheet except for the recorded adaptations
+- lighting, color grade, and photographic style match the reference portrait
+- profile labels match the visible ear
+
+## Delivery
+
+Report the reference image and cut-note paths, the backend, and the inferred views. If the wearer preview succeeded, include its image and adaptation-note paths, its backend if different, and its inferred views. If wearer inputs were supplied but the preview could not be made, report what blocked it.
