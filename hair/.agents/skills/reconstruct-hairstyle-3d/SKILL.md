@@ -51,6 +51,7 @@ Inspect any supplemental references alongside the source. Identify what each hel
 ### Critical fidelity rules
 
 - **Preserve the original photo's era and photographic style.** Do not turn a vintage portrait into a modern editorial studio photo — modernizing the photo causes both image generators and hairstylists to subconsciously default to contemporary fades and styled quiffs.
+- **Keep the haircut visible.** Omit decorative headpieces and hair ornaments from the reference views and wearer previews. Keep an accessory only when it physically holds the target style in place, such as an elastic securing a section or pins holding a roll. If an omitted item hid part of the cut, identify that area in the stylist or adaptation notes and mark any reconstruction of it as inferred.
 - **Do not inject modern barbershop buzzwords** (`skin fade`, `razor lineup`, `textured quiff`, `#1.5 guard`) unless those features are actually visible in the source photo. If the photo shows a slightly grown-out scissor-cut or manual-clipper crop, describe it explicitly as un-faded, soft-edged, and natural.
 - **Anchor on relative contrast**, not exaggerated styling (e.g., "center-front only slightly fuller ~12–16 mm than ~6–10 mm sides, lying flat with a subtle low-profile cowlick — no lifted quiff").
 
@@ -70,6 +71,7 @@ Prompt the chosen image-generation backend with:
 - The source photo attached/referenced directly.
 - When useful, the supplemental images with a brief instruction identifying the specific detail each clarifies and the source photo as the primary reference.
 - Explicit instruction to **match the source photo's era, color/sepia tone, lighting, film grain, and attire**.
+- When the source includes hair accessories, specify which ones to omit and which fasteners are needed to hold the shape.
 - Explicit **2×2 grid layout** with clean, understated labels: `FRONT` (top-left), `RIGHT SIDE` (top-right, showing the subject's right ear), `LEFT SIDE` (bottom-left, showing the subject's left ear), `BACK` (bottom-right). Keep the same subject, lighting, and hair proportions across all four panels.
 - The exact observed hairstyle traits from Step 1, including explicit negative constraints against unwanted modernization (e.g., `no modern fade`, `no razor lineup`, `no lifted quiff`).
 
@@ -95,6 +97,7 @@ Create `outputs/<stem>_cut_notes.md` alongside the 4-view image with:
 2. Check:
    - Does the photographic style/era match the source photo?
    - Do the top-to-side thickness contrast, front wave height, side texture/edges, and sideburns match the source photo without modern drift?
+   - Is the cut clear in each view, with only the fasteners needed to hold the style?
    - Are all 4 panels (`FRONT`, `RIGHT SIDE`, `LEFT SIDE`, `BACK`) consistent in subject, length, and lighting?
    - Do the two profile panels show opposite sides, with each label matching the visible ear?
 
@@ -118,7 +121,7 @@ Inspect the stills before prompting. Record visible head shape, ears, neck, hair
 
 ### Generate
 
-Attach the wearer stills for identity, the reference 4-view sheet for the haircut, and the source portrait for visible defining details and photographic style. Give any supplemental image the same limited role as in Step 3. For the full wearer sheet, use the same 2×2 layout and labels as Step 3.
+Attach the wearer stills for identity, the reference 4-view sheet for the haircut, and the source portrait for visible defining details and photographic style. Apply the same accessory rule as for the reference sheet, even if an input still includes a decorative item. Give any supplemental image the same limited role as in Step 3. For the full wearer sheet, use the same 2×2 layout and labels as Step 3.
 
 Save the wearer output from the inputs table.
 
@@ -138,6 +141,7 @@ Open the wearer render beside the reference sheet, the wearer stills, and the or
 
 - every panel is the same wearer, with their face, ears, and head shape
 - the defining features are clear in the rendered image, including the correct direction and position of each edge, the intended width or height of trimmed areas, and the correct layering
+- only accessories needed to hold the hairstyle are present
 - lighting, color grade, and photographic style match the reference portrait
 - profile labels match the visible ear
 
