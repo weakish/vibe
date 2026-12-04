@@ -52,7 +52,7 @@ carries photochemical grain rather than a clinical sheen.
 [SF Cinema showtimes](https://cinematic.asia/movie/dune-re-release) ·
 [Poster](https://cinematic.asia/p_posters/dune-re-release.jpg) ·
 [Official trailer on YouTube](https://www.youtube.com/watch?v=8g18jFHCLXk) ·
-[Film reference](https://en.wikipedia.org/wiki/Dune_(2021_film)) · OMDb ID `tt1160419`
+[Film reference](https://en.wikipedia.org/wiki/Dune_(2021_film)) · OMDb ID [`tt1160419`](https://www.omdbapi.com/?i=tt1160419)
 
 **Worth a watch?** Yes in IMAX, especially if you want to revisit Arrakis on a
 giant screen before *Part Three* opens. Watch how the frame expands over the
@@ -73,7 +73,7 @@ Three astronauts survive a destructive re-entry only to find their capsule sinki
 
 Director: Idris Elba, Martin Owen. Cinematography: Mark Silk.
 
-[Showtimes](https://cinematic.asia/movie/above-the-below) · [Poster](https://cinematic.asia/p_posters/above-the-below.jpg) · [Trailer on YouTube](https://www.youtube.com/watch?v=uO4wsV7HEUY) · [Crew credits](https://www.themoviedb.org/movie/1198746/cast) · OMDb ID `tt29634374`
+[Showtimes](https://cinematic.asia/movie/above-the-below) · [Poster](https://cinematic.asia/p_posters/above-the-below.jpg) · [Trailer on YouTube](https://www.youtube.com/watch?v=uO4wsV7HEUY) · [Crew credits](https://www.themoviedb.org/movie/1198746/cast) · OMDb ID [`tt29634374`](https://www.omdbapi.com/?i=tt29634374)
 
 ### All the Lovers in the Night (ในคืนเหงาที่เราพบกัน)
 
@@ -81,7 +81,7 @@ Adapted from Mieko Kawakami’s novel, a solitary Tokyo proofreader’s carefull
 
 Director: Yukiko Sode. Cinematography: Yasuyuki Sasaki. **Shot on 16mm.** [Cannes press notes](https://cdn.festival-cannes.com/media/uploads/2026/05/203867.pdf)
 
-[Showtimes](https://cinematic.asia/movie/all-the-lovers-in-the-night) · [Poster](https://cinematic.asia/p_posters/all-the-lovers-in-the-night.jpg) · [Trailer on YouTube](https://www.youtube.com/watch?v=QjJVkqeMusE) · [Crew credits](https://www.themoviedb.org/movie/1560309/cast) · OMDb ID `tt41592995`
+[Showtimes](https://cinematic.asia/movie/all-the-lovers-in-the-night) · [Poster](https://cinematic.asia/p_posters/all-the-lovers-in-the-night.jpg) · [Trailer on YouTube](https://www.youtube.com/watch?v=QjJVkqeMusE) · [Crew credits](https://www.themoviedb.org/movie/1560309/cast) · OMDb ID [`tt41592995`](https://www.omdbapi.com/?i=tt41592995)
 
 ### The Black Ball (La bola negra)
 
@@ -89,7 +89,7 @@ Three linked queer lives across 1932, 1937 and 2017 draw on an unfinished play b
 
 Director: Javier Calvo, Javier Ambrossi. Cinematography: Gris Jordana. **Shot on 35mm.**
 
-[Showtimes](https://cinematic.asia/movie/black-ball) · [Poster](https://cinematic.asia/p_posters/black-ball.jpg) · [Trailer on YouTube](https://www.youtube.com/watch?v=PoPP4UueUOg) · [Crew credits](https://www.themoviedb.org/movie/1422041/cast) · OMDb ID `tt35511966`
+[Showtimes](https://cinematic.asia/movie/black-ball) · [Poster](https://cinematic.asia/p_posters/black-ball.jpg) · [Trailer on YouTube](https://www.youtube.com/watch?v=PoPP4UueUOg) · [Crew credits](https://www.themoviedb.org/movie/1422041/cast) · OMDb ID [`tt35511966`](https://www.omdbapi.com/?i=tt35511966)
 
 ### Casino Cambodia
 
@@ -105,7 +105,7 @@ Watch how close the camera stays to a father and son in New York’s crowded nig
 
 Director: Jordan Firstman. Cinematography: Adam Newport-Berra. **Shot on 35mm.** The opening taxi shot used an ARRI 235. [Kodak production interview](https://www.kodak.com/en/motion/blog-post/club-kid/)
 
-[Showtimes](https://cinematic.asia/movie/club-kid) · [Poster](https://cinematic.asia/p_posters/club-kid.jpg) · [Trailer on YouTube](https://www.youtube.com/watch?v=guKEdb_iRXw) · [Crew credits](https://www.themoviedb.org/movie/1585239/cast) · OMDb ID `tt38058097`
+[Showtimes](https://cinematic.asia/movie/club-kid) · [Poster](https://cinematic.asia/p_posters/club-kid.jpg) · [Trailer on YouTube](https://www.youtube.com/watch?v=guKEdb_iRXw) · [Crew credits](https://www.themoviedb.org/movie/1585239/cast) · OMDb ID [`tt38058097`](https://www.omdbapi.com/?i=tt38058097)
 
 ### Detective Conan: The Crimson Closing Day (ยอดนักสืบจิ๋วโคนัน บทส่งท้ายสีชาด)
 
@@ -129,7 +129,7 @@ A 17-year-old tee-girl at an exclusive golf club outside Manila uncovers the qui
 
 Director: Rafael Manuel. Cinematography: Xenia Patricia. ARRI ALEXA 35, digital (Canon K35 lenses). [Sundance camera report](https://ymcinema.com/2026/02/04/cameras-behind-sundance-2026-features-arri-sony/)
 
-[Showtimes](https://cinematic.asia/movie/filipinana) · [Poster](https://cinematic.asia/p_posters/filipinana.jpg) · [Trailer on YouTube](https://www.youtube.com/watch?v=Mq-7rJqNJ4I) · [Crew credits](https://www.themoviedb.org/movie/1417935/cast) · OMDb ID `tt29512008`
+[Showtimes](https://cinematic.asia/movie/filipinana) · [Poster](https://cinematic.asia/p_posters/filipinana.jpg) · [Trailer on YouTube](https://www.youtube.com/watch?v=Mq-7rJqNJ4I) · [Crew credits](https://www.themoviedb.org/movie/1417935/cast) · OMDb ID [`tt29512008`](https://www.omdbapi.com/?i=tt29512008)
 
 ### Focker in-Law (ศึกครอบครัวตัวแสบ)
 
@@ -137,7 +137,7 @@ A studio-comedy night if you want to see Greg Focker and Jack Byrnes clash again
 
 Director: John Hamburg. Cinematography: Barry Peterson. Sony VENICE 2, digital. [Sony production credits](https://sony-cinematography.com/shot-on-sony/fockerinlaw/)
 
-[Showtimes](https://cinematic.asia/movie/focker-in-law) · [Poster](https://cinematic.asia/p_posters/focker-in-law.jpg) · [Trailer on YouTube](https://www.youtube.com/watch?v=9CKu3WoMYCg) · [Crew credits](https://www.themoviedb.org/movie/1400336/cast) · OMDb ID `tt34966140`
+[Showtimes](https://cinematic.asia/movie/focker-in-law) · [Poster](https://cinematic.asia/p_posters/focker-in-law.jpg) · [Trailer on YouTube](https://www.youtube.com/watch?v=9CKu3WoMYCg) · [Crew credits](https://www.themoviedb.org/movie/1400336/cast) · OMDb ID [`tt34966140`](https://www.omdbapi.com/?i=tt34966140)
 
 ### The Further Mis-Adventures of Cliff Booth
 
@@ -145,7 +145,7 @@ Set eight years after *Once Upon a Time in... Hollywood*, Cliff Booth works as a
 
 Director: David Fincher. Cinematography: Erik Messerschmidt. RED V-Raptor, digital (scanned to film). [Panavision production credits](https://www.panavision.com/highlights/credits/credits-detail/the-further-mis-adventures-of-cliff-booth)
 
-[Showtimes](https://cinematic.asia/movie/further-mis-adventures-of-cliff-booth) · [Poster](https://cinematic.asia/p_posters/further-mis-adventures-of-cliff-booth.jpg) · [Trailer on YouTube](https://www.youtube.com/watch?v=fJH-wfSXnWg) · [Crew credits](https://www.themoviedb.org/movie/1457866/cast) · OMDb ID `tt36408401`
+[Showtimes](https://cinematic.asia/movie/further-mis-adventures-of-cliff-booth) · [Poster](https://cinematic.asia/p_posters/further-mis-adventures-of-cliff-booth.jpg) · [Trailer on YouTube](https://www.youtube.com/watch?v=fJH-wfSXnWg) · [Crew credits](https://www.themoviedb.org/movie/1457866/cast) · OMDb ID [`tt36408401`](https://www.omdbapi.com/?i=tt36408401)
 
 ### Godzilla Minus Zero
 
@@ -153,7 +153,7 @@ For kaiju fans, the scale of a battered city gives the monster a human point of 
 
 Director: Takashi Yamazaki. Cinematography: Kōzō Shibasaki.
 
-[Major Cineplex listing](https://www.majorcineplex.com/movie/godzilla-minus-zero) · [Poster](https://cdn.majorcineplex.com/uploads/movie/5204/thumb_5204.jpg) · [Trailer on YouTube](https://www.youtube.com/watch?v=pWJjYoqVSjQ) · [Crew credits](https://www.themoviedb.org/movie/1381071/cast) · OMDb ID `tt34384661`
+[Major Cineplex listing](https://www.majorcineplex.com/movie/godzilla-minus-zero) · [Poster](https://cdn.majorcineplex.com/uploads/movie/5204/thumb_5204.jpg) · [Trailer on YouTube](https://www.youtube.com/watch?v=pWJjYoqVSjQ) · [Crew credits](https://www.themoviedb.org/movie/1381071/cast) · OMDb ID [`tt34384661`](https://www.omdbapi.com/?i=tt34384661)
 
 ### Heals (ฮีลส์)
 
@@ -161,7 +161,7 @@ See the documentary for the life behind Thai drag performer Pangina Heals’s st
 
 Director: Pailin Wedel. Cinematography: unconfirmed.
 
-[Showtimes](https://cinematic.asia/movie/heals) · [Poster](https://cinematic.asia/p_posters/heals.jpg) · [Trailer on YouTube](https://www.youtube.com/watch?v=1w0va4EKPgI) · [Crew credits](https://www.themoviedb.org/movie/1574630/cast) · OMDb ID `tt29085018`
+[Showtimes](https://cinematic.asia/movie/heals) · [Poster](https://cinematic.asia/p_posters/heals.jpg) · [Trailer on YouTube](https://www.youtube.com/watch?v=1w0va4EKPgI) · [Crew credits](https://www.themoviedb.org/movie/1574630/cast) · OMDb ID [`tt29085018`](https://www.omdbapi.com/?i=tt29085018)
 
 ### Hexed (มหัศจรรย์เวทมนตร์อลเวง)
 
@@ -169,7 +169,7 @@ A family-friendly animated adventure following a teenager and her cautious mothe
 
 Director: Jason Hand, Josie Trinidad. Cinematography: Nathan Detroit Warner (layout), Amol Sathe, Adolph Lusinsky, Brian Leach (lighting).
 
-[Showtimes](https://cinematic.asia/movie/hexed) · [Poster](https://cinematic.asia/p_posters/hexed.jpg) · [Trailer on YouTube](https://www.youtube.com/watch?v=9ke5KSOUl-U) · [Crew credits](https://www.themoviedb.org/movie/1538497/cast) · OMDb ID `tt38077943`
+[Showtimes](https://cinematic.asia/movie/hexed) · [Poster](https://cinematic.asia/p_posters/hexed.jpg) · [Trailer on YouTube](https://www.youtube.com/watch?v=9ke5KSOUl-U) · [Crew credits](https://www.themoviedb.org/movie/1538497/cast) · OMDb ID [`tt38077943`](https://www.omdbapi.com/?i=tt38077943)
 
 ### The Hunger Games: Sunrise on the Reaping
 
@@ -193,7 +193,7 @@ A Hindi war drama inspired by the 2020 Galwan Valley clash, opening 4 December a
 
 Director: Apoorva Lakhia. Cinematography: Fasahat Khan.
 
-[Showtimes](https://cinematic.asia/movie/maatrubhumi) · [Poster](https://cinematic.asia/p_posters/maatrubhumi.jpg) · [Crew credits](https://www.themoviedb.org/movie/1475768/cast) · [Film reference](https://en.wikipedia.org/wiki/Maatrubhumi:_May_War_Rest_in_Peace) · OMDb ID `tt27610832`
+[Showtimes](https://cinematic.asia/movie/maatrubhumi) · [Poster](https://cinematic.asia/p_posters/maatrubhumi.jpg) · [Crew credits](https://www.themoviedb.org/movie/1475768/cast) · [Film reference](https://en.wikipedia.org/wiki/Maatrubhumi:_May_War_Rest_in_Peace) · OMDb ID [`tt27610832`](https://www.omdbapi.com/?i=tt27610832)
 
 ### Never After Dark (มืดค่ำ อย่า! ย่างกราย)
 
@@ -201,7 +201,7 @@ A medium who refuses to work after sunset gives this Japanese ghost story a rule
 
 Director: Dave Boyle. Cinematography: Patrick Ouziel.
 
-[Showtimes](https://cinematic.asia/movie/never-after-dark) · [Poster](https://cinematic.asia/p_posters/never-after-dark.jpg) · [Trailer on YouTube](https://www.youtube.com/watch?v=fu33xTw654A) · [Crew credits](https://www.themoviedb.org/movie/1629051/cast) · OMDb ID `tt38589433`
+[Showtimes](https://cinematic.asia/movie/never-after-dark) · [Poster](https://cinematic.asia/p_posters/never-after-dark.jpg) · [Trailer on YouTube](https://www.youtube.com/watch?v=fu33xTw654A) · [Crew credits](https://www.themoviedb.org/movie/1629051/cast) · OMDb ID [`tt38589433`](https://www.omdbapi.com/?i=tt38589433)
 
 ### Pha-Jaan: Deathbound (ผ่าจ้าน)
 
@@ -225,7 +225,7 @@ Best for viewers who already follow Madoka and Homura; the magical-girl imagery 
 
 Director: Yukihiro Miyamoto. Cinematography: Takayuki Aizu.
 
-[Showtimes](https://cinematic.asia/movie/puella-magi-madoka-magica-the-movie-walpurgisnacht-rising) · [Poster](https://cinematic.asia/p_posters/puella-magi-madoka-magica-the-movie-walpurgisnacht-rising.jpg) · [Trailer on YouTube](https://www.youtube.com/watch?v=UXQwGC2P9gw) · [Crew credits](https://www.themoviedb.org/movie/822653/cast) · OMDb ID `tt14521412`
+[Showtimes](https://cinematic.asia/movie/puella-magi-madoka-magica-the-movie-walpurgisnacht-rising) · [Poster](https://cinematic.asia/p_posters/puella-magi-madoka-magica-the-movie-walpurgisnacht-rising.jpg) · [Trailer on YouTube](https://www.youtube.com/watch?v=UXQwGC2P9gw) · [Crew credits](https://www.themoviedb.org/movie/822653/cast) · OMDb ID [`tt14521412`](https://www.omdbapi.com/?i=tt14521412)
 
 ### Ramayana: Rise of a Legend
 
@@ -233,7 +233,7 @@ Choose the epic for Rama’s exile and the scale of the journey. Check the editi
 
 Director: Nitesh Tiwari. Cinematography: Mahesh Limaye, Pankaj Kumar.
 
-[Showtimes](https://cinematic.asia/movie/ramayana-rise-of-a-legend-director-cut) · [Poster](https://cinematic.asia/p_posters/ramayana-rise-of-a-legend-director-cut.jpg) · [Trailer on YouTube](https://www.youtube.com/watch?v=AYkPRN874m8) · [Crew credits](https://www.themoviedb.org/movie/656908/cast) · OMDb ID `tt27988879`
+[Showtimes](https://cinematic.asia/movie/ramayana-rise-of-a-legend-director-cut) · [Poster](https://cinematic.asia/p_posters/ramayana-rise-of-a-legend-director-cut.jpg) · [Trailer on YouTube](https://www.youtube.com/watch?v=AYkPRN874m8) · [Crew credits](https://www.themoviedb.org/movie/656908/cast) · OMDb ID [`tt27988879`](https://www.omdbapi.com/?i=tt27988879)
 
 ### Rascal Does Not Dream of a Dear Friend
 
@@ -257,7 +257,7 @@ A festive action-comedy sequel sending Santa back into a brawl against mall-inva
 
 Director: Tommy Wirkola. Cinematography: Matthew Weston.
 
-[Showtimes](https://cinematic.asia/movie/violent-night-2) · [Poster](https://cinematic.asia/p_posters/violent-night-2.jpg) · [Trailer on YouTube](https://www.youtube.com/watch?v=FmM2giDwLAE) · [Crew credits](https://www.themoviedb.org/movie/1078446/cast) · OMDb ID `tt32432428`
+[Showtimes](https://cinematic.asia/movie/violent-night-2) · [Poster](https://cinematic.asia/p_posters/violent-night-2.jpg) · [Trailer on YouTube](https://www.youtube.com/watch?v=FmM2giDwLAE) · [Crew credits](https://www.themoviedb.org/movie/1078446/cast) · OMDb ID [`tt32432428`](https://www.omdbapi.com/?i=tt32432428)
 
 ### Yeh Prem Mol Liya (รักนี้...มีค่ากว่าสิ่งใด)
 
@@ -265,7 +265,7 @@ A Hindi romantic family drama for viewers who enjoy musical numbers and the fall
 
 Director: Sooraj R. Barjatya. Cinematography: Manoj Kumar Khatoi.
 
-[Showtimes](https://cinematic.asia/movie/yeh-prem-mol-liya) · [Poster](https://cinematic.asia/p_posters/yeh-prem-mol-liya.jpg) · [Trailer on YouTube](https://www.youtube.com/watch?v=vdhNar4uxm4) · [Crew credits](https://www.themoviedb.org/movie/1209723/cast) · OMDb ID `tt38907401`
+[Showtimes](https://cinematic.asia/movie/yeh-prem-mol-liya) · [Poster](https://cinematic.asia/p_posters/yeh-prem-mol-liya.jpg) · [Trailer on YouTube](https://www.youtube.com/watch?v=vdhNar4uxm4) · [Crew credits](https://www.themoviedb.org/movie/1209723/cast) · OMDb ID [`tt38907401`](https://www.omdbapi.com/?i=tt38907401)
 
 ### You Can See Everything
 
@@ -273,7 +273,7 @@ Filmed in the thirty-four days before Elizabeth Holmes reported to prison, Natha
 
 Director: Nathan Fielder, Lance Oppenheim. Cinematography: David Bolen.
 
-[Showtimes](https://cinematic.asia/movie/you-can-see-everything) · [Poster](https://cinematic.asia/p_posters/you-can-see-everything.jpg) · [Trailer on YouTube](https://www.youtube.com/watch?v=IEx8D1Wb__U) · [Crew credits](https://www.themoviedb.org/movie/1765072/cast) · OMDb ID `tt45368240`
+[Showtimes](https://cinematic.asia/movie/you-can-see-everything) · [Poster](https://cinematic.asia/p_posters/you-can-see-everything.jpg) · [Trailer on YouTube](https://www.youtube.com/watch?v=IEx8D1Wb__U) · [Crew credits](https://www.themoviedb.org/movie/1765072/cast) · OMDb ID [`tt45368240`](https://www.omdbapi.com/?i=tt45368240)
 
 ### You, Like a Star (ระหว่างดาว ระหว่างเรา)
 
@@ -281,15 +281,15 @@ Two teenagers from Kyoto and an island in Japan’s Seto Inland Sea fall in love
 
 Director: Michihito Fujii. Cinematography: Keisuke Imamura.
 
-[Showtimes](https://cinematic.asia/movie/you-like-a-star) · [Poster](https://cinematic.asia/p_posters/you-like-a-star.jpg) · [Trailer on YouTube](https://www.youtube.com/watch?v=4W5DraXV1Fc) · [Crew credits](https://www.themoviedb.org/movie/1590933/cast) · OMDb ID `tt43738759`
+[Showtimes](https://cinematic.asia/movie/you-like-a-star) · [Poster](https://cinematic.asia/p_posters/you-like-a-star.jpg) · [Trailer on YouTube](https://www.youtube.com/watch?v=4W5DraXV1Fc) · [Crew credits](https://www.themoviedb.org/movie/1590933/cast) · OMDb ID [`tt43738759`](https://www.omdbapi.com/?i=tt43738759)
 
 ### Billie Eilish: Hit Me Hard and Soft · concert film
 
-Directed by James Cameron and Billie Eilish with cinematography by John Brooks, this concert film captures the arena tour up close. Doc Club & Friends listed an 18:55 screening on 3 December. [Programme](https://docclubandfriends.com/films/billie-eilish-hit-me-hard-and-soft) · [Film reference](https://en.wikipedia.org/wiki/Billie_Eilish_%E2%80%93_Hit_Me_Hard_and_Soft:_The_Tour_(Live_in_3D)) · [Trailer on YouTube](https://www.youtube.com/watch?v=grs2hNHXKdQ) · OMDb ID `tt39018643`
+Directed by James Cameron and Billie Eilish with cinematography by John Brooks, this concert film captures the arena tour up close. Doc Club & Friends listed an 18:55 screening on 3 December. [Programme](https://docclubandfriends.com/films/billie-eilish-hit-me-hard-and-soft) · [Film reference](https://en.wikipedia.org/wiki/Billie_Eilish_%E2%80%93_Hit_Me_Hard_and_Soft:_The_Tour_(Live_in_3D)) · [Trailer on YouTube](https://www.youtube.com/watch?v=grs2hNHXKdQ) · OMDb ID [`tt39018643`](https://www.omdbapi.com/?i=tt39018643)
 
 ### Pieces of April · independent screening
 
-Peter Hedges’s 2003 Thanksgiving comedy-drama, photographed by Tami Reiker, follows a rebellious daughter trying to cook dinner for her estranged family in a cramped Lower East Side apartment. The Friese-Greene Club listed a 20:00 screening on 3 December. [Showtimes](https://cinematic.asia/movie/pieces-of-april) · [Poster](https://cinematic.asia/p_posters/pieces-of-april.jpg) · [Trailer on YouTube](https://www.youtube.com/watch?v=p4_nmB7PsOo) · [Crew credits](https://www.themoviedb.org/movie/1550/cast) · OMDb ID `tt0311648`
+Peter Hedges’s 2003 Thanksgiving comedy-drama, photographed by Tami Reiker, follows a rebellious daughter trying to cook dinner for her estranged family in a cramped Lower East Side apartment. The Friese-Greene Club listed a 20:00 screening on 3 December. [Showtimes](https://cinematic.asia/movie/pieces-of-april) · [Poster](https://cinematic.asia/p_posters/pieces-of-april.jpg) · [Trailer on YouTube](https://www.youtube.com/watch?v=p4_nmB7PsOo) · [Crew credits](https://www.themoviedb.org/movie/1550/cast) · OMDb ID [`tt0311648`](https://www.omdbapi.com/?i=tt0311648)
 
 ### Mae Nak Phra Khanong (แม่นาคพระโขนง) and Wang Phair (วังไพร) · archival films
 
