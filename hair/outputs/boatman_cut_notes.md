@@ -2,24 +2,27 @@
 
 [Four-view hairstyle reconstruction](boatman_4view.png)
 
-The original black-and-white photograph shows a near-front three-quarter view. The high, nearly bare right side stops abruptly at a low cap of longer hair. The front edge is uneven, with broad shallow bends and a few separate hooked tips above the forehead. The left side, rear boundary, and nape are reconstructed. The photo supports the relative lengths more clearly than any measurement in millimeters.
+The original black-and-white photograph shows a near-front three-quarter view. Its defining feature is a pair of low, broad waves, one on each side of a natural split. Each half sweeps away from the middle in its own direction. The halves are slightly uneven, and a few hooked tips dip onto the upper forehead. The high, nearly bare right side stops abruptly at the longer sections.
+
+`Thai_Man.png` is a secondary drawing used to clarify the division. The photograph guides the length, contour, texture, lighting, and photographic style. The left side, rear boundary, nape, and rear extent of the split are inferred.
 
 | Zone | Approximate visual target | Technique |
 | --- | --- | --- |
-| Front and center top | 30–50 mm | Keep a low silhouette. Set two uneven shallow bends by hand and let a few tips separate at the front. |
-| Mid-top and crown | 25–45 mm | Keep the compact top close to the head and follow the observed direction of the strands. The rear crown is inferred. |
-| Temples and sides | 0–2 mm as a starting point | Clip uniformly close up to the high boundary, leaving a clear break at the retained top. |
+| Front and center top | 30–50 mm | Find the natural division and set each half outward into its own low wave. Leave enough length for a few separated tips. |
+| Mid-top and crown | 25–45 mm | Maintain the low double contour. The reconstructed rear division and its depth are approximate. |
+| Temples and sides | 0–2 mm | Clip uniformly close up to the high boundary, leaving a clear break at the retained top. |
 | Ear area and sideburns | 0–2 mm | Expose the ears and leave little or no sideburn. |
-| Back and nape | 0–2 mm in the reconstruction | The high, close back shown here is one plausible continuation of the visible side. |
+| Back and nape | 0–2 mm in the reconstruction | Continue the close clip below the inferred high boundary. |
 
-The main guide is the contrast between the low, broad waved top and the nearly bare area directly below it. The photograph alone cannot establish the original tools or whether the wave came from the hair's natural texture or styling.
+The original photo provides no scale for exact lengths and does not establish how the waves were set.
 
 <details>
-<summary>ImageGen prompts</summary>
+<summary>ImageGen prompt</summary>
 
 ```text
-Create a photorealistic 2×2 stylist reconstruction of this adult boatman's haircut. Image 1 is the high-detail head crop from image 2, the original Wellcome portrait. Use the same adult sitter in every panel. Reproduce the archival BLACK-AND-WHITE outdoor photograph with very bright skin highlights, deep off-black shaded timber and tropical leaves, period soft photographic detail, and subtle genuine grain and plate speckle. No color, sepia, modern barbershop lighting or fashion finish. Head and upper shoulders, with the same bare shoulders as the source portrait and ears and hair fully visible. The original is a near-front three-quarter view; all rear details are inferred.
-Defining haircut: a high, exceptionally close, nearly bare shave over the temples and visible sides that rises to the upper ridge of the head, well above both ears, and stops abruptly at a short compact darker cap of retained longer hair on top. Retained top roughly 30–50 mm as a visual estimate, flattened to a low broad cap with no vertical volume. The boundary of long hair is visibly abrupt on the sides over the near-bare scalp, with no blended gradient, high fade, designer stripe, or disconnected narrow mohawk. On top copy the observed shallow directional waves with photographed slightly clumped swept strands. The front cap has two broad uneven shallow S-curves, with a subtle split near front center, separated tips and a couple of stray loose hooks dipping briefly onto the high forehead. This broken, low front edge and very high abrupt shave are more important than pristine styling. No bangs over eyebrows, hard straight bowl fringe, lifted quiff, pompadour, dense ringlets, or long tail. Infer a short close back with the same abrupt boundary and a small rounded rear cap, keeping the cap and side exposure consistent. Exact labels FRONT top left, RIGHT SIDE top right with nose right, LEFT SIDE bottom left with nose left, BACK bottom right. Use small light labels and simple dividers.
+Make a four-view photorealistic hairstylist reconstruction of the adult boatman in image 1, a head crop of the original photograph. Image 2 is only an interpretive drawing that clarifies LEFT–RIGHT SECTIONING, not the sitter, backdrop, clothes, medium, hair length, or exact shape. The boatman photograph is the sole authority for all of the visual result. Use its archival black and white, delicate grain, directional exterior light, deep shadowed timber, tropical foliage in head-only portraits cropped midway down the neck. The frame shows the head and upper neck only. Keep all hair and both ears in frame where visible. Same adult sitter, no illustrative look.
+Correct the crucial reading of the haircut: the low retained top has TWO distinct adjacent masses, the left half and the right half, growing side by side. On a true straight-on front view each should read as its own compact shallow broad wave. A clear low trough and natural separation near the middle runs front to back and breaks the front outline into two, with no broad clipper line of bare skin. Comb each half away from the middle toward its own side with slightly different direction and size, as the boatman head crop shows. One or two tapered curled tips at the front are secondary to the split. The crest must read as two low distinct sweeps divided at a noticeable shallow dip, not a single oval cap with surface ripples, a comb-over, a triangular center fringe, two spikes, or a tall curtain haircut. Copy the low height and wavy texture of the photograph. Keep the high temples and sides uniformly near-bare, with an abrupt break below the retained hair. No fade or graphic stripe.
+Exact labels FRONT top left truly straight, RIGHT SIDE top right nose right, LEFT SIDE bottom left nose left, BACK bottom right actual rear. A consistent 2x2 layout with simple fine dividers and restrained labels. The front panel should make the left–right split immediately visible. Profiles show high bare sides and the nearer half's sweep. The back and extent of the part toward the crown are inferred, with a shallow division tapering before the rear.
 ```
 
 </details>
