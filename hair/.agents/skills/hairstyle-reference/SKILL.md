@@ -37,20 +37,20 @@ Do not invent a missing photo path or silently swap a different hairstyle photo.
 
 View the input image directly before writing any prompt or cut notes. Record:
 
-1. **Photographic era and style:** modern color vs vintage sepia/B&W, lighting softness, film grain, backdrop, and attire era.
+1. **Photographic character.** Identify the capture setting, such as an outdoor field photograph or a posed studio portrait. Record the direction and quality of light, shadow depth and edges, exposure and contrast, color or monochrome tone, optical focus, depth of field, grain, and any visible highlight bloom or halation. Include the backdrop, framing, and attire. If a film negative, slide, or print is known, use its appearance as a guide. If the medium is uncertain, describe the visible traits.
 2. **Exact hairstyle geometry and finish:**
    - **Top / center-front:** relative thickness vs sides, length estimate in mm, flat-lying vs lifted, subtle cowlick vs defined wave/part.
    - **Sides & temples:** uniform scissor-cut / grown-out soft edges vs crisp clipper fade; exact transition through the parietal ridge.
    - **Hairline, ears, sideburns:** natural soft hairline vs sharp lineup, widow's peak/temple contour, sideburn length/width, ear clearance.
    - **Back & nape:** note which angles are occluded in the source photo and will be inferred consistently.
 3. **Evidence for the cut notes:** record which details are visible, which are partly obscured, and which must be inferred. Treat lengths estimated from the photo as approximate.
-4. **Defining features:** name the few visible details a wearer preview must preserve for the style to remain recognizable. Crop the original around subtle features such as a hairline. Record the contour and its direction against landmarks, the open skin around it, the edge definition, and whether the hair lies in one layer or overlaps. Use the original crop to check details that a generated reference can smooth away.
+4. **Defining features.** Name the details a wearer preview must preserve for the style to remain recognizable. Identify which relationships should survive a change in scale, such as a center split in a short top and a sharp break above nearly bare sides. Crop the original around subtle features such as a hairline. Record the contour and its direction against landmarks, the open skin around it, the edge definition, and whether the hair lies in one layer or overlaps. Use the original crop to check details that a generated reference can smooth away.
 
 Inspect any supplemental references alongside the source. Identify what each helps explain, such as the direction of a part or how two sections meet. The source photo governs the haircut, subject, and photographic style. When the images disagree, follow what is visible in the source. Treat details the source cannot confirm as inferences informed by the supplemental image.
 
 ### Critical fidelity rules
 
-- **Preserve the original photo's era and photographic style.** Do not turn a vintage portrait into a modern editorial studio photo — modernizing the photo causes both image generators and hairstylists to subconsciously default to contemporary fades and styled quiffs.
+- **Match the original capture and finish.** Preserve the source's light, shadows, focus, and texture alongside its tone and era. Match softer focus where visible in older photos and keep the cut legible. Digital sharpness can make a period portrait look modern. Apply bloom or halation where the source shows it and match the amount and placement around highlights.
 - **Keep the haircut visible.** Omit decorative headpieces and hair ornaments from the reference views and wearer previews. Keep an accessory only when it physically holds the target style in place, such as an elastic securing a section or pins holding a roll. If an omitted item hid part of the cut, identify that area in the stylist or adaptation notes and mark any reconstruction of it as inferred.
 - **Do not inject modern barbershop buzzwords** (`skin fade`, `razor lineup`, `textured quiff`, `#1.5 guard`) unless those features are actually visible in the source photo. If the photo shows a slightly grown-out scissor-cut or manual-clipper crop, describe it explicitly as un-faded, soft-edged, and natural.
 - **Anchor on relative contrast**, not exaggerated styling (e.g., "center-front only slightly fuller ~12–16 mm than ~6–10 mm sides, lying flat with a subtle low-profile cowlick — no lifted quiff").
@@ -70,7 +70,7 @@ Never silently fall back to drawing a synthetic/cartoon Python plot when image g
 Prompt the chosen image-generation backend with:
 - The source photo attached/referenced directly.
 - When useful, the supplemental images with a brief instruction identifying the specific detail each clarifies and the source photo as the primary reference.
-- Explicit instruction to **match the source photo's era, color/sepia tone, lighting, film grain, and attire**.
+- Explicit instruction to **match the source's photographic character recorded in Step 1**, including the setting, light and shadows, tonal range, optical softness, grain, and highlight behavior.
 - When the source includes hair accessories, specify which ones to omit and which fasteners are needed to hold the shape.
 - Explicit **2×2 grid layout** with clean, understated labels: `FRONT` (top-left), `RIGHT SIDE` (top-right, showing the subject's right ear), `LEFT SIDE` (bottom-left, showing the subject's left ear), `BACK` (bottom-right). Keep the same subject, lighting, and hair proportions across all four panels.
 - The exact observed hairstyle traits from Step 1, including explicit negative constraints against unwanted modernization (e.g., `no modern fade`, `no razor lineup`, `no lifted quiff`).
@@ -95,7 +95,7 @@ Create `outputs/<stem>_cut_notes.md` alongside the 4-view image with:
 
 1. **Open and inspect** the generated 4-view image side-by-side against the source photo.
 2. Check:
-   - Does the photographic style/era match the source photo?
+   - Do the setting, light direction, shadows, contrast, focus, grain, and any highlight bloom or halation match the source photo?
    - Do the top-to-side thickness contrast, front wave height, side texture/edges, and sideburns match the source photo without modern drift?
    - Is the cut clear in each view, with only the fasteners needed to hold the style?
    - Are all 4 panels (`FRONT`, `RIGHT SIDE`, `LEFT SIDE`, `BACK`) consistent in subject, length, and lighting?
@@ -116,6 +116,7 @@ Inspect the stills before prompting. Record visible head shape, ears, neck, hair
 ### Adapt the haircut
 
 - **Prioritize fidelity.** Transfer the defining features and scale the relative lengths, silhouette and finish to the wearer. Cut or thin surplus hair as much as the reference calls for, including removing overlapping lengths when the source lies in one flat layer. More available hair gives more room to cut. Keeping extra bulk for a flattering result can erase the style.
+- **Read revisions against the original.** Treat feedback on length, volume, or a particular view as a targeted adjustment within the goal of faithful adaptation, unless the user explicitly changes the target style. Identify the hair zone the user is referring to and which source features still need to carry through. For example, retain more hair at the rear of the top when the back view looks too sparse there, while preserving the source's high shave on the lower back. If the requested adjustment would sacrifice a defining feature and the user's intent is unclear, ask which to prioritize.
 - **Work with the hair the wearer has.** Preserve their face, ears, head shape, neck, growth pattern, curl, color, and skin texture. Keep trims within the existing growth footprint and leave visible gaps where hair is sparse. The reference color grade applies to their skin and hair. Match the reference curl or color only on request.
 - **Test a defining feature when hair is limited.** If length or density prevents a direct transfer, try a small mockup from the angle that shows the feature best. Preserve its shape and direction with the available hair. When useful, try moving the feature to a denser area, such as translating a forehead curve to a temple edge. Judge whether it still reads as the source style and works on the wearer. If the feature is lost or the relocation fails, report that the adaptation failed and explain why. Describe any transferable finish as a separate styling option. Estimate additional length if the photos support it.
 
@@ -141,8 +142,9 @@ Open the wearer render beside the reference sheet, the wearer stills, and the or
 
 - every panel is the same wearer, with their face, ears, and head shape
 - the defining features are clear in the rendered image, including the correct direction and position of each edge, the intended width or height of trimmed areas, and the correct layering
+- the defining length and shape relationships survive the change in scale and remain visible from every relevant angle. A split running across the top should also read from behind when that part of the top is visible.
 - only accessories needed to hold the hairstyle are present
-- lighting, color grade, and photographic style match the reference portrait
+- the photographic character passes the same side-by-side checks as the reference sheet in Step 5. After a photo-only revision, recheck the accepted haircut geometry as well.
 - profile labels match the visible ear
 
 When a render misses the agreed geometry, revise it and inspect the result again before presenting it as a match. Use an explicit viewing direction, landmarks, or a simple shape guide if a prompt keeps reversing or blurring the edge. Ask the user to choose when the next attempt depends on a real tradeoff. A render can faithfully show the intended experiment and still reveal that the adaptation fails on the wearer.
