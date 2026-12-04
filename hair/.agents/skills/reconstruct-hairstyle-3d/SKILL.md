@@ -43,6 +43,7 @@ View the input image directly before writing any prompt or cut notes. Record:
    - **Hairline, ears, sideburns:** natural soft hairline vs sharp lineup, widow's peak/temple contour, sideburn length/width, ear clearance.
    - **Back & nape:** note which angles are occluded in the source photo and will be inferred consistently.
 3. **Evidence for the cut notes:** record which details are visible, which are partly obscured, and which must be inferred. Treat lengths estimated from the photo as approximate.
+4. **Defining features:** name the few visible details a wearer preview must preserve for the style to remain recognizable. Crop the original around subtle features such as a hairline. Record the contour and its direction against landmarks, the open skin around it, the edge definition, and whether the hair lies in one layer or overlaps. Use the original crop to check details that a generated reference can smooth away.
 
 ### Critical fidelity rules
 
@@ -107,13 +108,13 @@ Inspect the stills before prompting. Record visible head shape, ears, neck, hair
 
 ### Adapt the haircut
 
-- **Haircut:** transfer relative zone lengths, silhouette, part, weight line, taper, and finish. Scale those lengths onto this head and write the adjusted lengths in the adaptation notes.
-- **Person:** keep this person's face, ears, head shape, neck, hairline, growth direction, density, curl, and hair color. Skin texture stays theirs. The reference color grade tints their skin and hair the same way it tints the reference.
-- **Limits:** when their current length or density cannot support a zone, show the closest cut they can wear now. Record how much additional length is needed where it can be estimated, and identify any adaptations due to density. Match the reference curl or hair color only when they ask.
+- **Prioritize fidelity.** Transfer the defining features and scale the relative lengths, silhouette and finish to the wearer. Cut or thin surplus hair as much as the reference calls for, including removing overlapping lengths when the source lies in one flat layer. More available hair gives more room to cut. Keeping extra bulk for a flattering result can erase the style.
+- **Work with the hair the wearer has.** Preserve their face, ears, head shape, neck, growth pattern, curl, color, and skin texture. Keep trims within the existing growth footprint and leave visible gaps where hair is sparse. The reference color grade applies to their skin and hair. Match the reference curl or color only on request.
+- **Test a defining feature when hair is limited.** If length or density prevents a direct transfer, try a small mockup from the angle that shows the feature best. Preserve its shape and direction with the available hair. When useful, try moving the feature to a denser area, such as translating a forehead curve to a temple edge. Judge whether it still reads as the source style and works on the wearer. If the feature is lost or the relocation fails, report that the adaptation failed and explain why. Describe any transferable finish as a separate styling option. Estimate additional length if the photos support it.
 
 ### Generate
 
-Attach the wearer stills for identity, the reference 4-view sheet for the haircut, and the source portrait for lighting, color grade, grain, backdrop, and attire. Use the same 2×2 layout and labels as Step 3.
+Attach the wearer stills for identity, the reference 4-view sheet for the haircut, and the source portrait for visible defining details and photographic style. For the full wearer sheet, use the same 2×2 layout and labels as Step 3.
 
 Save the wearer output from the inputs table.
 
@@ -121,7 +122,7 @@ Save the wearer output from the inputs table.
 
 Write the adaptation notes from the inputs table:
 
-- what transferred
+- which defining features transferred, including any attempted relocation and its outcome
 - what changed and why (head shape, volume, length, hairline, curl, color)
 - adjusted zone lengths for this head
 - additional length needed and adaptations due to density, if any
@@ -129,13 +130,15 @@ Write the adaptation notes from the inputs table:
 
 ### Verify
 
-Open the wearer sheet beside the reference sheet, the wearer stills, and the source portrait. Check:
+Open the wearer render beside the reference sheet, the wearer stills, and the original source before presenting it. Compare close-ups at the relevant angle when a defining feature is subtle. Check:
 
 - every panel is the same wearer, with their face, ears, and head shape
-- the haircut matches the reference sheet except for the recorded adaptations
+- the defining features are clear in the rendered image, including the correct direction and position of each edge, the intended width or height of trimmed areas, and the correct layering
 - lighting, color grade, and photographic style match the reference portrait
 - profile labels match the visible ear
 
+When a render misses the agreed geometry, revise it and inspect the result again before presenting it as a match. Use an explicit viewing direction, landmarks, or a simple shape guide if a prompt keeps reversing or blurring the edge. Ask the user to choose when the next attempt depends on a real tradeoff. A render can faithfully show the intended experiment and still reveal that the adaptation fails on the wearer.
+
 ## Delivery
 
-Report the reference image and cut-note paths, the backend, and the inferred views. If the wearer preview succeeded, include its image and adaptation-note paths, its backend if different, and its inferred views. If wearer inputs were supplied but the preview could not be made, report what blocked it.
+Report the reference image and cut-note paths, the backend, and the inferred views. If the wearer preview succeeded, include its image and adaptation-note paths, its backend if different, and its inferred views. If the adaptation failed, explain which defining feature could not be preserved and why. If the preview could not be made, report what blocked it.
