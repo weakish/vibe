@@ -1,8 +1,8 @@
-import { Hono } from 'hono'
-import { HTTPException } from 'hono/http-exception'
-import { z } from 'zod'
-import { zValidator } from 'speed-framework'
-import { jwtVerify } from 'jose'
+import { Hono } from "hono";
+import { HTTPException } from "hono/http-exception";
+import { z } from "zod";
+import { zValidator } from "speed-framework";
+import { jwtVerify } from "jose";
 
 // =============================================================================
 // IAP CALLBACK ENDPOINT - PLATFORM INTEGRATION (DO NOT MODIFY STRUCTURE)
@@ -37,53 +37,55 @@ import { jwtVerify } from 'jose'
 //
 // =============================================================================
 
-const iapCallbackPayloadSchema = z.object({
-  type: z.enum(['iap_purchase_completed', 'iap_subscription_renewed']),
-  purchaseId: z.number(),
-  userId: z.string(),
-  appId: z.number(),
-  status: z.string(),
-  expiresAt: z.string().nullable().optional(),  // for subscriptions
-  productId: z.number(),
-  productKey: z.string(),
-  productName: z.string(),
-  productType: z.enum(['permanent', 'consumable', 'subscription']),
-  price: z.number(),
-  quantity: z.number().nullable(),  // for consumables: units to grant
-  daysRemaining: z.number().nullable().optional(),  // for subscriptions
-  grantedAt: z.string(),
-}).superRefine((payload, ctx) => {
-  if (payload.productType === 'consumable' && payload.quantity === null) {
-    ctx.addIssue({
-      code: z.ZodIssueCode.custom,
-      path: ['quantity'],
-      message: 'quantity is required for consumable purchases',
-    })
-  }
-})
+const iapCallbackPayloadSchema = z
+  .object({
+    type: z.enum(["iap_purchase_completed", "iap_subscription_renewed"]),
+    purchaseId: z.number(),
+    userId: z.string(),
+    appId: z.number(),
+    status: z.string(),
+    expiresAt: z.string().nullable().optional(), // for subscriptions
+    productId: z.number(),
+    productKey: z.string(),
+    productName: z.string(),
+    productType: z.enum(["permanent", "consumable", "subscription"]),
+    price: z.number(),
+    quantity: z.number().nullable(), // for consumables: units to grant
+    daysRemaining: z.number().nullable().optional(), // for subscriptions
+    grantedAt: z.string(),
+  })
+  .superRefine((payload, ctx) => {
+    if (payload.productType === "consumable" && payload.quantity === null) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["quantity"],
+        message: "quantity is required for consumable purchases",
+      });
+    }
+  });
 
-export type IapCallbackPayload = z.infer<typeof iapCallbackPayloadSchema>
+export type IapCallbackPayload = z.infer<typeof iapCallbackPayloadSchema>;
 
 export const routes = new Hono()
-  .basePath('/speed-callbacks/iap')
+  .basePath("/speed-callbacks/iap")
 
-  .post('/', zValidator('json', z.object({ result: z.string() })), async ctx => {
-    const { result } = ctx.req.valid('json')
+  .post("/", zValidator("json", z.object({ result: z.string() })), async (ctx) => {
+    const { result } = ctx.req.valid("json");
 
     // Verify JWT and extract payload using app's unique key
-    let payload: IapCallbackPayload
+    let payload: IapCallbackPayload;
     try {
-      const secret = new TextEncoder().encode(process.env.SPEED_APP_KEY!)
-      const { payload: jwtPayload } = await jwtVerify(result, secret)
-      payload = jwtPayload as unknown as IapCallbackPayload
+      const secret = new TextEncoder().encode(process.env.SPEED_APP_KEY!);
+      const { payload: jwtPayload } = await jwtVerify(result, secret);
+      payload = jwtPayload as unknown as IapCallbackPayload;
     } catch {
-      throw new HTTPException(401, { message: 'Invalid signature' })
+      throw new HTTPException(401, { message: "Invalid signature" });
     }
 
     // Validate payload schema
-    const parsed = iapCallbackPayloadSchema.safeParse(payload)
+    const parsed = iapCallbackPayloadSchema.safeParse(payload);
     if (!parsed.success) {
-      throw new HTTPException(400, { message: 'Invalid payload' })
+      throw new HTTPException(400, { message: "Invalid payload" });
     }
 
     // =========================================================================
@@ -120,7 +122,7 @@ export const routes = new Hono()
     //
     // =========================================================================
 
-    return ctx.json({})
-  })
+    return ctx.json({});
+  });
 
-export type IapCallbackApiType = typeof routes
+export type IapCallbackApiType = typeof routes;

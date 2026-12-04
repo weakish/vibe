@@ -1,62 +1,55 @@
-import type { DiffOp } from './line-diff'
-import {
-  diffPre,
-  escapeHtml,
-  formatTime,
-  toolPage,
-} from './wiki-page'
+import type { DiffOp } from "./line-diff";
+import { diffPre, escapeHtml, formatTime, toolPage } from "./wiki-page";
 
 type RevisionRow = {
-  id: number
-  editorUserId: string
-  editorName: string
-  source: string
-  note: string | null
-  revertedFromId: number | null
-  createdAt: number
-}
+  id: number;
+  editorUserId: string;
+  editorName: string;
+  source: string;
+  note: string | null;
+  revertedFromId: number | null;
+  createdAt: number;
+};
 
 export function historyPageHtml(
   rows: RevisionRow[],
-  diff:
-    | {
-        fromId: number
-        toId: number
-        ops: DiffOp[]
-      }
-    | null,
+  diff: {
+    fromId: number;
+    toId: number;
+    ops: DiffOp[];
+  } | null,
 ): string {
-  const fromSelected = diff?.fromId ?? rows[1]?.id ?? rows[0]?.id
-  const toSelected = diff?.toId ?? rows[0]?.id
+  const fromSelected = diff?.fromId ?? rows[1]?.id ?? rows[0]?.id;
+  const toSelected = diff?.toId ?? rows[0]?.id;
   const fromOpts = rows
     .map(
       (row) =>
-        `<option value="${row.id}"${row.id === fromSelected ? ' selected' : ''}>#${row.id}</option>`,
+        `<option value="${row.id}"${row.id === fromSelected ? " selected" : ""}>#${row.id}</option>`,
     )
-    .join('')
+    .join("");
   const toOpts = rows
     .map(
       (row) =>
-        `<option value="${row.id}"${row.id === toSelected ? ' selected' : ''}>#${row.id}</option>`,
+        `<option value="${row.id}"${row.id === toSelected ? " selected" : ""}>#${row.id}</option>`,
     )
-    .join('')
+    .join("");
 
   const tableRows = rows
     .map(
       (row) => `<tr>
 <td><a href="/api/wiki/html?revisionId=${row.id}">#${row.id}</a></td>
-<td>${escapeHtml(row.source)}${row.revertedFromId != null ? ` ← #${row.revertedFromId}` : ''}</td>
+<td>${escapeHtml(row.source)}${row.revertedFromId != null ? ` ← #${row.revertedFromId}` : ""}</td>
 <td>${escapeHtml(row.editorName)}</td>
-<td>${row.note ? escapeHtml(row.note) : ''}</td>
+<td>${row.note ? escapeHtml(row.note) : ""}</td>
 <td>${escapeHtml(formatTime(row.createdAt))}</td>
 <td><input type="button" value="Revert" data-revision="${row.id}"></td>
 </tr>`,
     )
-    .join('\n')
+    .join("\n");
 
   const diffBlock = diff
     ? `<h2>Diff #${diff.fromId} → #${diff.toId}</h2>\n${diffPre(diff.ops)}`
-    : ''
+    : "";
 
   const body = `<h1>History</h1>
 <form action="/api/wiki/history" method="get">
@@ -114,9 +107,9 @@ document.querySelectorAll("[data-revision]").forEach(function (btn) {
   }
 })
 </script>
-<script src="/speed-sdk.js"></script>`
+<script src="/speed-sdk.js"></script>`;
 
-  return toolPage('History', 'history', body)
+  return toolPage("History", "history", body);
 }
 
 export function editPageHtml(text: string): string {
@@ -255,7 +248,7 @@ document.getElementById("edit").onsubmit = async function (e) {
   }
 }
 </script>
-<script src="/speed-sdk.js"></script>`
+<script src="/speed-sdk.js"></script>`;
 
-  return toolPage('Edit', 'edit', body)
+  return toolPage("Edit", "edit", body);
 }

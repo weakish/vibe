@@ -4,11 +4,7 @@
     "tsBuildInfoFile": "/tmp/cache/tsconfig.tsbuildinfo",
     "target": "ES2020",
     "useDefineForClassFields": true,
-    "lib": [
-      "ES2023",
-      "DOM",
-      "DOM.Iterable"
-    ],
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
     "module": "ESNext",
     "skipLibCheck": true,
     "moduleResolution": "bundler",
@@ -29,15 +25,6 @@
     "noImplicitReturns": true,
     "forceConsistentCasingInFileNames": true
   },
-  "include": [
-    "src",
-    "api",
-    "db",
-    "lib"
-  ],
-  "exclude": [
-    "**/*.stories.tsx",
-    "**/*.stories.ts",
-    ".storybook"
-  ]
+  "include": ["src", "api", "db", "lib"],
+  "exclude": ["**/*.stories.tsx", "**/*.stories.ts", ".storybook"]
 }

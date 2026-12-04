@@ -1,6 +1,6 @@
-import { addons } from 'storybook/manager-api'
+import { addons } from "storybook/manager-api";
 
-import './addons/empty-state'
+import "./addons/empty-state";
 
 addons.setConfig({
   enableShortcuts: true,
@@ -20,7 +20,7 @@ addons.setConfig({
     copy: { hidden: true },
     fullscreen: { hidden: false },
   },
-})
+});
 
 // Custom CSS to hide unwanted UI elements
 const css = `
@@ -59,23 +59,24 @@ const css = `
     display: none !important;
   }
     
-`
+`;
 
 // Inject CSS immediately
-const style = document.createElement('style')
-style.innerHTML = css
-document.head.appendChild(style)
+const style = document.createElement("style");
+style.innerHTML = css;
+document.head.appendChild(style);
 
 // Also observe for dynamically added elements
 const observer = new MutationObserver(() => {
-  const widget = document.getElementById('storybook-checklist-widget')
+  const widget = document.getElementById("storybook-checklist-widget");
   if (widget) {
-    widget.style.display = 'none'
+    widget.style.display = "none";
     // also hide its parent (3 levels)
-    if (widget.parentElement) widget.parentElement.style.display = 'none'
-    if (widget.parentElement?.parentElement) widget.parentElement.parentElement.style.display = 'none'
-    if (widget.parentElement?.parentElement?.parentElement) widget.parentElement.parentElement.parentElement.style.display = 'none'
+    if (widget.parentElement) widget.parentElement.style.display = "none";
+    if (widget.parentElement?.parentElement)
+      widget.parentElement.parentElement.style.display = "none";
+    if (widget.parentElement?.parentElement?.parentElement)
+      widget.parentElement.parentElement.parentElement.style.display = "none";
   }
-})
-observer.observe(document.body, { childList: true, subtree: true })
-
+});
+observer.observe(document.body, { childList: true, subtree: true });
