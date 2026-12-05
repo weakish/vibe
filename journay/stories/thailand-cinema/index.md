@@ -61,7 +61,7 @@ screenings are also playing widely at Major Cineplex and SF Cinema.
 
 ## What else is on screen
 
-On 3 December, 70 venue pages in the [Thai cinema directory](https://th.movietronic.com/en/cinemas) carried dated listings. This guide combines their titles with live [Major Cineplex](https://www.majorcineplex.com/movie) and [SF Cinema](https://www.sfcinema.com/movies/now-showing) programmes via [Bangkok showtimes](https://cinematic.asia/), [House Samyan](https://www.housesamyan.com/site/Movie/index), [Doc Club & Friends](https://docclubandfriends.com/), [independent screenings](https://www.bangkok-comedy.com/independent-cinema-bangkok) and [Chiang Mai schedules](https://cnxlocal.com/showtimes/). Showtimes and subtitles vary by branch. National coverage depends on cinemas publishing their programmes.
+On 3 December, 70 venue pages in the [Thai cinema directory](https://th.movietronic.com/en/cinemas) carried dated listings. This guide combines their titles with live [Major Cineplex](https://www.majorcineplex.com/movie) and [SF Cinema](https://www.sfcinema.com/movies/now-showing) programmes via [Bangkok showtimes](https://cinematic.asia/), [House Samyan](https://www.housesamyan.com/site/Movie/index), [Doc Club & Friends](https://docclubandfriends.com/), [independent screenings](https://www.bangkok-comedy.com/independent-cinema-bangkok), [Chiang Mai schedules](https://cnxlocal.com/showtimes/) and [Mecani](https://mecani.online/) in Mae Rim. Showtimes and subtitles vary by branch. National coverage depends on cinemas publishing their programmes.
 
 **Film-stock picks:** Start with *All the Lovers in the Night* on 16mm, or *Club Kid* and *The Black Ball* for 35mm photography, or catch archival 16mm and 35mm classics at the Thai Film Archive and Bangkok’s independent screening rooms. The format describes the original photography; ask the venue separately about projection.
 
@@ -167,6 +167,13 @@ Director: David Fincher. Cinematography: Erik Messerschmidt. RED V-Raptor, digit
 
 [Showtimes](https://cinematic.asia/movie/further-mis-adventures-of-cliff-booth) · [Poster](https://cinematic.asia/p_posters/further-mis-adventures-of-cliff-booth.jpg) · [Trailer on YouTube](https://www.youtube.com/watch?v=fJH-wfSXnWg) · [Crew credits](https://www.themoviedb.org/movie/1457866/cast) · OMDb ID [`337523`](https://www.omdb.org/movie/337523)
 
+### The Godfather
+
+A repertory night for the rooms Gordon Willis leaves dark: overhead light drops the eyes into shadow, and the wedding outside stays bright so those rooms have something to sit against. Mecani in Mae Rim lists a 19:00 screening on 5 December, in English with Thai subtitles (18+).
+
+Director: Francis Ford Coppola. Cinematography: Gordon Willis. **Shot on 35mm** with a Mitchell reflex camera and Bausch & Lomb Baltar lenses.
+[Showtimes](https://mecani.online/) · [Poster](https://mecani.online/posters/godfather.jpg) · [Trailer on YouTube](https://www.youtube.com/watch?v=UaVTIH8mujA) · [Willis on the Mitchell and Baltar lenses](https://theasc.com/post/the-film-book/gordon-willis-tribute-the-godfather/) · [Film reference](https://en.wikipedia.org/wiki/The_Godfather) · OMDb ID [`238`](https://www.omdb.org/movie/238)
+
 ### Godzilla Minus Zero
 
 For kaiju fans, the scale of a battered city gives the monster a human point of comparison; check branch availability as its run winds down on Major Cineplex screens.
@@ -174,6 +181,13 @@ For kaiju fans, the scale of a battered city gives the monster a human point of 
 Director: Takashi Yamazaki. Cinematography: Kōzō Shibasaki.
 
 [Major Cineplex listing](https://www.majorcineplex.com/movie/godzilla-minus-zero) · [Poster](https://cdn.majorcineplex.com/uploads/movie/5204/thumb_5204.jpg) · [Trailer on YouTube](https://www.youtube.com/watch?v=pWJjYoqVSjQ) · [Crew credits](https://www.themoviedb.org/movie/1381071/cast) · OMDb ID [`335430`](https://www.omdb.org/movie/335430)
+
+### Hamnet
+
+Jessie Buckley and Paul Mescal play Agnes and William Shakespeare after the death of their son, in Chloé Zhao’s adaptation of Maggie O’Farrell’s novel. Mecani in Mae Rim lists a 16:00 screening on 5 December, in English with Thai subtitles.
+
+Director: Chloé Zhao. Cinematography: Łukasz Żal. ARRI ALEXA 35, digital, framed **1.78:1**. Zeiss Super Speed lenses for day, Master Primes when the scene is lit by candles. The camera stays still unless the actors move.
+[Showtimes](https://mecani.online/) · [Poster](https://mecani.online/posters/hamnet.jpg) · [Trailer on YouTube](https://www.youtube.com/watch?v=xYcgQMxQwmk) · [Żal on the Alexa 35](https://www.screenglobalproduction.com/news/2026/02/10/tree-forest-of-dean-inspired-hamnet) · [Film reference](https://en.wikipedia.org/wiki/Hamnet_(film)) · IMDb ID [`tt14905854`](https://www.imdb.com/title/tt14905854/)
 
 ### Heals (ฮีลส์)
 
@@ -198,6 +212,14 @@ Still playing widely on standard screens across Major Cineplex, SF Cinema, House
 Director: Francis Lawrence. Cinematography: Jo Willems. Sony VENICE 2, digital (vintage spherical Moviecam lenses). [Willems on cameras, lenses and framing](https://www.postmagazine.com/press-center/color-grading/2026/the-hunger-games-sunrise-on-the-reaping/)
 
 [Showtimes](https://cinematic.asia/movie/hunger-games-sunrise-on-the-reaping) · [Poster](https://cinematic.asia/p_posters/hunger-games-sunrise-on-the-reaping.jpg) · [Official Thai-subtitled trailer](https://www.youtube.com/watch?v=bAp_K1llhr0) · [Film reference](https://en.wikipedia.org/wiki/The_Hunger_Games:_Sunrise_on_the_Reaping)
+
+### Inspiring Thailand On Tour
+
+A free afternoon of 17 Thai shorts on community empowerment, toured by Documentary Club through small cinemas. Mecani in Mae Rim lists a 13:30 screening on 5 December, in Thai with English subtitles.
+
+Presented by Documentary Club with ECCA Family Foundation. Cinematography: various across the shorts.
+
+[Showtimes](https://mecani.online/) · [Poster](https://mecani.online/posters/inspiring-thailand.jpg) · [Documentary Club](https://documentaryclubthailand.com/)
 
 ### Lunatic Summer (ฤดูประหลาด)
 
