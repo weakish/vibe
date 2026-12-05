@@ -79,7 +79,27 @@ Director: Idris Elba, Martin Owen. Cinematography: Mark Silk.
 
 Adapted from Mieko Kawakami’s novel, a solitary Tokyo proofreader’s carefully ordered routines shift after she meets a quiet physics teacher; screening at House Samyan, Doc Club & Friends and Cinema Oasis.
 
-Director: Yukiko Sode. Cinematography: Yasuyuki Sasaki. **Shot on 16mm.** [Cannes press notes](https://cdn.festival-cannes.com/media/uploads/2026/05/203867.pdf)
+Director: Yukiko Sode. Cinematography: Yasuyuki Sasaki. **Shot on 16mm**
+for the whole feature, framed in European Vista **1:1.66**. Sode wanted
+film from the start—a story about light had to be captured on film—and
+the shoot, first planned as digital, went to 16mm. 35mm was never in the
+budget. On emulsion a highlight stays light instead of blowing out to
+empty white. The grade barely moves the color, and night stays dark.
+Sasaki shot Super 16 on an **Arriflex 16 SR3** with Zeiss Super Speed
+lenses and Kodak **Vision3 250D** and **500T**, then finished through a
+digital intermediate. Lighting is by Hidenori Nagata. Color is by Yoichi
+Ishikawa. Watch the half-lit city: smeared neon, late-afternoon rooms,
+soft traffic lights, amber and dark red evenings, daylight shifting
+through a window, a streetlamp on a night road. Kishii has said a
+reflection can remain in the frame. With men other than Mitsutsuka,
+Fuyuko often sits sideways. With him the shots move closer and toward eye
+level, and some angles leave her looking toward the lens without meeting
+it. Since her commercial debut Sode has shot on 16mm except for
+*Aristocrats*.
+[Cannes press notes](https://cdn.festival-cannes.com/media/uploads/2026/05/203867.pdf) ·
+[Sode on shooting light on film](https://lp.p.pia.jp/article/news/515237/index.html) ·
+[Kodak 16mm stocks](https://x.com/KodakMotionJP/status/2120769189292187716) ·
+[Camera specifications](https://www.imdb.com/title/tt41592995/technical/)
 
 [Showtimes](https://cinematic.asia/movie/all-the-lovers-in-the-night) · [Poster](https://cinematic.asia/p_posters/all-the-lovers-in-the-night.jpg) · [Trailer on YouTube](https://www.youtube.com/watch?v=QjJVkqeMusE) · [Crew credits](https://www.themoviedb.org/movie/1560309/cast) · IMDb ID [`tt41592995`](https://www.imdb.com/title/tt41592995/)
 
