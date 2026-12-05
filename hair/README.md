@@ -6,14 +6,15 @@ The `hairstyle-reference` skill generates four-view hairstylist reference sheets
 
 - [`.agents/skills/hairstyle-reference/SKILL.md`](.agents/skills/hairstyle-reference/SKILL.md) — workflow for four-view hairstylist reference sheets that match the source medium, cut notes, and an optional realistic preview of that haircut on another person.
 - Stylist examples with [cut notes for the short scissor crop](outputs/sample_cut_notes.md) and [cut notes for the Rarámuri hairstyle](outputs/raramuri_cut_notes.md).
+- [Hairstyle reconstructions and wearer previews](outputs/hairstyle_examples.md) for all five sample hairstyles and three wearer photo sets.
 - [`.agents/skills/hairstyle-reference/scripts/`](.agents/skills/hairstyle-reference/scripts/) — optional 3D strand/mesh conversion and validation utilities.
 
 ## Wearer photo examples
 
-Use photos of the same person to establish their head shape, hairline, and hair coverage. The red pixie pair shows how casual photos can supplement one another when some angles are missing.
+Use photos of the same person to establish their head shape, hairline, and hair coverage. The red pixie set shows how casual photos can supplement one another when some angles are missing.
 
 - **Unstyled inverted bob.** Thirteen Of Clubs, [CC BY-SA 2.0](https://creativecommons.org/licenses/by-sa/2.0/). [Front](https://www.flickr.com/photos/thirteenofclubs/4806338386/) · [Left](https://www.flickr.com/photos/thirteenofclubs/4805712035/) · [Right](https://www.flickr.com/photos/thirteenofclubs/4805713877/) · [Back](https://www.flickr.com/photos/thirteenofclubs/4805717659/)
-- **Red pixie outdoors in the snow.** Jamie, [CC BY-SA 2.0](https://creativecommons.org/licenses/by-sa/2.0/). [Front portrait](https://commons.wikimedia.org/wiki/File:Red_Long_Pixie_Cut_%26_Black_Mock_Turtleneck_with_a_Snowy_Background.jpg) · [Over-the-shoulder view](https://commons.wikimedia.org/wiki/File:Red_Long_Pixie_Cut_in_the_Snow.jpg)
+- **Red pixie outdoors in the snow.** Jamie, [CC BY-SA 2.0](https://creativecommons.org/licenses/by-sa/2.0/). The March front and profile photos are two days apart. The February over-the-shoulder photo gives supplementary evidence of the rear outline. [Front portrait](https://commons.wikimedia.org/wiki/File:Red_Long_Pixie_Cut_%26_Black_Mock_Turtleneck_with_a_Snowy_Background.jpg) · [Downward-angled profile](https://commons.wikimedia.org/wiki/File:Red_Pixie_and_a_Silver_Hair_Comb.jpg) · [Over-the-shoulder view](https://commons.wikimedia.org/wiki/File:Red_Long_Pixie_Cut_in_the_Snow.jpg)
 - **Short textured cut in a salon.** Peter & Joyce Grace, [CC BY 2.0](https://creativecommons.org/licenses/by/2.0/). [Front](https://commons.wikimedia.org/wiki/File:Ella%27s_New_Do_(4844635385).jpg) · [Side](https://commons.wikimedia.org/wiki/File:Ella%27s_New_Do_(4845255422).jpg) · [Back](https://commons.wikimedia.org/wiki/File:Ella%27s_New_Do_(4844639635).jpg)
 
 ## Sample image credits

@@ -1,6 +1,6 @@
 # Stylist notes for `Thai_Man.png`
 
-[Four-view reconstruction](thai_man_4view.png)
+[Gouache four-view reconstruction](thai_man_painted_4view.png) · [Photorealistic geometry study](thai_man_4view.png)
 
 The drawing shows two low sections sweeping away from a center dip. Their tips lift slightly as they project outward, above a sharp break with the closely clipped sides. The visible side has short gray-toned coverage around the ear. The opposite profile and the exact rear shape are inferred. The photographic lighting, subdued color, and cream background are an interpretation of the illustration.
 
