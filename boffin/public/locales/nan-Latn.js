@@ -203,6 +203,7 @@ export default {
     updateInProgress: 'Í-keng tng-teh keng-sin.',
     updateNotFastForward: 'Bô-hoat-tō͘ fast-forward kàu oán-toan hun-ki.',
     updateFailed: 'Bô-hoat-tō͘ tùi chhng-khò͘ keng-sin.',
+    cliNotInstalled: '{name} bô an-chng tī cháu Boffin ê kháu-chō. Sîr-bū-khì iáu leh cháu, chit tiâu tùi-ōe mā lâu. An-chng liáu-āu chiah sàng sìn.',
     inviteOnly: 'Tī chit kai-tōaⁿ, Boffin chí-ū ia̍h-chhiáⁿ.',
     notificationsEnable: 'Khui thê-ki̍p thong-ti',
     notificationsDisable: 'Koaiⁿ thê-ki̍p thong-ti',

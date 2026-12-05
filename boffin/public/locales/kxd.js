@@ -203,6 +203,7 @@ export default {
     updateInProgress: 'Kamas kini sadang bajalan.',
     updateNotFastForward: 'Inda dapat fast-forward ke cawangan jauh.',
     updateFailed: 'Inda dapat mangamas kini daipada repositori.',
+    cliNotInstalled: '{name} inda dijumpai bagi akaun yang manjalankan Boffin. Palayan masih idup dan parbicaraan ani tasimpan. Pasang dahulu, lepas atu hantar pesanan.',
     inviteOnly: 'Pada fasa ani, Boffin hanya ngan jampatan.',
     notificationsEnable: 'Aktifkan pambaritahuan sabutan',
     notificationsDisable: 'Matikan pambaritahuan sabutan',

@@ -203,6 +203,7 @@ export default {
     updateInProgress: 'Kemas kini sedang berjalan.',
     updateNotFastForward: 'Tidak dapat fast-forward ke cawangan jauh.',
     updateFailed: 'Tidak dapat mengemas kini daripada repositori.',
+    cliNotInstalled: '{name} tidak dipasang untuk akaun yang menjalankan Boffin. Pelayan masih hidup dan perbualan ini dikekalkan. Pasang dahulu, kemudian hantar mesej.',
     inviteOnly: 'Pada fasa ini, Boffin hanya melalui jemputan.',
     notificationsEnable: 'Aktifkan pemberitahuan sebutan',
     notificationsDisable: 'Nyahaktifkan pemberitahuan sebutan',

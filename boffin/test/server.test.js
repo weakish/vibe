@@ -171,6 +171,16 @@ test('returns the fixed model, project name, and transcript', async (t) => {
   assert.equal(session.project, path.basename(app.conversation.workdir));
   assert.equal(session.busy, false);
   assert.deepEqual(session.items, []);
+  assert.equal(Object.hasOwn(session, 'missingClis'), false);
+});
+
+test('tells the owner when an enabled CLI is missing', async (t) => {
+  const app = await startServer({ missingClis: ['grok'] });
+  t.after(() => app.close());
+
+  const session = await (await api(app.baseUrl, '/api/session')).json();
+  assert.equal(session.canManage, true);
+  assert.deepEqual(session.missingClis, ['grok']);
 });
 
 test('streams a reply as NDJSON and records it in the session', async (t) => {

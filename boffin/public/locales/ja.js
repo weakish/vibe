@@ -203,6 +203,7 @@ export default {
     updateInProgress: 'アップデートがすでに進行中です。',
     updateNotFastForward: 'リモートブランチにファストフォワードできませんでした。',
     updateFailed: 'リポジトリからアップデートできませんでした。',
+    cliNotInstalled: 'Boffin を動かしているアカウントに {name} がインストールされていません。サーバーは起動したままで、この会話は残っています。インストールしてからメッセージを送ってください。',
     inviteOnly: 'この段階では、招待された人だけが参加できます。',
     notificationsEnable: 'メンション通知を有効にする',
     notificationsDisable: 'メンション通知を無効にする',

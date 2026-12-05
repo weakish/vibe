@@ -84,7 +84,7 @@ Notes:
 | --- | --- | --- |
 | `host` | `0.0.0.0` | Interface to bind. Use `127.0.0.1` behind a reverse proxy. |
 | `port` | `8080` | Port to listen on. |
-| `agents` | `["grok"]` | Enabled CLIs: `"grok"`, `"pi"`, or both. `"cursor"` is refused. |
+| `agents` | `["grok"]` | Enabled CLIs: `"grok"`, `"pi"`, or both. A saved `"cursor"` entry is removed on startup. A list that was only Cursor becomes `["grok"]`. |
 | `grok_model` | `grok-4.7/high` | Default first-party Grok model (Grok 4.7 High). |
 | `pi_model` | `default` | Default Pi model (`default` uses Pi's own configured default model; any `provider/model` id the CLI can run is also accepted). |
 | `grok_bin` | `grok` | Path to the Grok Build CLI. In production this is `/home/boffin/.grok/bin/grok`. |

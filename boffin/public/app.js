@@ -1861,10 +1861,22 @@ async function loadSession({ open } = {}) {
   requestGrokUsage();
   if (session.home === 'list') {
     showConversationList(session.conversations ?? []);
+    showMissingCliNotice(session);
     return session;
   }
   showChat(session);
+  showMissingCliNotice(session);
   return session;
+}
+
+function showMissingCliNotice(session) {
+  if (!session.canManage || !Array.isArray(session.missingClis) || session.missingClis.length === 0) {
+    return;
+  }
+  const name = session.missingClis.map((id) => (id === 'pi' ? 'Pi' : 'Grok')).join(', ');
+  const text = () => msg('cliNotInstalled', { name });
+  setStatus(text);
+  setUpdateStatus(text);
 }
 
 function applySessionIdentity(session) {

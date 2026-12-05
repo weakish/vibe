@@ -203,6 +203,7 @@ export default {
     updateInProgress: 'کمس کيني سدڠ باجالن.',
     updateNotFastForward: 'ايندا داڤت ماجو تروس ک چواڠن جاوه.',
     updateFailed: 'ايندا داڤت مڠمس کيني درڤد ريڤوسيتوري.',
+    cliNotInstalled: '{name} ايندا دجومڤاٴي باݢي اکاون يڠ منجالنکن Boffin. ڤلاين ماسيه ايدوڤ دان ڤربيچاراءن اني تاسيمڤن. ڤاسڠ دهولو، لڤس اتو هانتر ڤسنن.',
     inviteOnly: 'ڤد فاس اين، Boffin هاڽ ملليوي جمڤتن.',
     notificationsEnable: 'اکتيفکن ڤمبريتاهوان سبوتن',
     notificationsDisable: 'ماتيکن ڤمبريتاهوان سبوتن',

@@ -44,7 +44,7 @@ export class ConfigError extends Error {
   }
 }
 
-export function loadConfig(workdirInput, env = process.env) {
+export function loadConfig(workdirInput, env = process.env, { homedir = os.homedir } = {}) {
   if (env.BOFFIN_CONFIG?.trim()) {
     throw new ConfigError(
       'BOFFIN_CONFIG is no longer supported. Pass the workdir as the first argument. The config file is config.json in that directory.',
@@ -73,8 +73,30 @@ export function loadConfig(workdirInput, env = process.env) {
     }
   }
 
-  const raw = readConfigObject(configFile);
-  return Object.freeze({ ...materialize(raw, workdir, env), configFile, created });
+  let raw = readConfigObject(configFile);
+  let cursorMigrated = false;
+  let configWriteError = null;
+  const migrated = retireCursorSettings(raw, env, homedir);
+  if (migrated) {
+    cursorMigrated = true;
+    raw = migrated;
+    try {
+      replaceConfigFile(configFile, migrated);
+    } catch (error) {
+      // The process still starts from the rewritten settings. The file is
+      // tried again on the next start.
+      configWriteError = error.message;
+    }
+  }
+  const config = materialize(raw, workdir, env);
+  return Object.freeze({
+    ...config,
+    configFile,
+    created,
+    cursorMigrated,
+    configWriteError,
+    missingClis: missingEnabledClis(config, env),
+  });
 }
 
 // Reads only bun_bin, so a build script beside the server never creates or validates config.json.
@@ -110,11 +132,6 @@ function materialize(raw, workdir, env) {
   if (Object.hasOwn(raw, 'workdir')) {
     throw new ConfigError(
       `workdir in ${path.join(workdir, 'config.json')} is no longer a setting. The config file's directory is the workdir.`,
-    );
-  }
-  if (Object.hasOwn(raw, 'model') || Object.hasOwn(raw, 'agent_bin')) {
-    throw new ConfigError(
-      'model and agent_bin are no longer supported. Cursor\'s CLI moved to the Grok Build CLI. Remove them and set "agents" to include "grok".',
     );
   }
   const unknown = Object.keys(raw).filter((key) => !KNOWN_KEYS.has(key));
@@ -171,6 +188,84 @@ function materialize(raw, workdir, env) {
 function writeConfigFile(file, raw) {
   fs.writeFileSync(file, `${JSON.stringify(raw, null, 2)}\n`, { encoding: 'utf8', mode: 0o600, flag: 'wx' });
   fs.chmodSync(file, 0o600);
+}
+
+function replaceConfigFile(file, raw) {
+  const temp = `${file}.tmp`;
+  fs.writeFileSync(temp, `${JSON.stringify(raw, null, 2)}\n`, { encoding: 'utf8', mode: 0o600 });
+  const fd = fs.openSync(temp, 'r');
+  try {
+    fs.fsyncSync(fd);
+  } finally {
+    fs.closeSync(fd);
+  }
+  fs.renameSync(temp, file);
+  fs.chmodSync(file, 0o600);
+}
+
+// An Update click restarts into this process. The old file is still on disk
+// because config.json is gitignored, so refusing to start would leave the
+// server down until someone edited it over SSH.
+function retireCursorSettings(raw, env, homedir) {
+  const hadModel = Object.hasOwn(raw, 'model');
+  const hadAgentBin = Object.hasOwn(raw, 'agent_bin');
+  const hadCursor = Array.isArray(raw.agents) && raw.agents.includes('cursor');
+  if (!hadModel && !hadAgentBin && !hadCursor) {
+    return null;
+  }
+  const next = { ...raw };
+  delete next.model;
+  delete next.agent_bin;
+  if (hadCursor) {
+    const kept = raw.agents.filter((id) => id !== 'cursor');
+    next.agents = kept.length > 0 ? kept : [GROK];
+  } else if (next.agents === undefined) {
+    next.agents = [GROK];
+  }
+  pointGrokBinAtUserInstall(next, env, homedir);
+  return next;
+}
+
+function pointGrokBinAtUserInstall(raw, env, homedir) {
+  const agents = Array.isArray(raw.agents) ? raw.agents : [GROK];
+  if (!agents.includes(GROK)) {
+    return;
+  }
+  const configured = typeof raw.grok_bin === 'string' && raw.grok_bin.trim() ? raw.grok_bin.trim() : DEFAULT_GROK_BIN;
+  if (commandAvailable(configured, env)) {
+    return;
+  }
+  const installed = path.join(homedir(), '.grok', 'bin', 'grok');
+  if (commandAvailable(installed, env)) {
+    raw.grok_bin = installed;
+  }
+}
+
+function missingEnabledClis(config, env) {
+  const missing = [];
+  if (config.agents.includes(GROK) && !commandAvailable(config.grokBin, env)) {
+    missing.push(GROK);
+  }
+  if (config.agents.includes(PI) && !commandAvailable(config.piBin, env)) {
+    missing.push(PI);
+  }
+  return missing;
+}
+
+function commandAvailable(bin, env) {
+  if (bin.includes('/') || bin.includes('\\')) {
+    return isExecutable(bin);
+  }
+  return (env.PATH ?? '').split(path.delimiter).some((dir) => dir && isExecutable(path.join(dir, bin)));
+}
+
+function isExecutable(file) {
+  try {
+    fs.accessSync(file, fs.constants.X_OK);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 function readConfigObject(file) {
@@ -230,11 +325,6 @@ function requiredSecret(raw, key) {
 function readAgents(raw) {
   if (raw.agents === undefined) {
     return [GROK];
-  }
-  if (Array.isArray(raw.agents) && raw.agents.includes('cursor')) {
-    throw new ConfigError(
-      '"cursor" is no longer an agent. Cursor\'s CLI moved to the Grok Build CLI. Use "grok".',
-    );
   }
   const ids = parseAgents(raw.agents);
   if (!ids) {

@@ -203,6 +203,7 @@ export default {
     updateInProgress: '更新正在进行中。',
     updateNotFastForward: '无法快进到远程分支。',
     updateFailed: '无法从仓库更新。',
+    cliNotInstalled: '运行 Boffin 的账户尚未安装 {name}。服务器仍在运行，这次对话也保留着。请先安装，再发送消息。',
     inviteOnly: '现阶段，Boffin 仅限邀请。',
     notificationsEnable: '开启提及通知',
     notificationsDisable: '关闭提及通知',

@@ -203,6 +203,7 @@ export default {
     updateInProgress: '已經喺更新中。',
     updateNotFastForward: '無法快進到遠端分支。',
     updateFailed: '無法從儲存庫更新。',
+    cliNotInstalled: '行緊 Boffin 嘅帳戶未裝 {name}。伺服器仍然開住，呢段對話都保留。裝好再發訊息。',
     inviteOnly: '呢個階段，Boffin 淨係靠邀請。',
     notificationsEnable: '開啟提及通知',
     notificationsDisable: '關閉提及通知',

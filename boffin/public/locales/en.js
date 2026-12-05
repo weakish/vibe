@@ -203,6 +203,7 @@ export default {
     updateInProgress: 'An update is already in progress.',
     updateNotFastForward: 'Could not fast-forward to the remote branch.',
     updateFailed: 'Could not update from the repository.',
+    cliNotInstalled: '{name} is not installed for the account that runs Boffin. The server is up and this conversation is kept. Install it, then send a message.',
     inviteOnly: 'At this phase, Boffin is invite-only.',
     notificationsEnable: 'Enable mention notifications',
     notificationsDisable: 'Disable mention notifications',

@@ -207,6 +207,7 @@ export function createServer({
   bunBin = DEFAULT_BUN_BIN,
   repoUrl = null,
   repoBranch = DEFAULT_REPO_BRANCH,
+  missingClis = [],
   gitBin = 'git',
   onRestart = null,
   inspectRepoUpdate: inspectRepoUpdateOverride,
@@ -242,6 +243,7 @@ export function createServer({
     bunBin,
     repoUrl,
     repoBranch,
+    missingClis,
     gitBin,
     onRestart,
     inspectRepoUpdate:
@@ -1520,6 +1522,9 @@ function sessionPayload(context, person, listed, token) {
       };
   if (token) {
     body.token = token;
+  }
+  if (person.owner && context.missingClis.length > 0) {
+    body.missingClis = context.missingClis;
   }
   return body;
 }

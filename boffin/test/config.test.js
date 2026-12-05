@@ -148,10 +148,70 @@ test('defaults agents to grok and accepts grok, pi, or both', () => {
   assert.equal(loaded.piBin, '/usr/local/bin/pi');
 });
 
-test('rejects the Cursor CLI settings', () => {
-  assert.throws(() => loadConfig(writeConfig({ model: 'composer-2.5' }), {}), /model and agent_bin are no longer supported/);
-  assert.throws(() => loadConfig(writeConfig({ agent_bin: 'agent' }), {}), /model and agent_bin are no longer supported/);
-  assert.throws(() => loadConfig(writeConfig({ agents: ['cursor'] }), {}), /"cursor" is no longer an agent/);
+test('rewrites a Cursor config so startup still succeeds', () => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'boffin-home-'));
+  const workdir = writeConfig({
+    model: 'composer-2.5',
+    agent_bin: 'agent',
+    agents: ['cursor'],
+    host: '127.0.0.1',
+  });
+  const env = { PATH: '' };
+  const options = { homedir: () => home };
+  const config = loadConfig(workdir, env, options);
+
+  assert.equal(config.cursorMigrated, true);
+  assert.equal(config.configWriteError, null);
+  assert.deepEqual(config.agents, ['grok']);
+  assert.equal(config.grokBin, 'grok');
+  assert.deepEqual(config.missingClis, ['grok']);
+  assert.equal(config.host, '127.0.0.1');
+  assert.equal(config.password, PASS);
+
+  const saved = JSON.parse(fs.readFileSync(config.configFile, 'utf8'));
+  assert.equal(Object.hasOwn(saved, 'model'), false);
+  assert.equal(Object.hasOwn(saved, 'agent_bin'), false);
+  assert.deepEqual(saved.agents, ['grok']);
+  assert.equal(saved.password, PASS);
+  assert.equal(saved.host, '127.0.0.1');
+  assert.equal(fs.statSync(config.configFile).mode & 0o777, 0o600);
+
+  const again = loadConfig(workdir, env, options);
+  assert.equal(again.cursorMigrated, false);
+  assert.equal(again.password, PASS);
+});
+
+test('keeps Pi when Cursor was one of two agents', () => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'boffin-home-'));
+  const workdir = writeConfig({
+    model: 'composer-2.5',
+    agent_bin: '/usr/bin/agent',
+    agents: ['cursor', 'pi'],
+    pi_bin: process.execPath,
+  });
+  const config = loadConfig(workdir, { PATH: '' }, { homedir: () => home });
+  assert.deepEqual(config.agents, ['pi']);
+  assert.deepEqual(config.missingClis, []);
+  assert.equal(config.piBin, process.execPath);
+  const saved = JSON.parse(fs.readFileSync(config.configFile, 'utf8'));
+  assert.deepEqual(saved.agents, ['pi']);
+  assert.equal(Object.hasOwn(saved, 'model'), false);
+  assert.equal(Object.hasOwn(saved, 'grok_bin'), false);
+});
+
+test('uses the account Grok install when the command is not on PATH', () => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'boffin-home-'));
+  const bin = path.join(home, '.grok', 'bin', 'grok');
+  fs.mkdirSync(path.dirname(bin), { recursive: true });
+  fs.writeFileSync(bin, '#!/bin/sh\n');
+  fs.chmodSync(bin, 0o755);
+  const workdir = writeConfig({ agents: ['cursor'], model: 'composer-2.5' });
+  const config = loadConfig(workdir, { PATH: '' }, { homedir: () => home });
+  assert.equal(config.grokBin, bin);
+  assert.deepEqual(config.missingClis, []);
+  const saved = JSON.parse(fs.readFileSync(config.configFile, 'utf8'));
+  assert.equal(saved.grok_bin, bin);
+  assert.deepEqual(saved.agents, ['grok']);
 });
 
 test('rejects unknown agents and third-party models', () => {
