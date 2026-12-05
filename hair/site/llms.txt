@@ -1,0 +1,28 @@
+# hairstyle-reference
+
+> Four-view hairstylist reference sheets and wearer previews from a hairstyle photo or illustration. The reference sheet matches the source medium. A wearer preview is a separate photorealistic sheet.
+
+This directory is a static site for the `hairstyle-reference` skill in the `hair` project. The demo at `index.html` does not generate images. It pairs sample photographs already used by the project with wearer previews saved under `../outputs/`.
+
+Each sample has a reconstructed 2×2 sheet labeled FRONT, RIGHT SIDE, LEFT SIDE, and BACK, plus cut notes. Each wearer pairing has its own 2×2 sheet and adaptation notes. The reference sheet is the record of the haircut. The wearer sheet keeps that person’s face, growth, density, curl, and color unless a change was requested.
+
+Demo links use a hash: `index.html#sample=boatman&wearer=bob`.
+
+Samples: `boatman`, `hemwadee`, `thai_man`, `roman_severan`, `hamar`.
+
+Wearers: `bob` (unstyled inverted bob), `red` (red pixie), `salon` (short salon cut).
+
+The Thai Man reconstruction shown in the demo is the gouache sheet `thai_man_painted_4view.png`. `thai_man_4view.png` is the photorealistic geometry study. Roman Severan and Hamar paired with the bob or red pixie are length-dependent studies. Those two samples on the salon wearer are partial studies because the available hair cannot hold the full arrangement.
+
+Picker photos in `sources/` are web crops of the credited sources. Licenses are on the site and in the project readme.
+
+## Guide
+
+- [Site overview](index.md): What the skill produces, how the demo is organized, and where each sheet lives
+- [Skill](../.agents/skills/hairstyle-reference/SKILL.md): Workflow for the reference sheet, cut notes, and wearer preview
+- [Project readme](../README.md): Layout, wearer photo sets, and source credits
+- [Example index](../outputs/hairstyle_examples.md): Five samples by three wearers, with a link to every sheet and note
+
+## Optional
+
+- [3D strand utilities](../.agents/skills/hairstyle-reference/references/pipelines.md): Single-photo mesh and strand backends. Not used to make the four-view sheets in this demo.
