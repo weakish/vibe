@@ -44,6 +44,12 @@ View the input image directly before writing any prompt or cut notes. Record:
 
 Inspect any supplemental references alongside the source. Identify what each helps explain, such as the direction of a part or how two sections meet. The source image governs the haircut, subject, and visual style. When the images disagree, follow what is visible in the source. Treat details the source cannot confirm as inferences informed by the supplemental image.
 
+### Group photos
+
+- Choose one person as the primary subject. Use the person the user specifies or select the clearest example of the intended hairstyle. Identify them by their position or a crop. If several distinct hairstyles are plausible targets and the choice would change the result, ask the user which one to use.
+- Use the other people only to corroborate shared hairstyle features, such as a fringe shape or sectioning pattern. Keep the primary subject's visible lengths, hairline, and proportions when they differ. A feature visible only on another person can inform an inference about an obscured area of the primary subject.
+- Show the chosen person consistently in all four reconstruction panels. For a wearer preview, use the supplied photos of the wearer for identity and hair coverage.
+
 ### Critical fidelity rules
 
 - **Match the original medium.** For photos, preserve the source's light, shadows, focus, and texture alongside its tone and era. Match softer focus where visible in older photos and keep the cut legible. Apply bloom or halation where the source shows it. For painted references, reproduce the original's linework, brushwork, palette, and surface. For a wearer preview based on a painting, translate its palette, lighting cues, and backdrop into a realistic photographic treatment with believable hair and skin texture.
@@ -65,6 +71,7 @@ Never silently fall back to drawing a synthetic/cartoon Python plot when image g
 
 Prompt the chosen image-generation backend with:
 - The source image attached directly.
+- For a group photo, identify the primary subject explicitly and attach a crop when it helps isolate their haircut. Use the full photo for its visual treatment and specify any shared feature the other people corroborate.
 - When useful, the supplemental images with a brief instruction identifying the specific detail each clarifies and the source image as the primary reference.
 - Explicit instruction to **match the source medium and visual character recorded in Step 1**.
 - When the source includes hair accessories, specify which ones to omit and which fasteners are needed to hold the shape.
@@ -94,7 +101,7 @@ Write `outputs/<stem>_cut_notes.md` from the Step 1 record. Save it beside the s
 - **Cut overview:** style name, era/finish context (e.g., natural scissor-cut vs clipper fade), and overall silhouette.
 - **Zone-by-zone table:** `Front / Center Top`, `Mid-Crown to Back Crown`, `Sides & Temples`, `Sideburns`, and `Back & Nape` with estimated lengths (`mm` / inches) and matching technique (scissor-over-comb, uniform scissor cut, or specific clipper guards only when actually applicable).
 - **Hairline & styling notes:** natural vs lined-up hairline, ear outline, nape finish (natural tapered vs blocked), and minimal/dry vs product styling.
-- **Source coverage:** identify any supplemental reference used, what it clarified, and which views or details are still inferred so a stylist can check them before cutting.
+- **Source coverage:** identify the primary subject in a group photo, any corroborating people or supplemental references and what they clarified, and which views or details are still inferred so a stylist can check them before cutting.
 
 ## Step 5 — Visually verify the reference sheet
 
