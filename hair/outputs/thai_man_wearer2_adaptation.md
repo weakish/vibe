@@ -1,6 +1,6 @@
 # `Thai_Man.png` adaptation for wearer 2
 
-[Four-view preview](thai_man_wearer2_4view.png) · [Reference reconstruction](thai_man_4view.png) · [Cut notes](thai_man_cut_notes.md)
+[Reference reconstruction](thai_man_4view.png) · [Cut notes](thai_man_cut_notes.md)
 
 The ImageGen preview scales down the drawing's two outward sweeps. The sparse front stays open, and the tips use the denser upper ridges farther back. The lower sides and rear are clipped close while the real crown thinning remains visible. The reconstructed tips are smaller and sit farther back than the drawing's tips.
 

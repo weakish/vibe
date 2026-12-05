@@ -1,6 +1,6 @@
 # Princess Hemwadee adaptation for wearer 1
 
-[Four-view haircut preview](hemwadee_wearer1_4view.png) · [Reference reconstruction](hemwadee_4view.png) · [Stylist notes](hemwadee_cut_notes.md)
+[Reference reconstruction](hemwadee_4view.png) · [Stylist notes](hemwadee_cut_notes.md)
 
 The ImageGen preview removes the headpiece and trims the overhanging blonde pixie lengths to show the reference's near-bare temples and clear ears. The wearer's darker roots and ear jewelry remain visible in sepia. The exposed short crown is an interpretation because the princess's headpiece hides that part of the cut.
 

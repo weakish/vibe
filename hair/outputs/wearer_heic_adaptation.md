@@ -1,6 +1,6 @@
 # Hairstyle adaptation for the HEIC wearer
 
-[Four-view preview](wearer_heic_4view.png) · [Hairstyle reference](sample_4view_codex.png) · [Original cut notes](sample_cut_notes.md)
+[Original cut notes](sample_cut_notes.md)
 
 The built-in ImageGen tool adapted the short scissor crop from `sample.webp`. The preview follows the photographic treatment of `sample_4view_codex.png` with rectangular prints, narrow ivory borders, muted brown tones, soft studio lighting, and high-collared period clothing.
 

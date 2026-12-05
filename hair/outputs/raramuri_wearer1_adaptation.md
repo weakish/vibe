@@ -1,6 +1,6 @@
 # `RaramuriGirl.jpg` adaptation for wearer 1
 
-[Four-view preview](raramuri_wearer1_4view.png) · [Hairstyle reference](raramuri_4view.png) · [Stylist notes](raramuri_cut_notes.md)
+[Stylist notes](raramuri_cut_notes.md)
 
 The ImageGen preview uses the original photo’s forehead outline and a single, low layer across the sides and back. The center section has a nearly level front edge between two distinct parts. The separate temple edges descend from those corners, with the viewer-right edge curving farther inward. The small pink elastic gathers just the center section.
 

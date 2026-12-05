@@ -1,6 +1,6 @@
 # `RaramuriGirl.jpg` adaptation for wearer 2
 
-[Four-view preview](raramuri_wearer2_4view.png) · [Hairstyle reference](raramuri_4view.png) · [Stylist notes](raramuri_cut_notes.md)
+[Stylist notes](raramuri_cut_notes.md)
 
 The ImageGen preview adapts the sample’s high center section and lower temple contours to wearer 2’s available hair. His sparse center reads as a small untied section, and the bare recesses on either side supply the separation. The two lower temple contours follow his existing hairline. The sides lie closer to the head in one layer, and scalp remains visible at the crown. A few fine tips still show along the front edge in the generated view.
 

@@ -1,6 +1,6 @@
 # Siamese boatman adaptation for wearer 2
 
-[Four-view preview](boatman_wearer2_4view.png) · [Boatman reconstruction](boatman_4view.png) · [Stylist notes](boatman_cut_notes.md)
+[Boatman reconstruction](boatman_4view.png) · [Stylist notes](boatman_cut_notes.md)
 
 The revised ImageGen preview keeps a compact, split top and restores the boatman's high shave around the sides and back. In the rear view, the center part continues across the crown to the high shaved boundary. The two low sections are combed away from the part, with scalp visible around the naturally thinner whorl. The dark top ends high on the head. Below that boundary, the back is clipped nearly bare to the nape.
 
@@ -14,7 +14,7 @@ The final print treatment follows the original boatman photo's strong outdoor hi
 
 Lengths are visual targets. The HEICs show the crown and part of the rear. The full rear, including the way the part continues across it, and the opposite profile are reconstructed, and the mouth and chin are approximate because the phone hides them in the front photo.
 
-Earlier studies tested the front split and a relocated wave. [Front split study](boatman_wearer2_direct_study.png) · [Upper-side wave study](boatman_wearer2_side_study.png)
+Earlier studies tested the front split and a relocated wave.
 
 <details>
 <summary>ImageGen prompts</summary>

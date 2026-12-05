@@ -1,6 +1,6 @@
 # Princess Hemwadee adaptation for wearer 2
 
-[Four-view haircut preview](hemwadee_wearer2_4view.png) · [Reference reconstruction](hemwadee_4view.png) · [Stylist notes](hemwadee_cut_notes.md)
+[Reference reconstruction](hemwadee_4view.png) · [Stylist notes](hemwadee_cut_notes.md)
 
 The ImageGen preview removes the headpiece, clips the denser sides close, and shows the wearer's natural receded outline and sparse crown. The close top illustrates one possible continuation of the sample's visible trim. The historical photo does not show how its crown was cut.
 

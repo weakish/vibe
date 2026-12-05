@@ -1,6 +1,6 @@
 # Adaptation notes — `wearer.jpg`
 
-Preview of the `sample.webp` crop on the person in `wearer.jpg`. The haircut comes from [sample_4view_codex.png](sample_4view_codex.png). The sheet is [wearer_4view.png](wearer_4view.png). Codex (`gpt-6.2-astra`) generated the image.
+Adaptation of the [short scissor crop](sample_cut_notes.md) for the wearer in `wearer.jpg`.
 
 `wearer.jpg` is one contact sheet with a front, both profiles, and a back. There is no top view.
 

@@ -1,6 +1,6 @@
 # Siamese boatman adaptation for wearer 1
 
-[Four-view preview](boatman_wearer1_4view.png) · [Hairstyle reconstruction](boatman_4view.png) · [Stylist notes](boatman_cut_notes.md)
+[Hairstyle reconstruction](boatman_4view.png) · [Stylist notes](boatman_cut_notes.md)
 
 The revised ImageGen preview parts the longer pixie top into two low sections that sweep in opposite directions from a visible center trough. Each stays distinct at the front. Removing the overlapping lengths exposes the high, abrupt break above the nearly bare sides. The bends represent a temporary set on naturally straight hair. The wearer's blonde lengths, darker roots, and ear jewelry are visible through the monochrome grade. The crop shows the head and neck and keeps clothing out of frame.
 

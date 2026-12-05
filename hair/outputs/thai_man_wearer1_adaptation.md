@@ -1,6 +1,6 @@
 # `Thai_Man.png` adaptation for wearer 1
 
-[Four-view preview](thai_man_wearer1_4view.png) · [Reference reconstruction](thai_man_4view.png) · [Cut notes](thai_man_cut_notes.md)
+[Reference reconstruction](thai_man_4view.png) · [Cut notes](thai_man_cut_notes.md)
 
 The ImageGen preview cuts away the pixie's long, overlapping lengths and keeps two distinct low sections. Both sweep outward from a central dip and turn slightly up beyond the close sides. Her straight blonde hair, dark roots, and ear jewelry are retained. The soft lighting and cream backdrop translate the drawing into a photographic view of the cut.
 

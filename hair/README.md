@@ -5,8 +5,7 @@ The `hairstyle-reference` skill generates four-view hairstylist reference sheets
 ## Structure
 
 - [`.agents/skills/hairstyle-reference/SKILL.md`](.agents/skills/hairstyle-reference/SKILL.md) — workflow for four-view hairstylist reference sheets that match the source medium, cut notes, and an optional realistic preview of that haircut on another person.
-- Stylist example with a [Codex reference sheet](outputs/sample_4view_codex.png) and [cut notes](outputs/sample_cut_notes.md). The source portrait was removed because its provenance could not be verified.
-- The Grok comparison smooths the hair texture. The earlier JPG modernizes the portrait and changes the haircut. [Grok sheet](outputs/sample_4view_grok.png) · [Earlier JPG](outputs/sample_4view_reference.jpg)
+- Stylist examples with [cut notes for the short scissor crop](outputs/sample_cut_notes.md) and [cut notes for the Rarámuri hairstyle](outputs/raramuri_cut_notes.md).
 - [`.agents/skills/hairstyle-reference/scripts/`](.agents/skills/hairstyle-reference/scripts/) — optional 3D strand/mesh conversion and validation utilities.
 
 ## Sample image credits

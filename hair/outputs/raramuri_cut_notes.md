@@ -1,7 +1,5 @@
 # Stylist notes for `RaramuriGirl.jpg`
 
-[Four-view hairstyle reference](raramuri_4view.png)
-
 The photo shows a small center-front section swept straight back between two visible part lines and secured high with a pink elastic. The sides lie flat along the temples, and fine hairs soften the open hairline. The front view shows the tie but hides the hair behind it. The ImageGen reference sheet reconstructs the profiles, rear, and visible tail as one plausible arrangement.
 
 | Zone | Length to keep | Technique |

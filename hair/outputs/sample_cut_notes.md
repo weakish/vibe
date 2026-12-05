@@ -1,7 +1,5 @@
 # Hairstylist Cut Notes — `sample.webp`
 
-See the [four-view reference sheet](sample_4view_codex.png).
-
 The source photo shows a right three-quarter view. The straight-on front and full right profile are approximations from that angle. The left profile and back, including the rear crown and nape, are inferred. Lengths are approximate starting points. Check the crown and nape in person before cutting.
 
 ## Cut Overview
