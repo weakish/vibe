@@ -13,9 +13,11 @@ if (process.env.FAKE_GROK_EXIT === '1') {
   process.exit(0);
 }
 if (process.env.FAKE_GROK_HOLD === '1') {
+  // Install this before any other work. A SIGTERM in the gap used to kill
+  // the process after the pid file existed, and the test treated that as a pass.
+  process.on('SIGTERM', () => {});
   mkdirSync(grokHome, { recursive: true });
   writeFileSync(path.join(grokHome, 'hold.pid'), String(process.pid));
-  process.on('SIGTERM', () => {});
   setInterval(() => {}, 60_000);
 } else {
   if (realpathSync(process.cwd()) !== realpathSync(grokHome)) {

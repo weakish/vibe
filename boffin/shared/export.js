@@ -1,6 +1,6 @@
 import { conversationLogBasename, formatJsonItem } from './log-items.js';
 
-export const AGENT = 'cursor';
+export const AGENT = 'grok';
 export { conversationLogBasename, formatJsonItem, fileNames, mediaIdsInItems, itemsReferenceMediaId, logStamp } from './log-items.js';
 export { conversationMarkdownFilename, formatConversationLogMarkdown } from './export-markdown.js';
 export { buildPrintHtmlDocument, buildTranscriptSections, conversationPrintFilename } from './export-html.js';

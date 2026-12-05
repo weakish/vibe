@@ -19,9 +19,8 @@ function tempStateFile() {
 
 function makeConversation(runAgent, stateFile, extra = {}) {
   return new Conversation({
-    model: 'composer-2.5',
     workdir: path.dirname(path.dirname(stateFile)),
-    agentBin: 'agent',
+    grokBin: 'grok',
     force: true,
     stateFile,
     runAgent,
@@ -102,8 +101,8 @@ test('resumes the same CLI chat for follow-up messages', async () => {
   const [first, second] = calls.map((call) => call.args);
   assert.ok(!first.includes('--resume'));
   assert.deepEqual(second.slice(second.indexOf('--resume'), second.indexOf('--resume') + 2), ['--resume', 'chat-7']);
-  assert.match(second.at(-1), /^second\n\nShopping list:/);
-  assert.equal(second[second.indexOf('--model') + 1], 'composer-2.5');
+  assert.match(second.at(-1), /^--single=second\n\nShopping list:/);
+  assert.equal(second[second.indexOf('--model') + 1], 'grok-4.7');
 });
 
 test('rejects overlapping messages and resets while a run is active', async () => {
@@ -291,7 +290,7 @@ test('tells the transcript when the conversation cannot be saved', async () => {
   assert.match(emitted.at(-1).item.text, /Could not save this conversation/);
 });
 
-test('sends images with --image and other files as paths in the prompt', async () => {
+test('puts image and other file paths in the Grok prompt', async () => {
   const { dir, stateFile } = tempStateFile();
   const { runAgent, calls } = scriptedRunner([init('chat-files'), done('ok')]);
   const conversation = makeConversation(runAgent, stateFile);
@@ -302,14 +301,15 @@ test('sends images with --image and other files as paths in the prompt', async (
   ]);
 
   const args = calls[0].args;
-  const images = args.flatMap((arg, index) => (arg === '--image' ? [args[index + 1]] : []));
-  assert.equal(images.length, 1);
-  assert.equal(fs.readFileSync(images[0]).equals(PNG), true);
-  assert.match(args.at(-1), /^look\n\nAttached files:\n/);
-  assert.match(args.at(-1), /data\/shopping-list\.json/);
-  assert.match(args.at(-1), /notes\.txt$/m);
-  assert.equal(args.includes('--image'), true);
-  assert.ok(images[0].startsWith(dir));
+  const prompt = args.find((arg) => arg.startsWith('--single='));
+  assert.equal(args.includes('--image'), false);
+  assert.match(prompt, /^--single=look\n\nAttached files:\n/);
+  assert.match(prompt, /data\/shopping-list\.json/);
+  assert.match(prompt, /shot\.png$/m);
+  assert.match(prompt, /notes\.txt$/m);
+  const imagePath = prompt.match(/^- (.+\.png)$/m)[1];
+  assert.equal(fs.readFileSync(imagePath).equals(PNG), true);
+  assert.ok(imagePath.startsWith(dir));
 
   const [user] = conversation.items;
   assert.equal(user.text, 'look');
@@ -597,21 +597,30 @@ test('a name stays taken after its holder leaves and after a new chat', () => {
   assert.equal(conversation.prepareJoin(afterNewChat.id, 'Grace', 'tester'), 'Grace');
 });
 
-test('spawns Grok for a new chat and does not resume a Cursor session id', async () => {
+test('does not resume a saved Cursor chat on Grok', async () => {
   const { stateFile } = tempStateFile();
-  const { runAgent, calls } = scriptedRunner([init('cursor-chat'), done('ok')]);
-  const conversation = makeConversation(runAgent, stateFile, { agents: ['cursor', 'grok'] });
+  fs.mkdirSync(path.dirname(stateFile), { recursive: true });
+  fs.writeFileSync(
+    stateFile,
+    JSON.stringify({
+      version: 1,
+      agent: 'cursor',
+      model: 'composer-2.5',
+      chatId: 'cursor-chat',
+      items: [],
+    }),
+  );
+  const { runAgent, calls } = scriptedRunner([init('grok-chat'), done('ok')]);
+  const conversation = makeConversation(runAgent, stateFile, { agents: ['grok'] });
 
-  await conversation.start('first', () => {});
-  conversation.reset(new Date().toISOString(), { agent: 'grok', model: 'grok-4.7/high' });
+  assert.equal(conversation.agent, 'grok');
+  assert.equal(conversation.chatId, null);
   await conversation.start('second', () => {});
 
-  assert.equal(calls[0].bin, 'agent');
-  assert.equal(calls[1].bin, 'grok');
-  assert.ok(!calls[1].args.includes('--resume'));
-  assert.equal(calls[1].args[calls[1].args.indexOf('--model') + 1], 'grok-4.7');
-  assert.ok(calls[1].args.includes('--always-approve'));
-  assert.equal(conversation.agent, 'grok');
+  assert.equal(calls[0].bin, 'grok');
+  assert.ok(!calls[0].args.includes('--resume'));
+  assert.equal(calls[0].args[calls[0].args.indexOf('--model') + 1], 'grok-4.7');
+  assert.ok(calls[0].args.includes('--always-approve'));
   assert.equal(conversation.model, 'grok-4.7/high');
 });
 
@@ -653,10 +662,10 @@ test('spawns Pi for a new chat and resumes its session id', async () => {
 
 test('persists the chosen agent and model across restarts', async () => {
   const { stateFile } = tempStateFile();
-  const conversation = makeConversation(scriptedRunner([]).runAgent, stateFile, { agents: ['cursor', 'grok'] });
+  const conversation = makeConversation(scriptedRunner([]).runAgent, stateFile, { agents: ['grok', 'pi'] });
   conversation.reset(new Date().toISOString(), { agent: 'grok', model: 'grok-4.7/medium' });
 
-  const restored = makeConversation(scriptedRunner([]).runAgent, stateFile, { agents: ['cursor', 'grok'] });
+  const restored = makeConversation(scriptedRunner([]).runAgent, stateFile, { agents: ['grok', 'pi'] });
   assert.equal(restored.agent, 'grok');
   assert.equal(restored.model, 'grok-4.7/medium');
 });
@@ -689,15 +698,15 @@ test('persists Pi model and thinking effort across restarts and passes --thinkin
 test('kept log records the agent that ended, not the new chat', async () => {
   const { stateFile } = tempStateFile();
   const { runAgent } = scriptedRunner([init('cursor-chat'), reply('ok'), done('ok')]);
-  const conversation = makeConversation(runAgent, stateFile, { agents: ['cursor', 'grok'] });
+  const conversation = makeConversation(runAgent, stateFile, { agents: ['grok', 'pi'] });
   await conversation.start('hello', () => {});
-  conversation.reset(new Date().toISOString(), { agent: 'grok', model: 'grok-4.7/high' });
+  conversation.reset(new Date().toISOString(), { agent: 'pi', model: 'default' });
 
   const saved = JSON.parse(fs.readFileSync(stateFile, 'utf8'));
-  assert.equal(saved.agent, 'grok');
-  assert.equal(saved.model, 'grok-4.7/high');
-  assert.equal(saved.kept[0].agent, 'cursor');
-  assert.equal(saved.kept[0].model, 'composer-2.5');
+  assert.equal(saved.agent, 'pi');
+  assert.equal(saved.model, 'default');
+  assert.equal(saved.kept[0].agent, 'grok');
+  assert.equal(saved.kept[0].model, 'grok-4.7/high');
 });
 
 test('does not resume a legacy Cursor chat id on Grok or Pi', () => {
@@ -757,7 +766,7 @@ test('treats a kept log without agent or model as a Cursor Composer 2.5 chat', (
     }),
   );
 
-  const conversation = makeConversation(scriptedRunner([]).runAgent, stateFile, { agents: ['cursor', 'grok'] });
+  const conversation = makeConversation(scriptedRunner([]).runAgent, stateFile, { agents: ['grok'] });
   assert.deepEqual(conversation.logFor(personId, recordId), {
     at: '2026-11-01T00:00:00.000Z',
     items: [{ id: 'm1', role: 'user', text: 'hello' }],
@@ -770,11 +779,11 @@ test('refuses an agent or model that is not enabled', () => {
   const { stateFile } = tempStateFile();
   const conversation = makeConversation(scriptedRunner([]).runAgent, stateFile);
   assert.throws(
-    () => conversation.reset(new Date().toISOString(), { agent: 'grok' }),
+    () => conversation.reset(new Date().toISOString(), { agent: 'cursor' }),
     (error) => error instanceof ChoiceError && error.message === 'That agent is not available.',
   );
   assert.throws(
-    () => conversation.reset(new Date().toISOString(), { agent: 'cursor', model: 'mystery' }),
+    () => conversation.reset(new Date().toISOString(), { agent: 'grok', model: 'mystery' }),
     (error) => error instanceof ChoiceError && error.message === 'That model is not available.',
   );
 });

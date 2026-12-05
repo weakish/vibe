@@ -3,8 +3,6 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {
-  CURSOR,
-  DEFAULT_CURSOR_MODEL,
   DEFAULT_GROK_BIN,
   DEFAULT_GROK_MODEL,
   DEFAULT_PI_BIN,
@@ -19,11 +17,9 @@ import { isPublicHttpsRepoUrl, isValidRepoBranch } from './repo-update.js';
 const KNOWN_KEYS = new Set([
   'host',
   'port',
-  'model',
   'grok_model',
   'pi_model',
   'agents',
-  'agent_bin',
   'grok_bin',
   'pi_bin',
   'force',
@@ -37,7 +33,6 @@ const KNOWN_KEYS = new Set([
 const MIN_PASSWORD_LENGTH = 8;
 const PLACEHOLDER_USERNAME = 'your-username';
 const PLACEHOLDER_PASSWORD_PREFIX = 'replace-with-';
-const DEFAULT_MODEL = DEFAULT_CURSOR_MODEL;
 const DEFAULT_USERNAME = 'boffin';
 export const DEFAULT_BUN_BIN = 'bun';
 export const DEFAULT_REPO_BRANCH = 'main';
@@ -95,8 +90,9 @@ function defaultConfig(env) {
   return {
     host: '0.0.0.0',
     port: 8080,
-    model: DEFAULT_MODEL,
-    agent_bin: 'agent',
+    agents: [GROK],
+    grok_model: DEFAULT_GROK_MODEL,
+    grok_bin: DEFAULT_GROK_BIN,
     bun_bin: DEFAULT_BUN_BIN,
     force: true,
     username: env.BOFFIN_USERNAME?.trim() || DEFAULT_USERNAME,
@@ -116,6 +112,11 @@ function materialize(raw, workdir, env) {
       `workdir in ${path.join(workdir, 'config.json')} is no longer a setting. The config file's directory is the workdir.`,
     );
   }
+  if (Object.hasOwn(raw, 'model') || Object.hasOwn(raw, 'agent_bin')) {
+    throw new ConfigError(
+      'model and agent_bin are no longer supported. Cursor\'s CLI moved to the Grok Build CLI. Remove them and set "agents" to include "grok".',
+    );
+  }
   const unknown = Object.keys(raw).filter((key) => !KNOWN_KEYS.has(key));
   if (unknown.length > 0) {
     throw new ConfigError(`Unknown setting(s) in ${path.join(workdir, 'config.json')}: ${unknown.join(', ')}`);
@@ -131,12 +132,8 @@ function materialize(raw, workdir, env) {
 
   const password = readPassword(raw, env);
 
-  const model = requiredString(raw, 'model');
   const grokModel = optionalString(raw, 'grok_model', DEFAULT_GROK_MODEL);
   const piModel = optionalString(raw, 'pi_model', DEFAULT_PI_MODEL);
-  if (!findModel(CURSOR, model)) {
-    throw new ConfigError(`"${model}" is not a first-party Cursor model.`);
-  }
   if (!findModel(GROK, grokModel)) {
     throw new ConfigError(`"${grokModel}" is not a first-party Grok model.`);
   }
@@ -156,11 +153,9 @@ function materialize(raw, workdir, env) {
     host: optionalString(raw, 'host', '0.0.0.0'),
     port: optionalPort(raw, 'port', 8080),
     workdir,
-    model,
     grokModel,
     piModel,
     agents: readAgents(raw),
-    agentBin: optionalString(raw, 'agent_bin', 'agent'),
     grokBin: optionalString(raw, 'grok_bin', DEFAULT_GROK_BIN),
     piBin: optionalString(raw, 'pi_bin', DEFAULT_PI_BIN),
     bunBin: optionalString(raw, 'bun_bin', DEFAULT_BUN_BIN),
@@ -234,11 +229,16 @@ function requiredSecret(raw, key) {
 
 function readAgents(raw) {
   if (raw.agents === undefined) {
-    return [CURSOR];
+    return [GROK];
+  }
+  if (Array.isArray(raw.agents) && raw.agents.includes('cursor')) {
+    throw new ConfigError(
+      '"cursor" is no longer an agent. Cursor\'s CLI moved to the Grok Build CLI. Use "grok".',
+    );
   }
   const ids = parseAgents(raw.agents);
   if (!ids) {
-    throw new ConfigError('"agents" must be a non-empty array of "cursor", "grok", and/or "pi".');
+    throw new ConfigError('"agents" must be a non-empty array of "grok" and/or "pi".');
   }
   return ids;
 }

@@ -14,7 +14,7 @@ function tempWorkdir() {
 
 function writeConfig(overrides = {}) {
   const workdir = tempWorkdir();
-  const base = { model: 'composer-2.5', username: USER, password: PASS };
+  const base = { username: USER, password: PASS };
   fs.writeFileSync(path.join(workdir, 'config.json'), JSON.stringify({ ...base, ...overrides }));
   return workdir;
 }
@@ -38,10 +38,9 @@ test('applies defaults and resolves paths relative to the workdir', () => {
   assert.equal(config.configFile, path.join(workdir, 'config.json'));
   assert.equal(config.created, false);
   assert.equal(config.stateFile, path.join(workdir, 'state/chat.json'));
-  assert.equal(config.model, 'composer-2.5');
+  assert.deepEqual(config.agents, ['grok']);
   assert.equal(config.grokModel, 'grok-4.7/high');
   assert.equal(config.piModel, 'default');
-  assert.equal(config.agentBin, 'agent');
   assert.equal(config.grokBin, 'grok');
   assert.equal(config.piBin, 'pi');
   assert.equal(config.bunBin, 'bun');
@@ -69,7 +68,9 @@ test('writes a config in the workdir when it is missing', () => {
 
   assert.equal(config.created, true);
   assert.equal(config.configFile, file);
-  assert.equal(saved.model, 'composer-2.5');
+  assert.deepEqual(saved.agents, ['grok']);
+  assert.equal(saved.grok_model, 'grok-4.7/high');
+  assert.equal(saved.grok_bin, 'grok');
   assert.equal(saved.username, 'boffin');
   assert.equal(saved.password, config.password);
   assert.ok(saved.password.length >= 8);
@@ -132,30 +133,30 @@ test('rejects leftover BOFFIN_CONFIG with a migration hint', () => {
   assert.throws(() => loadConfig(workdir, { BOFFIN_CONFIG: '/old/config.json' }), /first argument/);
 });
 
-test('requires a model', () => {
-  const workdir = writeConfig({ model: undefined });
-  assert.throws(() => loadConfig(workdir, {}), /"model" must be a non-empty string/);
-});
-
-test('defaults agents to cursor and accepts cursor, grok, pi, or a combination', () => {
+test('defaults agents to grok and accepts grok, pi, or both', () => {
   const workdir = writeConfig();
-  assert.deepEqual(loadConfig(workdir, {}).agents, ['cursor']);
+  assert.deepEqual(loadConfig(workdir, {}).agents, ['grok']);
   assert.equal(loadConfig(workdir, {}).grokModel, 'grok-4.7/high');
   assert.equal(loadConfig(workdir, {}).piModel, 'default');
   assert.equal(loadConfig(workdir, {}).grokBin, 'grok');
   assert.equal(loadConfig(workdir, {}).piBin, 'pi');
 
-  const all = writeConfig({ agents: ['cursor', 'grok', 'pi'], pi_model: 'openai/gpt-5.6:high', pi_bin: '/usr/local/bin/pi' });
+  const all = writeConfig({ agents: ['grok', 'pi'], pi_model: 'openai/gpt-5.6:high', pi_bin: '/usr/local/bin/pi' });
   const loaded = loadConfig(all, {});
-  assert.deepEqual(loaded.agents, ['cursor', 'grok', 'pi']);
+  assert.deepEqual(loaded.agents, ['grok', 'pi']);
   assert.equal(loaded.piModel, 'openai/gpt-5.6:high');
   assert.equal(loaded.piBin, '/usr/local/bin/pi');
+});
+
+test('rejects the Cursor CLI settings', () => {
+  assert.throws(() => loadConfig(writeConfig({ model: 'composer-2.5' }), {}), /model and agent_bin are no longer supported/);
+  assert.throws(() => loadConfig(writeConfig({ agent_bin: 'agent' }), {}), /model and agent_bin are no longer supported/);
+  assert.throws(() => loadConfig(writeConfig({ agents: ['cursor'] }), {}), /"cursor" is no longer an agent/);
 });
 
 test('rejects unknown agents and third-party models', () => {
   assert.throws(() => loadConfig(writeConfig({ agents: ['both'] }), {}), /"agents" must be/);
   assert.throws(() => loadConfig(writeConfig({ agents: ['opencode'] }), {}), /"agents" must be/);
-  assert.throws(() => loadConfig(writeConfig({ model: 'gpt-5' }), {}), /first-party Cursor model/);
   assert.throws(() => loadConfig(writeConfig({ grok_model: 'mystery' }), {}), /first-party Grok model/);
   assert.throws(() => loadConfig(writeConfig({ pi_model: 'mystery' }), {}), /Pi provider\/model id/);
 });

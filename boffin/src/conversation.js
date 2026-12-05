@@ -5,8 +5,6 @@ import { itemsReferenceMediaId } from '../shared/log-items.js';
 import { applyOp } from '../shared/transcript.js';
 import { runAgent as runAgentProcess } from './agent.js';
 import {
-  CURSOR,
-  DEFAULT_CURSOR_MODEL,
   GROK,
   PI,
   catalogFor,
@@ -18,6 +16,10 @@ import {
   spawnPlan,
 } from './backends.js';
 import { createRunState, eventToOps, finishOps } from './events.js';
+
+// Kept logs written before an agent was stored were Cursor chats.
+const LEGACY_CURSOR_AGENT = 'cursor';
+const LEGACY_CURSOR_MODEL = 'composer-2.5';
 import {
   MAX_PUBLISHED_FILES,
   citedPathTokens,
@@ -107,11 +109,9 @@ export class Conversation {
   #run = null;
 
   constructor({
-    model,
     grokModel,
     piModel,
     workdir,
-    agentBin,
     grokBin,
     piBin,
     force,
@@ -122,10 +122,8 @@ export class Conversation {
   }) {
     this.backends = resolveBackends({
       agents,
-      model,
       grokModel,
       piModel,
-      agentBin,
       grokBin,
       piBin,
       force,
@@ -325,8 +323,8 @@ export class Conversation {
     return {
       at: record.at,
       items: record.items,
-      agent: typeof record.agent === 'string' && record.agent ? record.agent : CURSOR,
-      model: typeof record.model === 'string' && record.model ? record.model : DEFAULT_CURSOR_MODEL,
+      agent: typeof record.agent === 'string' && record.agent ? record.agent : LEGACY_CURSOR_AGENT,
+      model: typeof record.model === 'string' && record.model ? record.model : LEGACY_CURSOR_MODEL,
     };
   }
 
@@ -341,8 +339,8 @@ export class Conversation {
       id: record.id,
       at: record.at,
       items: record.items,
-      agent: typeof record.agent === 'string' && record.agent ? record.agent : CURSOR,
-      model: typeof record.model === 'string' && record.model ? record.model : DEFAULT_CURSOR_MODEL,
+      agent: typeof record.agent === 'string' && record.agent ? record.agent : LEGACY_CURSOR_AGENT,
+      model: typeof record.model === 'string' && record.model ? record.model : LEGACY_CURSOR_MODEL,
       shopping: Array.isArray(record.shopping) ? record.shopping : [],
       overview: typeof record.overview === 'string' ? record.overview : '',
     };
@@ -1069,11 +1067,11 @@ function agentPrompt(text, stored, author, workdir, stateFile) {
 
 function chooseAgent(saved, backends) {
   const fallback = backends.ids[0];
-  const agent = backends.ids.includes(saved.agent) ? saved.agent : fallback;
-  // State written before agents were stored is a Cursor chat. Do not pass that
-  // id, or a Grok model id that looks like provider/model, to another agent.
+  // A missing agent, or a Cursor chat, is not a Grok or Pi session. Do not pass
+  // that chat id to the CLI that takes over.
   const savedAgent = typeof saved.agent === 'string' ? saved.agent : null;
-  const sameAgent = savedAgent === null ? agent === CURSOR : savedAgent === agent;
+  const agent = savedAgent && backends.ids.includes(savedAgent) ? savedAgent : fallback;
+  const sameAgent = savedAgent === agent;
   const model =
     sameAgent && findModel(agent, saved.model) ? saved.model : defaultModelId(agent, backends);
   const thinking =
@@ -1082,7 +1080,7 @@ function chooseAgent(saved, backends) {
     agent,
     model,
     thinking,
-    dropChatId: savedAgent === null ? agent !== CURSOR : savedAgent !== agent,
+    dropChatId: !sameAgent,
   };
 }
 

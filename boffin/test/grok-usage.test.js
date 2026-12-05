@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { KILL_GRACE_MS } from '../src/agent.js';
 import {
   BILLING_FETCHED_MSG,
   USAGE_REFRESH_COOLDOWN_MS,
@@ -201,7 +202,11 @@ test('fetchGrokBillingViaAcp survives the child closing stdin', async () => {
   );
 });
 
-test('fetchGrokBillingViaAcp kills a Grok process that ignores SIGTERM', async (t) => {
+// timeoutMs has to outlast Node startup. The parent SIGTERMs when it fires,
+// and the stub can only ignore that signal after its own handler is installed.
+const HOLD_START_MS = 5_000;
+
+test('fetchGrokBillingViaAcp kills a Grok process that ignores SIGTERM', { timeout: HOLD_START_MS + KILL_GRACE_MS + 10_000 }, async (t) => {
   const grokHome = fs.mkdtempSync(path.join(os.tmpdir(), 'boffin-grok-acp-hold-'));
   const pidFile = path.join(grokHome, 'hold.pid');
   let pid = 0;
@@ -228,7 +233,7 @@ test('fetchGrokBillingViaAcp kills a Grok process that ignores SIGTERM', async (
       grokHome,
       env,
       logger: { error() {} },
-      timeoutMs: 200,
+      timeoutMs: HOLD_START_MS,
     }),
     (error) => error.status === 502,
   );

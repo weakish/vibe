@@ -4,10 +4,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {
-  DEFAULT_CURSOR_MODEL,
   DEFAULT_GROK_MODEL,
   DEFAULT_PI_MODEL,
-  buildCursorArgs,
   buildGrokArgs,
   buildPiArgs,
   catalogFor,
@@ -19,30 +17,28 @@ import {
   spawnPlan,
 } from '../src/backends.js';
 
-test('parses cursor, grok, pi, or a combination and ignores duplicates', () => {
-  assert.deepEqual(parseAgents(undefined), ['cursor']);
-  assert.deepEqual(parseAgents(['cursor']), ['cursor']);
+test('parses grok, pi, or both and ignores duplicates', () => {
+  assert.deepEqual(parseAgents(undefined), ['grok']);
   assert.deepEqual(parseAgents(['grok']), ['grok']);
   assert.deepEqual(parseAgents(['pi']), ['pi']);
-  assert.deepEqual(parseAgents(['cursor', 'grok', 'pi', 'cursor']), ['cursor', 'grok', 'pi']);
+  assert.deepEqual(parseAgents(['grok', 'pi', 'grok']), ['grok', 'pi']);
   assert.equal(parseAgents([]), null);
+  assert.equal(parseAgents(['cursor']), null);
   assert.equal(parseAgents(['both']), null);
   assert.equal(parseAgents(['opencode']), null);
 });
 
 test('lists first-party models for the enabled agents', () => {
-  const backends = resolveBackends({ agents: ['cursor', 'grok', 'pi'] });
+  const backends = resolveBackends({ agents: ['grok', 'pi'] });
   const catalog = catalogFor(backends);
   assert.deepEqual(
     catalog.map((entry) => entry.id),
-    ['cursor', 'grok', 'pi'],
+    ['grok', 'pi'],
   );
-  assert.equal(catalog[0].defaultModel, DEFAULT_CURSOR_MODEL);
-  assert.ok(catalog[0].models.some((entry) => entry.id === DEFAULT_CURSOR_MODEL));
-  assert.equal(catalog[1].defaultModel, DEFAULT_GROK_MODEL);
-  assert.ok(catalog[1].models.some((entry) => entry.id === DEFAULT_GROK_MODEL));
-  assert.equal(catalog[2].defaultModel, DEFAULT_PI_MODEL);
-  assert.deepEqual(catalog[2].models, [{ id: DEFAULT_PI_MODEL, label: 'Pi default' }]);
+  assert.equal(catalog[0].defaultModel, DEFAULT_GROK_MODEL);
+  assert.ok(catalog[0].models.some((entry) => entry.id === DEFAULT_GROK_MODEL));
+  assert.equal(catalog[1].defaultModel, DEFAULT_PI_MODEL);
+  assert.deepEqual(catalog[1].models, [{ id: DEFAULT_PI_MODEL, label: 'Pi default' }]);
 });
 
 test('accepts default or any provider/model for Pi and adds it to the catalog', () => {
@@ -67,31 +63,6 @@ test('catalog default follows the configured model, not catalog order', () => {
   const backends = resolveBackends({ agents: ['grok'], grokModel: 'grok-4.6' });
   assert.equal(catalogFor(backends)[0].defaultModel, 'grok-4.6');
   assert.equal(catalogFor(backends)[0].models[0].id, DEFAULT_GROK_MODEL);
-});
-
-test('builds Cursor print-mode arguments', () => {
-  assert.deepEqual(
-    buildCursorArgs({
-      spec: { cli: 'composer-2.5' },
-      force: true,
-      resumeId: 'chat-1',
-      prompt: '-n hi',
-    }),
-    [
-      '--print',
-      '--output-format',
-      'stream-json',
-      '--stream-partial-output',
-      '--trust',
-      '--model',
-      'composer-2.5',
-      '--force',
-      '--resume',
-      'chat-1',
-      '--',
-      '-n hi',
-    ],
-  );
 });
 
 test('builds Grok single-turn arguments with effort and always-approve', () => {
@@ -129,7 +100,7 @@ test('passes a leading-dash Grok prompt as the --single value', () => {
   assert.ok(!args.includes('--include-partial-messages'));
 });
 
-test('does not pass Cursor image flags to Grok', () => {
+test('does not pass image flags to Grok', () => {
   const plan = spawnPlan({
     agent: 'grok',
     model: DEFAULT_GROK_MODEL,

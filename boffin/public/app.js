@@ -66,7 +66,7 @@ const POLL_INTERVAL_MS = 1500;
 const RETRY_INTERVAL_MS = 4000;
 const STREAM_STALL_MS = 45000;
 const NEAR_BOTTOM_PX = 160;
-const DEMO_MODEL = 'composer-2.5';
+const DEMO_MODEL = 'grok-4.7/high';
 const DEMO_MEMBERS = [
   { id: 'demo-ryu', name: 'Ryu', owner: false },
   { id: 'demo-ken', name: 'Ken', owner: false },
@@ -1883,7 +1883,7 @@ function applySessionIdentity(session) {
     el.updateField.hidden = !state.canManage;
   }
   if (session.home !== 'list') {
-    state.agent = session.agent ?? 'cursor';
+    state.agent = session.agent ?? 'grok';
   }
   if (!showsGrokUsage()) {
     resetGrokUsage();
@@ -2571,7 +2571,7 @@ async function exportDemo() {
   el.demoExport.disabled = true;
   setDemoSettingsOpen(false);
   try {
-    await exportConversationLog(appendDemoUserTurns(demoScript()), { agent: 'cursor', model: DEMO_MODEL });
+    await exportConversationLog(appendDemoUserTurns(demoScript()), { agent: 'grok', model: DEMO_MODEL });
   } catch (error) {
     if (error?.name !== 'AbortError') {
       setStatus(() => error.message || msg('exportFailed'));
@@ -3043,7 +3043,7 @@ function defaultModelFor(agentId) {
 
 function prepareNewChatPickers() {
   const catalog = agentCatalog();
-  const fallback = catalog[0]?.id ?? 'cursor';
+  const fallback = catalog[0]?.id ?? 'grok';
   state.draftAgent = agentEntry(state.agent)?.id ?? fallback;
   if (state.draftAgent === 'pi') {
     state.draftModel = state.agent === 'pi' && state.model ? state.model : defaultModelFor('pi');

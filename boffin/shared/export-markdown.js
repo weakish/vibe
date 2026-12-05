@@ -17,7 +17,7 @@ export function formatConversationLogMarkdown(items, meta, labels = {}) {
   const omitted = labels.fileOmitted ?? '(not included in this export)';
   const lines = [];
   lines.push('---');
-  lines.push(`agent: ${meta.agent ?? 'cursor'}`);
+  lines.push(`agent: ${meta.agent ?? 'grok'}`);
   if (meta.model) {
     lines.push(`model: ${meta.model}`);
   }

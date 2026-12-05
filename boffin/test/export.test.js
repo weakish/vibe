@@ -19,14 +19,14 @@ test('formats a conversation as JSON with agent and model', () => {
         { id: '4', role: 'notice', level: 'info', text: 'Stopped.' },
         { id: '5', role: 'assistant', text: '' },
       ],
-      { model: 'composer-2.5', exportedAt: '2026-10-15T11:09:30.123Z' },
+      { model: 'grok-4.7/high', exportedAt: '2026-10-15T11:09:30.123Z' },
     ),
   );
 
-  assert.equal(AGENT, 'cursor');
+  assert.equal(AGENT, 'grok');
   assert.deepEqual(log, {
-    agent: 'cursor',
-    model: 'composer-2.5',
+    agent: 'grok',
+    model: 'grok-4.7/high',
     exportedAt: '2026-10-15T11:09:30.123Z',
     items: [
       { role: 'user', text: 'List files' },
@@ -58,13 +58,13 @@ test('omits workdir, empty metadata, and unknown roles', () => {
       { id: '3', role: 'tool', status: 'done', summary: 'ls' },
     ],
     {
-      model: 'composer-2.5',
+      model: 'grok-4.7/high',
       project: 'garden',
     },
   );
   const log = JSON.parse(text);
-  assert.equal(log.agent, 'cursor');
-  assert.equal(log.model, 'composer-2.5');
+  assert.equal(log.agent, 'grok');
+  assert.equal(log.model, 'grok-4.7/high');
   assert.equal(log.project, undefined);
   assert.doesNotMatch(text, /garden/);
   assert.deepEqual(log.items, [
