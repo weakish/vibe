@@ -1,133 +1,250 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>hairstyle-reference</title>
-  <meta name="description" content="Four-view hairstylist reference sheets and wearer previews. The reference matches the source medium. The demo shows reconstructions already saved in this project.">
-  <link rel="describedby" href="llms.txt" title="Agent overview">
-  <link rel="alternate" type="text/markdown" href="index.md" title="Markdown version of this page">
-  <link rel="icon" href="favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="styles.css">
-</head>
-<body>
-  <a class="skip" href="#demo">Skip to the demo</a>
-  <div class="page">
-    <header>
-      <p class="kicker">hair</p>
-      <h1>hairstyle-reference</h1>
-      <p class="lede">Turn a hairstyle photo or illustration into a four-view stylist sheet and cut notes, then preview that cut on someone else.</p>
-    </header>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>hairstyle-reference</title>
+    <meta
+      name="description"
+      content="Four-view hairstylist reference sheets and wearer previews. The reference matches the source medium. The demo shows reconstructions already saved in this project."
+    />
+    <link rel="describedby" href="llms.txt" title="Agent overview" />
+    <link
+      rel="alternate"
+      type="text/markdown"
+      href="index.md"
+      title="Markdown version of this page"
+    />
+    <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <a class="skip" href="#demo">Skip to the demo</a>
+    <div class="page">
+      <header>
+        <p class="kicker">hair</p>
+        <h1>hairstyle-reference</h1>
+        <p class="lede">
+          Turn a hairstyle photo or illustration into a four-view stylist sheet and cut notes, then
+          preview that cut on someone else.
+        </p>
+      </header>
 
-    <section id="about" aria-labelledby="about-title">
-      <h2 id="about-title">What the skill makes</h2>
-      <ul class="cards">
-        <li>
-          <h3>Reference sheet</h3>
-          <p>A 2×2 contact sheet labeled front, the subject’s right, the subject’s left, and the back. A photograph keeps the source light, focus, and grain. An illustration keeps the source line, brush, and palette.</p>
-        </li>
-        <li>
-          <h3>Cut notes</h3>
-          <p>Zone-by-zone lengths and technique, plus a record of what the source actually shows and what the sheet had to infer.</p>
-        </li>
-        <li>
-          <h3>Wearer preview</h3>
-          <p>A second, photorealistic sheet of the same cut on another person. It keeps their face, growth, density, curl, and color, and says what had to change.</p>
-        </li>
-      </ul>
-      <p class="note">The reference sheet stays the record of the haircut. The wearer sheet is separate. Build a wearer preview only with a front view and at least one true profile. Optional scripts beside the skill can convert and check 3D strand or mesh files. This demo does not use them.</p>
-    </section>
+      <section id="about" aria-labelledby="about-title">
+        <h2 id="about-title">What the skill makes</h2>
+        <ul class="cards">
+          <li>
+            <h3>Reference sheet</h3>
+            <p>
+              A 2×2 contact sheet labeled front, the subject’s right, the subject’s left, and the
+              back. A photograph keeps the source light, focus, and grain. An illustration keeps the
+              source line, brush, and palette.
+            </p>
+          </li>
+          <li>
+            <h3>Cut notes</h3>
+            <p>
+              Zone-by-zone lengths and technique, plus a record of what the source actually shows
+              and what the sheet had to infer.
+            </p>
+          </li>
+          <li>
+            <h3>Wearer preview</h3>
+            <p>
+              A second, photorealistic sheet of the same cut on another person. It keeps their face,
+              growth, density, curl, and color, and says what had to change.
+            </p>
+          </li>
+        </ul>
+        <p class="note">
+          The reference sheet stays the record of the haircut. The wearer sheet is separate. Build a
+          wearer preview only with a front view and at least one true profile. Optional scripts
+          beside the skill can convert and check 3D strand or mesh files. This demo does not use
+          them.
+        </p>
+      </section>
 
-    <section id="method" aria-labelledby="method-title">
-      <h2 id="method-title">How a sheet is made</h2>
-      <ol class="steps">
-        <li>Inspect the source. Record the silhouette, part, relative lengths, finish, and the features that make the cut recognizable. Mark anything the frame hides.</li>
-        <li>Match the source medium. Do not modernize a historical crop with a fade, a lineup, or a lifted quiff unless that shape is actually there.</li>
-        <li>Generate two candidates: one pass that asks for the cut and the treatment together, and two passes that lock the geometry before the style edit.</li>
-        <li>Keep the candidate that preserves the cut and the treatment. Write the cut notes from the inspection, not from a failed render.</li>
-        <li>For a wearer, condition the preview on the reference sheet, the source, and their stills. Save adaptation notes for what transferred, what changed, and which views were inferred.</li>
-      </ol>
-      <p class="note">The procedure is <a href="../.agents/skills/hairstyle-reference/SKILL.md">SKILL.md</a>. The checked-in matrix is <a href="../outputs/hairstyle_examples.md">hairstyle_examples.md</a>.</p>
-    </section>
+      <section id="method" aria-labelledby="method-title">
+        <h2 id="method-title">How a sheet is made</h2>
+        <ol class="steps">
+          <li>
+            Inspect the source. Record the silhouette, part, relative lengths, finish, and the
+            features that make the cut recognizable. Mark anything the frame hides.
+          </li>
+          <li>
+            Match the source medium. Do not modernize a historical crop with a fade, a lineup, or a
+            lifted quiff unless that shape is actually there.
+          </li>
+          <li>
+            Generate two candidates: one pass that asks for the cut and the treatment together, and
+            two passes that lock the geometry before the style edit.
+          </li>
+          <li>
+            Keep the candidate that preserves the cut and the treatment. Write the cut notes from
+            the inspection, not from a failed render.
+          </li>
+          <li>
+            For a wearer, condition the preview on the reference sheet, the source, and their
+            stills. Save adaptation notes for what transferred, what changed, and which views were
+            inferred.
+          </li>
+        </ol>
+        <p class="note">
+          The procedure is <a href="../.agents/skills/hairstyle-reference/SKILL.md">SKILL.md</a>.
+          The checked-in matrix is
+          <a href="../outputs/hairstyle_examples.md">hairstyle_examples.md</a>.
+        </p>
+      </section>
 
-    <section id="demo" tabindex="-1" aria-labelledby="demo-title">
-      <h2 id="demo-title">Demo</h2>
-      <p class="section-lead">Choose a sample and a wearer. The sheets below are the reconstructions and previews already saved in <code>outputs/</code>. The page does not generate images.</p>
-      <div class="chooser">
-        <h3 id="sample-label">Sample</h3>
-        <div class="choices" id="samples" role="group" aria-labelledby="sample-label"></div>
-        <h3 id="wearer-label">Wearer</h3>
-        <div class="choices" id="wearers" role="group" aria-labelledby="wearer-label"></div>
-      </div>
-      <div id="result">
-        <div class="pair-head">
-          <h3 id="pair-title" class="pair-title" aria-live="polite"></h3>
-          <p class="source-links">
-            <a id="sample-source"></a>
-            <a id="wearer-source"></a>
+      <section id="demo" tabindex="-1" aria-labelledby="demo-title">
+        <h2 id="demo-title">Demo</h2>
+        <p class="section-lead">
+          Choose a sample and a wearer. The sheets below are the reconstructions and previews
+          already saved in <code>outputs/</code>. The page does not generate images.
+        </p>
+        <div class="chooser">
+          <h3 id="sample-label">Sample</h3>
+          <div class="choices" id="samples" role="group" aria-labelledby="sample-label"></div>
+          <h3 id="wearer-label">Wearer</h3>
+          <div class="choices" id="wearers" role="group" aria-labelledby="wearer-label"></div>
+        </div>
+        <div id="result">
+          <div class="pair-head">
+            <h3 id="pair-title" class="pair-title" aria-live="polite"></h3>
+            <p class="source-links">
+              <a id="sample-source"></a>
+              <a id="wearer-source"></a>
+            </p>
+          </div>
+          <p id="pair-kind" class="kind"></p>
+          <p id="pair-status" class="status"></p>
+          <div class="sheets">
+            <figure>
+              <figcaption>Reconstructed views</figcaption>
+              <a class="sheet-link" id="recon-link">
+                <img id="recon" alt="" />
+              </a>
+              <p id="sample-summary" class="summary"></p>
+              <p class="file-links">
+                <a id="notes-link">Cut notes</a>
+                <a id="geometry-link" hidden>Photorealistic geometry study</a>
+              </p>
+            </figure>
+            <figure>
+              <figcaption>Adapted to this wearer</figcaption>
+              <a class="sheet-link" id="adapt-link">
+                <img id="adapt" alt="" />
+              </a>
+              <p id="adapt-summary" class="summary"></p>
+              <p class="file-links">
+                <a id="adapt-notes-link">Adaptation notes</a>
+              </p>
+            </figure>
+          </div>
+        </div>
+        <noscript>
+          <p>
+            This demo needs JavaScript to switch sheets. The same pairs are listed in
+            <a href="../outputs/hairstyle_examples.md">hairstyle_examples.md</a>.
           </p>
-        </div>
-        <p id="pair-kind" class="kind"></p>
-        <p id="pair-status" class="status"></p>
-        <div class="sheets">
-          <figure>
-            <figcaption>Reconstructed views</figcaption>
-            <a class="sheet-link" id="recon-link">
-              <img id="recon" alt="">
-            </a>
-            <p id="sample-summary" class="summary"></p>
-            <p class="file-links">
-              <a id="notes-link">Cut notes</a>
-              <a id="geometry-link" hidden>Photorealistic geometry study</a>
-            </p>
-          </figure>
-          <figure>
-            <figcaption>Adapted to this wearer</figcaption>
-            <a class="sheet-link" id="adapt-link">
-              <img id="adapt" alt="">
-            </a>
-            <p id="adapt-summary" class="summary"></p>
-            <p class="file-links">
-              <a id="adapt-notes-link">Adaptation notes</a>
-            </p>
-          </figure>
-        </div>
-      </div>
-      <noscript>
-        <p>This demo needs JavaScript to switch sheets. The same pairs are listed in <a href="../outputs/hairstyle_examples.md">hairstyle_examples.md</a>.</p>
-      </noscript>
-    </section>
+        </noscript>
+      </section>
 
-    <section id="credits" class="credits" aria-labelledby="credits-title">
-      <h2 id="credits-title">Credits</h2>
-      <dl>
-        <dt>Siamese boatman</dt>
-        <dd>John Thomson. Wellcome Library, London. <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. <a href="https://commons.wikimedia.org/wiki/File:Siamese_boatman,_Siam_(Thailand)._Wellcome_L0055805.jpg">Wikimedia file</a>.</dd>
-        <dt>Princess Hemwadee</dt>
-        <dd>Photographer unknown. Thailand National Costume Archive. Wikimedia Commons marks the photograph public domain in Thailand and the United States. <a href="https://commons.wikimedia.org/wiki/File:Princess_Hemwadee,_daughter_of_King_Chulalongkorn.jpg">Wikimedia file</a>.</dd>
-        <dt>Thai Man</dt>
-        <dd>Unknown Burmese artist, about 1887. Victoria and Albert Museum, D.557-1901. <a href="https://creativecommons.org/publicdomain/mark/1.0/">Public Domain Mark 1.0</a>. <a href="https://commons.wikimedia.org/wiki/File:Thai_Man_and_Woman_Traditional_Dress_Drawing_c1887.png">Wikimedia file</a>.</dd>
-        <dt>Roman Severan</dt>
-        <dd>Marble portrait head of a woman, The Met, X.125. <a href="https://www.metmuseum.org/hubs/open-access">CC0 Open Access</a> photographs. <a href="https://www.metmuseum.org/art/collection/search/256758">Collection record</a>.</dd>
-        <dt>Hamar</dt>
-        <dd>David Stanley. <a href="https://creativecommons.org/licenses/by/2.0/">CC BY 2.0</a>. <a href="https://commons.wikimedia.org/wiki/File:Hamer_Women_(11703445843).jpg">Wikimedia file</a>. The card shows the primary subject.</dd>
-        <dt>Unstyled bob</dt>
-        <dd>Thirteen Of Clubs. <a href="https://creativecommons.org/licenses/by-sa/2.0/">CC BY-SA 2.0</a>. <a href="https://www.flickr.com/photos/thirteenofclubs/4806338386/">Front</a>, <a href="https://www.flickr.com/photos/thirteenofclubs/4805712035/">left</a>, <a href="https://www.flickr.com/photos/thirteenofclubs/4805713877/">right</a>, <a href="https://www.flickr.com/photos/thirteenofclubs/4805717659/">back</a>.</dd>
-        <dt>Red pixie</dt>
-        <dd>Jamie. <a href="https://creativecommons.org/licenses/by-sa/2.0/">CC BY-SA 2.0</a>. <a href="https://commons.wikimedia.org/wiki/File:Red_Long_Pixie_Cut_%26_Black_Mock_Turtleneck_with_a_Snowy_Background.jpg">Front</a>, <a href="https://commons.wikimedia.org/wiki/File:Red_Pixie_and_a_Silver_Hair_Comb.jpg">profile</a>, <a href="https://commons.wikimedia.org/wiki/File:Red_Long_Pixie_Cut_in_the_Snow.jpg">over-the-shoulder view</a>.</dd>
-        <dt>Short salon cut</dt>
-        <dd>Peter &amp; Joyce Grace. <a href="https://creativecommons.org/licenses/by/2.0/">CC BY 2.0</a>. <a href="https://commons.wikimedia.org/wiki/File:Ella%27s_New_Do_(4844635385).jpg">Front</a>, <a href="https://commons.wikimedia.org/wiki/File:Ella%27s_New_Do_(4845255422).jpg">side</a>, <a href="https://commons.wikimedia.org/wiki/File:Ella%27s_New_Do_(4844639635).jpg">back</a>.</dd>
-      </dl>
-      <p class="note">Picker images are web crops of those sources so the haircut reads at card size. Reconstructions and wearer previews are generated images. Hairstyle reconstructions and wearer previews based on the boatman photograph are adaptations of that work.</p>
-    </section>
+      <section id="credits" class="credits" aria-labelledby="credits-title">
+        <h2 id="credits-title">Credits</h2>
+        <dl>
+          <dt>Siamese boatman</dt>
+          <dd>
+            John Thomson. Wellcome Library, London.
+            <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.
+            <a
+              href="https://commons.wikimedia.org/wiki/File:Siamese_boatman,_Siam_(Thailand)._Wellcome_L0055805.jpg"
+              >Wikimedia file</a
+            >.
+          </dd>
+          <dt>Princess Hemwadee</dt>
+          <dd>
+            Photographer unknown. Thailand National Costume Archive. Wikimedia Commons marks the
+            photograph public domain in Thailand and the United States.
+            <a
+              href="https://commons.wikimedia.org/wiki/File:Princess_Hemwadee,_daughter_of_King_Chulalongkorn.jpg"
+              >Wikimedia file</a
+            >.
+          </dd>
+          <dt>Thai Man</dt>
+          <dd>
+            Unknown Burmese artist, about 1887. Victoria and Albert Museum, D.557-1901.
+            <a href="https://creativecommons.org/publicdomain/mark/1.0/">Public Domain Mark 1.0</a>.
+            <a
+              href="https://commons.wikimedia.org/wiki/File:Thai_Man_and_Woman_Traditional_Dress_Drawing_c1887.png"
+              >Wikimedia file</a
+            >.
+          </dd>
+          <dt>Roman Severan</dt>
+          <dd>
+            Marble portrait head of a woman, The Met, X.125.
+            <a href="https://www.metmuseum.org/hubs/open-access">CC0 Open Access</a> photographs.
+            <a href="https://www.metmuseum.org/art/collection/search/256758">Collection record</a>.
+          </dd>
+          <dt>Hamar</dt>
+          <dd>
+            David Stanley. <a href="https://creativecommons.org/licenses/by/2.0/">CC BY 2.0</a>.
+            <a href="https://commons.wikimedia.org/wiki/File:Hamer_Women_(11703445843).jpg"
+              >Wikimedia file</a
+            >. The card shows the primary subject.
+          </dd>
+          <dt>Unstyled bob</dt>
+          <dd>
+            Thirteen Of Clubs.
+            <a href="https://creativecommons.org/licenses/by-sa/2.0/">CC BY-SA 2.0</a>.
+            <a href="https://www.flickr.com/photos/thirteenofclubs/4806338386/">Front</a>,
+            <a href="https://www.flickr.com/photos/thirteenofclubs/4805712035/">left</a>,
+            <a href="https://www.flickr.com/photos/thirteenofclubs/4805713877/">right</a>,
+            <a href="https://www.flickr.com/photos/thirteenofclubs/4805717659/">back</a>.
+          </dd>
+          <dt>Red pixie</dt>
+          <dd>
+            Jamie. <a href="https://creativecommons.org/licenses/by-sa/2.0/">CC BY-SA 2.0</a>.
+            <a
+              href="https://commons.wikimedia.org/wiki/File:Red_Long_Pixie_Cut_%26_Black_Mock_Turtleneck_with_a_Snowy_Background.jpg"
+              >Front</a
+            >,
+            <a href="https://commons.wikimedia.org/wiki/File:Red_Pixie_and_a_Silver_Hair_Comb.jpg"
+              >profile</a
+            >,
+            <a href="https://commons.wikimedia.org/wiki/File:Red_Long_Pixie_Cut_in_the_Snow.jpg"
+              >over-the-shoulder view</a
+            >.
+          </dd>
+          <dt>Short salon cut</dt>
+          <dd>
+            Peter &amp; Joyce Grace.
+            <a href="https://creativecommons.org/licenses/by/2.0/">CC BY 2.0</a>.
+            <a href="https://commons.wikimedia.org/wiki/File:Ella%27s_New_Do_(4844635385).jpg"
+              >Front</a
+            >,
+            <a href="https://commons.wikimedia.org/wiki/File:Ella%27s_New_Do_(4845255422).jpg"
+              >side</a
+            >,
+            <a href="https://commons.wikimedia.org/wiki/File:Ella%27s_New_Do_(4844639635).jpg"
+              >back</a
+            >.
+          </dd>
+        </dl>
+        <p class="note">
+          Picker images are web crops of those sources so the haircut reads at card size.
+          Reconstructions and wearer previews are generated images. Hairstyle reconstructions and
+          wearer previews based on the boatman photograph are adaptations of that work.
+        </p>
+      </section>
 
-    <footer>
-      <a href="llms.txt">llms.txt</a>
-      <a href="index.md">Markdown</a>
-      <a href="../README.md">Project readme</a>
-      <a href="../.agents/skills/hairstyle-reference/SKILL.md">Skill</a>
-    </footer>
-  </div>
-  <script src="demo.js"></script>
-</body>
+      <footer>
+        <a href="llms.txt">llms.txt</a>
+        <a href="index.md">Markdown</a>
+        <a href="../README.md">Project readme</a>
+        <a href="../.agents/skills/hairstyle-reference/SKILL.md">Skill</a>
+      </footer>
+    </div>
+    <script src="demo.js"></script>
+  </body>
 </html>

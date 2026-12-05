@@ -5,7 +5,7 @@ The `hairstyle-reference` skill generates four-view hairstylist reference sheets
 ## Structure
 
 - [`.agents/skills/hairstyle-reference/SKILL.md`](.agents/skills/hairstyle-reference/SKILL.md) — workflow for four-view hairstylist reference sheets that match the source medium, cut notes, and an optional realistic preview of that haircut on another person.
-- [`site/`](site/index.html) — static page for the skill, with a demo that pairs each sample with a wearer using the sheets already in `outputs/`. [`llms.txt`](site/llms.txt) is the overview for agents.
+- [`site/`](site/index.html) — static page for the skill, with a demo that pairs each sample with a wearer using the sheets already in `outputs/`. The demo source is [`site/demo.ts`](site/demo.ts). From `site/`, run `npm ci` to install dependencies, `npm run build` to regenerate `demo.js` after editing the source, and `npm run check` to typecheck, lint with oxlint, check formatting with oxfmt, and fail when `demo.js` is not that emit. [`llms.txt`](site/llms.txt) is the overview for agents.
 - Stylist examples with [cut notes for the short scissor crop](outputs/sample_cut_notes.md) and [cut notes for the Rarámuri hairstyle](outputs/raramuri_cut_notes.md).
 - [Hairstyle reconstructions and wearer previews](outputs/hairstyle_examples.md) for all five sample hairstyles and three wearer photo sets.
 - [`.agents/skills/hairstyle-reference/scripts/`](.agents/skills/hairstyle-reference/scripts/) — optional 3D strand/mesh conversion and validation utilities.

@@ -1,0 +1,16 @@
+{
+  "private": true,
+  "scripts": {
+    "build": "tsc && oxfmt demo.js",
+    "lint": "oxlint",
+    "fmt": "oxfmt",
+    "fmt:check": "oxfmt --check",
+    "check": "tsc --noEmit && oxlint && oxfmt --check && node check-demo-emit.mjs"
+  },
+  "devDependencies": {
+    "oxfmt": "^0.81.0",
+    "oxlint": "^1.96.0",
+    "oxlint-tsgolint": "^7.0.2009",
+    "typescript": "^7.0.2"
+  }
+}
