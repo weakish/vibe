@@ -316,7 +316,7 @@ Filmed in the thirty-four days before Elizabeth Holmes reported to prison, Natha
 
 Director: Nathan Fielder, Lance Oppenheim. Cinematography: David Bolen.
 
-[Showtimes](https://cinematic.asia/movie/you-can-see-everything) · [Poster](https://cinematic.asia/p_posters/you-can-see-everything.jpg) · [Trailer on YouTube](https://www.youtube.com/watch?v=IEx8D1Wb__U) · [Crew credits](https://www.themoviedb.org/movie/1765072/cast) · OMDb ID [`338978`](https://www.omdb.org/movie/338978)
+[Showtimes](https://cinematic.asia/movie/you-can-see-everything) · [Poster](https://cinematic.asia/p_posters/you-can-see-everything.jpg) · [Trailer on YouTube](https://www.youtube.com/watch?v=zWdbIGEYKXA) · [Crew credits](https://www.themoviedb.org/movie/1765072/cast) · OMDb ID [`338978`](https://www.omdb.org/movie/338978)
 
 ### You, Like a Star (ระหว่างดาว ระหว่างเรา)
 
