@@ -147,7 +147,8 @@ Director: Chatchai Hongsirikun. Cinematography: unconfirmed.
 
 A 17-year-old tee-girl at an exclusive golf club outside Manila uncovers the quiet violence beneath its manicured fairways; screening at Major Cineplex, SF Cinema, House Samyan, Cinema Oasis and Chiang Mai.
 
-Director: Rafael Manuel. Cinematography: Xenia Patricia. ARRI ALEXA 35, digital (Canon K35 lenses). [Sundance camera report](https://ymcinema.com/2026/02/04/cameras-behind-sundance-2026-features-arri-sony/)
+Director: Rafael Manuel. Cinematography: Xenia Patricia. ARRI ALEXA 35, digital, framed **4:3**, with **Canon K35 lenses**. They planned to shoot film for the grain; the budget kept the Alexa, and the vintage lenses leave small artifacts in a frame that first looks perfect.
+[Sundance camera report](https://ymcinema.com/2026/02/04/cameras-behind-sundance-2026-features-arri-sony/) · [Patricia on the frame](https://www.therewerenogodsleft.com/how-to-make-images-hot-evil-golf-courses-an-interview-with-cinematographer-xenia-patricia-on-filipinana/)
 
 [Showtimes](https://cinematic.asia/movie/filipinana) · [Poster](https://cinematic.asia/p_posters/filipinana.jpg) · [Trailer on YouTube](https://www.youtube.com/watch?v=Mq-7rJqNJ4I) · [Crew credits](https://www.themoviedb.org/movie/1417935/cast) · IMDb ID [`tt29512008`](https://www.imdb.com/title/tt29512008/)
 
