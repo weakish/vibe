@@ -77,7 +77,7 @@ Director: Idris Elba, Martin Owen. Cinematography: Mark Silk.
 
 ### All the Lovers in the Night (ในคืนเหงาที่เราพบกัน)
 
-Adapted from Mieko Kawakami’s novel, a solitary Tokyo proofreader’s carefully ordered routines shift after she meets a quiet physics teacher; screening at House Samyan, Doc Club & Friends and Cinema Oasis.
+Adapted from Mieko Kawakami’s novel, a solitary Tokyo proofreader’s carefully ordered routines shift after she meets a quiet physics teacher; screening at House Samyan, Doc Club & Friends and Cinema Oasis. Mecani in Mae Rim lists a 16:00 screening on 6 December, in Japanese with English and Thai subtitles.
 
 Director: Yukiko Sode. Cinematography: Yasuyuki Sasaki. **Shot on 16mm**
 for the whole feature, framed in European Vista **1:1.66**. Sode wanted
@@ -118,6 +118,14 @@ An archival documentary pick for travelers curious about post-war Cambodia in th
 Director: Ing Kanjanavanit. Cinematography: unconfirmed.
 
 [Showtimes](https://cinematic.asia/movie/casino-cambodia) · [Poster](https://cinematic.asia/p_posters/casino-cambodia.jpg) · [Trailer on YouTube](https://www.youtube.com/watch?v=lWvuPFzVkYA) · [Crew credits](https://www.themoviedb.org/movie/1159937/cast)
+
+### Chinatown
+
+Jake Gittes takes a routine tail job in a drought-struck 1937 Los Angeles and follows it into a grab for the city’s water. Polanski asked for no diffusion on the lens, so the faces stay sharp, and the brown-beige of the release print was timed in the Technicolor matrices. Mecani in Mae Rim lists a 13:30 screening on 6 December, in English with Thai subtitles.
+
+Director: Roman Polanski. Cinematography: John A. Alonzo. **Shot on 35mm**, Panavision anamorphic, on a **Panaflex** with Panavision fast lenses and Eastman **5254**.
+
+[Showtimes](https://mecani.online/) · [Poster](https://mecani.online/posters/chinatown.jpg) · [Trailer on YouTube](https://www.youtube.com/watch?v=T37QkBc4IGY) · [Alonzo on the Panaflex](https://theasc.com/article/flashback-chinatown/) · [Film reference](https://en.wikipedia.org/wiki/Chinatown_(1974_film)) · OMDb ID [`829`](https://www.omdb.org/movie/829)
 
 ### Club Kid (คลับคิดส์)
 
@@ -245,6 +253,14 @@ A medium who refuses to work after sunset gives this Japanese ghost story a rule
 Director: Dave Boyle. Cinematography: Patrick Ouziel.
 
 [Showtimes](https://cinematic.asia/movie/never-after-dark) · [Poster](https://cinematic.asia/p_posters/never-after-dark.jpg) · [Trailer on YouTube](https://www.youtube.com/watch?v=fu33xTw654A) · [Crew credits](https://www.themoviedb.org/movie/1629051/cast) · IMDb ID [`tt38589433`](https://www.imdb.com/title/tt38589433/)
+
+### Obsession
+
+A shy music-store clerk breaks a wish-granting toy so his friend will love him, and gets back more than he asked for. Mecani in Mae Rim lists a 19:00 screening on 6 December, in English with Thai subtitles (18+).
+
+Director: Curry Barker. Cinematography: Taylor Clemons. ARRI ALEXA 35, digital, with **Panavision Ultra Speed** lenses. The frame is center-composed, with extra headroom, and the camera stays still unless a **Primo Zoom** has to move someone.
+
+[Showtimes](https://mecani.online/) · [Poster](https://mecani.online/posters/obsession.jpg) · [Trailer on YouTube](https://www.youtube.com/watch?v=gMC8kkwbIQQ) · [Clemons on the Alexa 35](https://britishcinematographer.co.uk/taylor-clemons-obsession/) · [Film reference](https://en.wikipedia.org/wiki/Obsession_(2025_film)) · OMDb ID [`330031`](https://www.omdb.org/movie/330031)
 
 ### Pha-Jaan: Deathbound (ผ่าจ้าน)
 
