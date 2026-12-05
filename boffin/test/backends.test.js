@@ -6,6 +6,7 @@ import path from 'node:path';
 import {
   DEFAULT_GROK_MODEL,
   DEFAULT_PI_MODEL,
+  buildCursorArgs,
   buildGrokArgs,
   buildPiArgs,
   catalogFor,
@@ -17,13 +18,14 @@ import {
   spawnPlan,
 } from '../src/backends.js';
 
-test('parses grok, pi, or both and ignores duplicates', () => {
+test('parses grok, pi, cursor, or a mix and ignores duplicates', () => {
   assert.deepEqual(parseAgents(undefined), ['grok']);
   assert.deepEqual(parseAgents(['grok']), ['grok']);
   assert.deepEqual(parseAgents(['pi']), ['pi']);
+  assert.deepEqual(parseAgents(['cursor']), ['cursor']);
   assert.deepEqual(parseAgents(['grok', 'pi', 'grok']), ['grok', 'pi']);
+  assert.deepEqual(parseAgents(['cursor', 'grok', 'cursor']), ['cursor', 'grok']);
   assert.equal(parseAgents([]), null);
-  assert.equal(parseAgents(['cursor']), null);
   assert.equal(parseAgents(['both']), null);
   assert.equal(parseAgents(['opencode']), null);
 });
@@ -98,6 +100,51 @@ test('passes a leading-dash Grok prompt as the --single value', () => {
   });
   assert.ok(args.includes('--single=-n hi'));
   assert.ok(!args.includes('--include-partial-messages'));
+});
+
+test('builds Cursor print-mode arguments and resumes the chat', () => {
+  assert.deepEqual(
+    buildCursorArgs({
+      spec: { cli: 'composer-2.5' },
+      force: true,
+      resumeId: 'cursor-chat',
+      prompt: 'hi',
+      imagePaths: ['/tmp/a.png'],
+    }),
+    [
+      '--print',
+      '--output-format',
+      'stream-json',
+      '--stream-partial-output',
+      '--trust',
+      '--model',
+      'composer-2.5',
+      '--force',
+      '--resume',
+      'cursor-chat',
+      '--image',
+      '/tmp/a.png',
+      '--',
+      'hi',
+    ],
+  );
+  const plan = spawnPlan({
+    agent: 'cursor',
+    model: 'composer-2.5',
+    force: true,
+    resumeId: 'cursor-chat',
+    prompt: 'hi',
+    imagePaths: ['/tmp/a.png'],
+    cwd: '/tmp',
+  });
+  assert.equal(plan.binKey, 'cursor');
+  assert.ok(plan.args.includes('--image'));
+  const backends = resolveBackends({ agents: ['grok', 'cursor'], agentBin: '/bin/agent' });
+  assert.equal(backends.bins.cursor, '/bin/agent');
+  assert.equal(backends.defaults.cursor, 'composer-2.5');
+  const catalog = catalogFor(backends);
+  assert.equal(catalog[0].newChat, true);
+  assert.equal(catalog[1].newChat, false);
 });
 
 test('does not pass image flags to Grok', () => {

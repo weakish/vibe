@@ -16,7 +16,7 @@ function main() {
     config = loadConfig(workdir);
     if (config.cursorMigrated) {
       console.log(
-        `[boffin] rewrote ${config.configFile} for the Grok Build CLI; agents: ${config.agents.join(', ')}`,
+        `[boffin] rewrote ${config.configFile}; Grok is first and Cursor stays for the current conversation; agents: ${config.agents.join(', ')}`,
       );
     }
     if (config.configWriteError) {
@@ -28,9 +28,11 @@ function main() {
       );
     }
     conversation = new Conversation({
+      cursorModel: config.cursorModel,
       grokModel: config.grokModel,
       piModel: config.piModel,
       workdir: config.workdir,
+      agentBin: config.agentBin,
       grokBin: config.grokBin,
       piBin: config.piBin,
       force: config.force,

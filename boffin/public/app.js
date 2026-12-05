@@ -268,6 +268,7 @@ const el = {
   newChatAgentField: document.getElementById('new-chat-agent-field'),
   newChatAgentLabel: document.getElementById('new-chat-agent-label'),
   newChatAgent: document.getElementById('new-chat-agent'),
+  newChatCursorNote: document.getElementById('new-chat-cursor-note'),
   newChatModelField: document.getElementById('new-chat-model-field'),
   newChatModelLabel: document.getElementById('new-chat-model-label'),
   newChatModel: document.getElementById('new-chat-model'),
@@ -302,6 +303,7 @@ const state = {
   agent: '',
   model: '',
   agents: [],
+  missingClis: [],
   draftAgent: '',
   draftModel: '',
   you: null,
@@ -521,6 +523,7 @@ function applyChrome() {
   el.newChatTitle.textContent = msg('newChat');
   el.newChatBody.textContent = msg('confirmNewChat');
   el.newChatAgentLabel.textContent = msg('agentLabel');
+  syncCursorNewChatNote();
   el.newChatModelLabel.textContent = msg('modelLabel');
   el.newChatThinkingLabel.textContent = msg('thinkingLabel');
   syncAgentPicker();
@@ -872,7 +875,7 @@ function paintStaticAssetsStatus() {
 }
 
 function showsGrokUsage() {
-  return Boolean(state.you?.inConversation && state.agent !== 'pi');
+  return Boolean(state.you?.inConversation && state.agent === 'grok');
 }
 
 function resetGrokUsage() {
@@ -1869,11 +1872,22 @@ async function loadSession({ open } = {}) {
   return session;
 }
 
+function cliNoticeName(id) {
+  if (id === 'pi') {
+    return 'Pi';
+  }
+  if (id === 'cursor') {
+    return 'Cursor';
+  }
+  return 'Grok';
+}
+
 function showMissingCliNotice(session) {
-  if (!session.canManage || !Array.isArray(session.missingClis) || session.missingClis.length === 0) {
+  state.missingClis = Array.isArray(session.missingClis) ? session.missingClis : [];
+  if (!session.canManage || state.missingClis.length === 0) {
     return;
   }
-  const name = session.missingClis.map((id) => (id === 'pi' ? 'Pi' : 'Grok')).join(', ');
+  const name = state.missingClis.map(cliNoticeName).join(', ');
   const text = () => msg('cliNotInstalled', { name });
   setStatus(text);
   setUpdateStatus(text);
@@ -2158,6 +2172,7 @@ function captureAppElements() {
   el.newChatAgentField = document.getElementById('new-chat-agent-field');
   el.newChatAgentLabel = document.getElementById('new-chat-agent-label');
   el.newChatAgent = document.getElementById('new-chat-agent');
+  el.newChatCursorNote = document.getElementById('new-chat-cursor-note');
   el.newChatModelField = document.getElementById('new-chat-model-field');
   el.newChatModelLabel = document.getElementById('new-chat-model-label');
   el.newChatModel = document.getElementById('new-chat-model');
@@ -3053,10 +3068,19 @@ function defaultModelFor(agentId) {
   return models[0]?.id ?? '';
 }
 
+function agentCanStartNewChat(entry) {
+  return Boolean(entry && entry.newChat !== false && !state.missingClis.includes(entry.id));
+}
+
 function prepareNewChatPickers() {
   const catalog = agentCatalog();
-  const fallback = catalog[0]?.id ?? 'grok';
-  state.draftAgent = agentEntry(state.agent)?.id ?? fallback;
+  const fallback =
+    catalog.find((entry) => agentCanStartNewChat(entry))?.id ??
+    catalog.find((entry) => entry.newChat !== false)?.id ??
+    catalog[0]?.id ??
+    'grok';
+  const current = agentEntry(state.agent);
+  state.draftAgent = agentCanStartNewChat(current) ? current.id : fallback;
   if (state.draftAgent === 'pi') {
     state.draftModel = state.agent === 'pi' && state.model ? state.model : defaultModelFor('pi');
     state.draftThinking = state.agent === 'pi' ? (state.thinking ?? '') : '';
@@ -3068,6 +3092,30 @@ function prepareNewChatPickers() {
   el.newChatAgentField.hidden = catalog.length < 2;
   fillAgentPicker();
   fillModelPicker();
+  syncCursorNewChatNote();
+}
+
+function syncCursorNewChatNote() {
+  if (!el.newChatCursorNote) {
+    return;
+  }
+  const closed = agentCatalog().some((entry) => entry.newChat === false);
+  el.newChatCursorNote.hidden = !closed;
+  if (!closed) {
+    return;
+  }
+  el.newChatCursorNote.textContent = msg(cursorNewChatNoteKey());
+}
+
+function cursorNewChatNoteKey() {
+  if (state.agent !== 'cursor') {
+    return 'cursorNewChatRefused';
+  }
+  const grokMissing = state.missingClis.includes('grok');
+  const otherReady = agentCatalog().some(
+    (entry) => entry.id !== 'grok' && entry.newChat !== false && !state.missingClis.includes(entry.id),
+  );
+  return grokMissing && !otherReady ? 'cursorNewChatInstall' : 'cursorNewChat';
 }
 
 function fillAgentPicker() {
@@ -3079,6 +3127,12 @@ function fillAgentPicker() {
     option.role = 'radio';
     option.dataset.agent = entry.id;
     option.textContent = msg(AGENT_LABELS[entry.id] ?? 'agentLabel');
+    if (entry.newChat === false) {
+      option.disabled = true;
+      option.setAttribute('aria-disabled', 'true');
+      option.classList.add('is-disabled');
+      option.setAttribute('aria-describedby', 'new-chat-cursor-note');
+    }
     el.newChatAgent.append(option);
   }
   syncAgentPicker();
@@ -3087,7 +3141,7 @@ function fillAgentPicker() {
 function syncAgentPicker() {
   for (const option of el.newChatAgent.querySelectorAll('.theme-option')) {
     option.textContent = msg(AGENT_LABELS[option.dataset.agent] ?? 'agentLabel');
-    const on = option.dataset.agent === state.draftAgent;
+    const on = !option.disabled && option.dataset.agent === state.draftAgent;
     option.setAttribute('aria-checked', on ? 'true' : 'false');
     option.tabIndex = on ? 0 : -1;
   }
@@ -3128,7 +3182,7 @@ function syncModelPicker() {
 
 function onAgentPickerClick(event) {
   const option = event.target.closest('.theme-option');
-  if (!option) {
+  if (!option || option.disabled) {
     return;
   }
   selectDraftAgent(option.dataset.agent);
@@ -3137,7 +3191,8 @@ function onAgentPickerClick(event) {
 // Choosing an agent in the dialog loads that agent's defaults. The values from
 // the live session are copied only when the dialog opens.
 function selectDraftAgent(agentId) {
-  if (agentId === state.draftAgent) {
+  const entry = agentEntry(agentId);
+  if (!entry || entry.newChat === false || agentId === state.draftAgent) {
     return;
   }
   state.draftAgent = agentId;
@@ -3160,7 +3215,10 @@ function onPickerKey(event, selected, ids, apply) {
   if (!RADIO_NAV_KEYS.includes(event.key)) {
     return;
   }
-  const options = [...event.currentTarget.querySelectorAll('.theme-option')];
+  const options = [...event.currentTarget.querySelectorAll('.theme-option:not(:disabled)')];
+  if (options.length === 0) {
+    return;
+  }
   const index = options.findIndex((option) => ids(option) === selected);
   const next = nextRadioIndex(event.key, index < 0 ? 0 : index, options.length, localeDir(locale));
   event.preventDefault();
@@ -3171,6 +3229,9 @@ function onPickerKey(event, selected, ids, apply) {
 function chooseNewChatAction() {
   prepareNewChatPickers();
   const hasLog = state.items.length > 0;
+  const canStart = agentEntry(state.draftAgent)?.newChat !== false;
+  el.newChatExport.disabled = !canStart;
+  el.newChatClear.disabled = !canStart;
   el.newChatExport.hidden = !hasLog;
   el.newChatClear.textContent = msg(hasLog ? 'newChatClear' : 'newChat');
   el.newChatClear.classList.toggle('primary-button', !hasLog);

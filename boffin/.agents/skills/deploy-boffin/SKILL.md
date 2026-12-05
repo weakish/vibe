@@ -25,9 +25,9 @@ Architecture you are building:
 
 ```text
 Browser ──443/TLS──▶ Caddy ──127.0.0.1:8080 + X-Forwarded-For──▶ Boffin (systemd, user boffin)
-                                                                      │ spawns grok --always-approve and/or pi --mode json --approve
+                                                                      │ spawns grok --always-approve, pi --mode json --approve, or agent --print --resume
                                                                       ▼
-                          Grok and/or Pi CLI (user boffin) ──edits──▶ /srv/boffin/boffin (commits in repo /srv/boffin)
+                          Grok, Pi, or an existing Cursor CLI (user boffin) ──edits──▶ /srv/boffin/boffin (commits in repo /srv/boffin)
 Operator ──ssh <github-username>@<hostname>──▶ administer via sudo; push/fetch over SSH (remote git runs as boffin via sudo)
 ```
 
@@ -188,7 +188,7 @@ Download each vendor installer over HTTPS (TLS 1.2+, no protocol downgrade on re
 
 ### Grok (when `<agents>` includes `grok`)
 
-Point `grok_bin` at `/home/boffin/.grok/bin/grok`. Do not call the `agent` name the installer may also place on disk: that command is the old Cursor CLI entry, and Boffin does not start it.
+Point `grok_bin` at `/home/boffin/.grok/bin/grok`. Do not set `grok_bin` to the `agent` name the installer may also place on disk: that command is the Cursor CLI. Boffin starts `agent` only to continue a conversation that is already on Cursor (`agent_bin`, default `agent`, which the service PATH finds at `/home/boffin/.local/bin/agent`).
 
 ```bash
 set -euo pipefail
@@ -278,7 +278,7 @@ Create `/srv/boffin/boffin/config.json` owned by `boffin`, mode `0600` (e.g. `su
 }
 ```
 
-- Set `"agents"` from `<agents>` using `"grok"`, `"pi"`, or both. Always write `"grok_model": "grok-4.7/high"` and `"pi_model": "default"` — do not ask for a model. Omit `grok_bin` only when Grok is not installed; omit `pi_bin` only when Pi is not installed. An older `config.json` may still have `"model"`, `"agent_bin"`, or `"cursor"`: the server removes those on startup and keeps running. A list that was only `"cursor"` becomes `["grok"]`. If `grok` is not on `PATH` and `/home/boffin/.grok/bin/grok` exists, `grok_bin` is set to that path. If Grok is not installed, the server stays up and the owner sees that in the page. Set `"bun_bin"` to `/home/boffin/.bun/bin/bun` when Bun is installed for release mode. Use absolute paths to avoid PATH surprises under systemd. The web-login `username` is the literal `boffin` — the GitHub username plays no role here.
+- Set `"agents"` from `<agents>` using `"grok"`, `"pi"`, or both. Always write `"grok_model": "grok-4.7/high"` and `"pi_model": "default"` — do not ask for a model. Omit `grok_bin` only when Grok is not installed; omit `pi_bin` only when Pi is not installed. An older `config.json` may still have `"model"`, `"agent_bin"`, or `"cursor"`: startup keeps those keys, puts `"grok"` first, and leaves `"cursor"` so the current conversation can continue. A list that was only `"cursor"` becomes `["grok","cursor"]`. New chats cannot select Cursor. If `grok` is not on `PATH` and `/home/boffin/.grok/bin/grok` exists, `grok_bin` is set to that path. If Grok is not installed, the server stays up and the owner sees that in the page; the current Cursor conversation can still be sent. Set `"bun_bin"` to `/home/boffin/.bun/bin/bun` when Bun is installed for release mode. Use absolute paths to avoid PATH surprises under systemd. The web-login `username` is the literal `boffin` — the GitHub username plays no role here.
 - Generate the password on the server (e.g. `openssl rand -base64 24`), put it only in this file, and report it to the operator once at handover.
 - **What the password is for:** it is only the bootstrap credential for first-time owner passkey enrollment. Once an owner passkey exists, the server answers "The password is no longer used" and sign-in is passkey-only; remove `"password"` from `/srv/boffin/boffin/config.json` in step 8 so the plaintext secret does not stay on disk (and cannot reactivate password login if `data/state.json` is lost). Whoever enrolls first becomes the owner, so the operator must enroll as the very first action after step 7 — from the moment Caddy is live, the service is publicly reachable (enrollment is still gated by this password and per-client rate limits, but do not leave it unenrolled).
 
@@ -298,7 +298,7 @@ Group=boffin
 WorkingDirectory=/srv/boffin/boffin
 Environment=HOME=/home/boffin
 Environment=PATH=/home/boffin/.local/bin:/home/boffin/.bun/bin:/usr/local/bin:/usr/bin:/bin
-# grok_bin is an absolute path. Do not rely on `agent` from PATH.
+# grok_bin is an absolute path. `agent` on PATH is the Cursor CLI, used only to continue an existing Cursor conversation.
 ExecStart=/usr/bin/node /srv/boffin/boffin/src/index.js /srv/boffin/boffin
 Restart=on-failure
 RestartSec=3
@@ -363,7 +363,7 @@ Do not hand over until all of these pass:
 - [ ] Service: `systemctl is-enabled boffin caddy` both report enabled; `journalctl -u boffin` is clean; `systemctl show -p User boffin` confirms the service runs as `boffin`.
 - [ ] **Operator enrolls the owner passkey immediately:** open `https://<hostname>`, sign in with username `boffin` and the generated password, create the owner passkey. Then confirm a fresh browser session signs in with the passkey and the password is now refused ("The password is no longer used").
 - [ ] **Remove the retired bootstrap password:** delete the `"password"` key from `/srv/boffin/boffin/config.json`, restart `boffin` (`sudo systemctl restart boffin`), confirm `journalctl -u boffin` is clean, and confirm passkey sign-in still works.
-- [ ] Agent: the operator sends a trivial chat message (e.g. "say hi") and gets a streamed reply — this exercises Caddy streaming, the systemd service, and the `boffin`-user CLI login in one shot. If both agents are enabled, start a new chat as owner and confirm Grok and Pi can be selected.
+- [ ] Agent: the operator sends a trivial chat message (e.g. "say hi") and gets a streamed reply — this exercises Caddy streaming, the systemd service, and the `boffin`-user CLI login in one shot. If both agents are enabled, start a new chat as owner and confirm Grok and Pi can be selected. If the current conversation is Cursor, confirm a message still resumes it, and that New chat shows Cursor disabled.
 - [ ] Agent git: on the server, `sudo -u boffin git -C /srv/boffin status` and `sudo -H -u boffin git config --global --get user.email` work with no "dubious ownership" error, the latter printing the identity copied in step 3.
 - [ ] Persistence across reboot — optionally prove with a reboot if the operator accepts a few minutes of downtime.
 
@@ -408,7 +408,7 @@ sudo systemctl daemon-reload
 2. Rejected as **non-fast-forward**: the agent committed since your last fetch — repeat step 1.
 3. Rejected because the **working directory is dirty** ("refusing to update checked out branch" / unstaged or uncommitted changes): this is intentional — nothing was overwritten, and a chat may be in progress. Wait for any running chat to finish, then settle the agent's edits **as `boffin`** over SSH: `sudo -u boffin git -C /srv/boffin status` (and `diff` if dirty). Either commit them (`sudo -H -u boffin git -C /srv/boffin commit -am ...`, then go to step 1) or — only with the operator's explicit approval — discard them (`sudo -u boffin git -C /srv/boffin checkout -- .`). Never force the push.
 4. `ssh <github-username>@<hostname> sudo systemctl restart boffin`. Code changes, yours or the agent's, take effect only on restart; while chatting, the agent itself cannot restart the service for you.
-5. If `config.example.json` gained new keys in an update, merge them into the server's `config.json` by hand — it is git-ignored and is never updated by a push. Unknown keys in `config.json` make the server refuse to start, so also remove keys an update drops. Leave `model`, `agent_bin`, and `"cursor"` alone: startup removes them and keeps the process up. `config.json` stays owned by `boffin`, mode `0600`.
+5. If `config.example.json` gained new keys in an update, merge them into the server's `config.json` by hand — it is git-ignored and is never updated by a push. Unknown keys in `config.json` make the server refuse to start, so also remove keys an update drops. Leave `model`, `agent_bin`, and `"cursor"` alone: startup keeps them, adds `grok` first, and a new chat cannot select Cursor. `config.json` stays owned by `boffin`, mode `0600`.
 6. On every update, if `/srv/boffin/boffin/config.json` still has a `"password"` key, remove that key only when the state file shows an enrolled owner passkey. Do not print `config.json` or the state file. The state file is `state_file` from the config, or `data/state.json` when that key is absent. Resolve it the way `src/config.js` does: expand a leading `~` to the `boffin` user's home, then resolve against `/srv/boffin/boffin` (the default path is `/srv/boffin/boffin/data/state.json`). Read it as `boffin`. An owner passkey is a `passkeys` entry with `"personId": "owner"`. When `passkeys` is absent, a legacy `ownerPasskey` object counts instead. A member passkey does not count. Leave `"password"` in place when no owner passkey is enrolled — removing it then makes the server refuse to start. Before editing, copy the file to `/home/boffin/config.json.update-bak` as `boffin`, mode `0600` (not under `/srv/boffin`: `config.json.bak` is not git-ignored). Edit `config.json` as `boffin` and leave it owned by `boffin`, mode `0600`. If this step or step 5 changed `config.json`, on the server run `sudo systemctl restart boffin` and `journalctl -u boffin -n 50`, and expect the listening line from the "Step 6 — systemd service" section. If that line is absent, copy the backup back over `config.json` as `boffin`, restart again, delete the backup, and stop. If the listening line is present, delete the backup.
 7. On the server, if the `<hostname>` site block in `/etc/caddy/Caddyfile` has no `Strict-Transport-Security` header, add the line `header Strict-Transport-Security "max-age=31536000"` inside that block only. The Caddyfile is not updated by a git push. Do not rewrite or remove any other line. If you add the line, run `caddy validate --config /etc/caddy/Caddyfile` and, only if validation succeeds, `sudo systemctl reload caddy`.
 
@@ -416,7 +416,7 @@ sudo systemctl daemon-reload
 
 - **Bad agent edit broke the service:** the agent is allowed to modify Boffin's own source in `/srv/boffin/boffin`; a bad edit can crash the service on restart. Recover on the server as `boffin`: `sudo -u boffin git -C /srv/boffin log --oneline -5`, then `sudo -u boffin git -C /srv/boffin reset --hard <good-commit>` (or `git revert <bad-commit>`), then `sudo systemctl restart boffin`. Uncommitted breakage: `sudo -u boffin git -C /srv/boffin checkout -- .`; also remove stray untracked files with `sudo -u boffin git -C /srv/boffin clean -fd -e config.json -e data` only after checking `status` (ignored files such as `config.json` and `data/` are kept by default).
 - **Chats fail with agent auth errors:** the Grok or Pi login (as `boffin`) expired. On the server, re-run the matching login from step 4, then `sudo systemctl restart boffin`.
-- **The owner sees that Grok is not installed after an update:** the process is up and the old conversation is still there. Install the Grok Build CLI for the `boffin` user (step 4), then send a message. Startup already rewrites `model`, `agent_bin`, and `"cursor"`.
+- **The owner sees that Grok is not installed after an update:** the process is up. If the current conversation is Cursor, keep sending to continue it. New chat shows Cursor disabled. Install the Grok Build CLI for the `boffin` user (step 4), then start a new chat with Grok. Startup keeps `model`, `agent_bin`, and `"cursor"`, and puts `grok` first.
 - **Certificate issuance fails:** DNS for `<hostname>` does not point at the server yet, or the pre-configured firewall blocks 80/443. Check `journalctl -u caddy` and DNS yourself; firewall changes are the operator's, outside this skill — do not install or reconfigure `ufw`/provider rules to fix it.
 - **Everyone shares one rate-limit budget / instant 429s:** the proxy is not sending the header, or Boffin is not behind loopback Caddy. Confirm the Caddyfile `header_up` line from step 7 and that `host` is still `127.0.0.1` in `config.json`. Boffin ignores `X-Forwarded-For` from non-loopback peers by design, so direct exposure cannot be spoofed but collapses all clients into the peer's bucket. A local process (including the agent) can set the header itself over loopback — accepted, since it can already read `config.json`.
 - **Passkeys stopped working after a change:** passkeys are bound to the hostname (WebAuthn RP ID). Since `<hostname>` is the server's own hostname it should never change; if it ever does, the operator must re-enroll — there is no migration.

@@ -2,12 +2,17 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
+export const CURSOR = 'cursor';
 export const GROK = 'grok';
 export const PI = 'pi';
+export const DEFAULT_CURSOR_MODEL = 'composer-2.5';
 export const DEFAULT_GROK_MODEL = 'grok-4.7/high';
 export const DEFAULT_PI_MODEL = 'default';
+export const DEFAULT_AGENT_BIN = 'agent';
 export const DEFAULT_GROK_BIN = 'grok';
 export const DEFAULT_PI_BIN = 'pi';
+
+const CURSOR_MODELS = [{ id: DEFAULT_CURSOR_MODEL, label: 'Composer 2.5', cli: DEFAULT_CURSOR_MODEL }];
 
 const GROK_MODELS = [
   { id: 'grok-4.7/high', label: 'Grok 4.7 High', cli: 'grok-4.7', effort: 'high' },
@@ -22,6 +27,7 @@ const GROK_MODELS = [
 const PI_MODELS = [{ id: DEFAULT_PI_MODEL, label: 'Pi default', cli: null }];
 
 const CATALOG = {
+  [CURSOR]: { id: CURSOR, models: CURSOR_MODELS, defaultModel: DEFAULT_CURSOR_MODEL },
   [GROK]: { id: GROK, models: GROK_MODELS, defaultModel: DEFAULT_GROK_MODEL },
   [PI]: { id: PI, models: PI_MODELS, defaultModel: DEFAULT_PI_MODEL },
 };
@@ -146,7 +152,7 @@ export function parseAgents(value) {
   }
   const ids = [];
   for (const entry of value) {
-    if (entry !== GROK && entry !== PI) {
+    if (entry !== CURSOR && entry !== GROK && entry !== PI) {
       return null;
     }
     if (!ids.includes(entry)) {
@@ -158,14 +164,17 @@ export function parseAgents(value) {
 
 export function resolveBackends({
   agents,
+  cursorModel = DEFAULT_CURSOR_MODEL,
   grokModel = DEFAULT_GROK_MODEL,
   piModel = DEFAULT_PI_MODEL,
+  agentBin = DEFAULT_AGENT_BIN,
   grokBin = DEFAULT_GROK_BIN,
   piBin = DEFAULT_PI_BIN,
   force = true,
 } = {}) {
   const ids = parseAgents(agents) ?? [GROK];
   const defaults = {
+    [CURSOR]: cursorModel,
     [GROK]: grokModel,
     [PI]: piModel,
   };
@@ -177,7 +186,7 @@ export function resolveBackends({
   return {
     ids,
     force,
-    bins: { [GROK]: grokBin, [PI]: piBin },
+    bins: { [CURSOR]: agentBin, [GROK]: grokBin, [PI]: piBin },
     defaults,
   };
 }
@@ -201,7 +210,7 @@ export function catalogFor(backends) {
     if (defaultModel && !models.some((entry) => entry.id === defaultModel)) {
       models.push({ id: defaultModel, label: defaultModel });
     }
-    return { id, defaultModel, models };
+    return { id, defaultModel, models, newChat: id !== CURSOR };
   });
 }
 
@@ -210,6 +219,9 @@ export function spawnPlan({ agent, model, thinking = null, force, resumeId, prom
   if (!spec) {
     throw new Error(`Unknown model ${model} for ${agent}.`);
   }
+  if (agent === CURSOR) {
+    return { binKey: CURSOR, args: buildCursorArgs({ spec, force, resumeId, prompt, imagePaths }) };
+  }
   if (agent === GROK) {
     return { binKey: GROK, args: buildGrokArgs({ spec, force, resumeId, prompt, cwd }) };
   }
@@ -217,6 +229,29 @@ export function spawnPlan({ agent, model, thinking = null, force, resumeId, prom
     return { binKey: PI, args: buildPiArgs({ spec, thinking, resumeId, prompt, imagePaths }) };
   }
   throw new Error(`Unknown agent ${agent}.`);
+}
+
+export function buildCursorArgs({ spec, force, resumeId, prompt, imagePaths = [] }) {
+  const args = [
+    '--print',
+    '--output-format',
+    'stream-json',
+    '--stream-partial-output',
+    '--trust',
+    '--model',
+    spec.cli,
+  ];
+  if (force) {
+    args.push('--force');
+  }
+  if (resumeId) {
+    args.push('--resume', resumeId);
+  }
+  for (const imagePath of imagePaths) {
+    args.push('--image', imagePath);
+  }
+  args.push('--', prompt);
+  return args;
 }
 
 export function buildGrokArgs({ spec, force, resumeId, prompt, cwd }) {

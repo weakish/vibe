@@ -624,6 +624,81 @@ test('does not resume a saved Cursor chat on Grok', async () => {
   assert.equal(conversation.model, 'grok-4.7/high');
 });
 
+test('resumes a saved Cursor chat when Cursor is enabled', async () => {
+  const { stateFile } = tempStateFile();
+  fs.mkdirSync(path.dirname(stateFile), { recursive: true });
+  fs.writeFileSync(
+    stateFile,
+    JSON.stringify({
+      version: 1,
+      agent: 'cursor',
+      model: 'composer-2.5',
+      chatId: 'cursor-chat',
+      items: [],
+    }),
+  );
+  const { runAgent, calls } = scriptedRunner([init('cursor-chat'), done('ok')]);
+  const conversation = makeConversation(runAgent, stateFile, { agents: ['grok', 'cursor'], agentBin: 'agent-test' });
+
+  assert.equal(conversation.agent, 'cursor');
+  assert.equal(conversation.model, 'composer-2.5');
+  assert.equal(conversation.chatId, 'cursor-chat');
+  assert.equal(conversation.snapshot().agents.find((entry) => entry.id === 'cursor').newChat, false);
+  await conversation.start('second', () => {});
+
+  assert.equal(calls[0].bin, 'agent-test');
+  assert.ok(calls[0].args.includes('--print'));
+  assert.ok(calls[0].args.includes('--force'));
+  assert.deepEqual(calls[0].args.slice(calls[0].args.indexOf('--resume'), calls[0].args.indexOf('--resume') + 2), [
+    '--resume',
+    'cursor-chat',
+  ]);
+  assert.equal(calls[0].args[calls[0].args.indexOf('--model') + 1], 'composer-2.5');
+
+  const at = new Date().toISOString();
+  assert.throws(
+    () => conversation.reset(at, { agent: 'cursor' }),
+    (error) => error instanceof ChoiceError && error.message === 'Cursor cannot start a new conversation.',
+  );
+  assert.equal(conversation.agent, 'cursor');
+  assert.equal(conversation.chatId, 'cursor-chat');
+
+  conversation.reset(at);
+  assert.equal(conversation.agent, 'grok');
+  assert.equal(conversation.chatId, null);
+});
+
+test('does not open a new Cursor session when the saved chat has no id', async () => {
+  const { stateFile } = tempStateFile();
+  fs.mkdirSync(path.dirname(stateFile), { recursive: true });
+  fs.writeFileSync(
+    stateFile,
+    JSON.stringify({
+      version: 1,
+      agent: 'cursor',
+      model: 'composer-2.5',
+      chatId: null,
+      items: [],
+    }),
+  );
+  const { runAgent, calls } = scriptedRunner([init('grok-chat'), done('ok')]);
+  const conversation = makeConversation(runAgent, stateFile, { agents: ['grok', 'cursor'], agentBin: 'agent-test' });
+
+  assert.equal(conversation.agent, 'grok');
+  assert.equal(conversation.chatId, null);
+  await conversation.start('second', () => {});
+
+  assert.equal(calls[0].bin, 'grok');
+  assert.ok(!calls[0].args.includes('--resume'));
+
+  conversation.agent = 'cursor';
+  conversation.chatId = null;
+  await conversation.start('again', () => {});
+  assert.equal(calls.length, 1);
+  assert.equal(conversation.items.at(-1).text, 'Cursor cannot start a new conversation.');
+  assert.equal(conversation.items.at(-1).role, 'notice');
+});
+
 test('spawns Pi for a new chat and resumes its session id', async () => {
   const { stateFile } = tempStateFile();
   const { runAgent, calls } = scriptedRunner([
@@ -739,6 +814,12 @@ test('does not resume a legacy Cursor chat id on Grok or Pi', () => {
   assert.equal(switched.agent, 'pi');
   assert.equal(switched.model, 'default');
   assert.equal(switched.chatId, null);
+
+  fs.writeFileSync(stateFile, JSON.stringify({ version: 1, chatId: 'cursor-1', items: [] }));
+  const resumed = makeConversation(scriptedRunner([]).runAgent, stateFile, { agents: ['grok', 'cursor'] });
+  assert.equal(resumed.agent, 'cursor');
+  assert.equal(resumed.model, 'composer-2.5');
+  assert.equal(resumed.chatId, 'cursor-1');
 });
 
 test('treats a kept log without agent or model as a Cursor Composer 2.5 chat', () => {

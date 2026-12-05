@@ -162,16 +162,18 @@ test('rewrites a Cursor config so startup still succeeds', () => {
 
   assert.equal(config.cursorMigrated, true);
   assert.equal(config.configWriteError, null);
-  assert.deepEqual(config.agents, ['grok']);
+  assert.deepEqual(config.agents, ['grok', 'cursor']);
+  assert.equal(config.cursorModel, 'composer-2.5');
+  assert.equal(config.agentBin, 'agent');
   assert.equal(config.grokBin, 'grok');
-  assert.deepEqual(config.missingClis, ['grok']);
+  assert.deepEqual(config.missingClis, ['grok', 'cursor']);
   assert.equal(config.host, '127.0.0.1');
   assert.equal(config.password, PASS);
 
   const saved = JSON.parse(fs.readFileSync(config.configFile, 'utf8'));
-  assert.equal(Object.hasOwn(saved, 'model'), false);
-  assert.equal(Object.hasOwn(saved, 'agent_bin'), false);
-  assert.deepEqual(saved.agents, ['grok']);
+  assert.equal(saved.model, 'composer-2.5');
+  assert.equal(saved.agent_bin, 'agent');
+  assert.deepEqual(saved.agents, ['grok', 'cursor']);
   assert.equal(saved.password, PASS);
   assert.equal(saved.host, '127.0.0.1');
   assert.equal(fs.statSync(config.configFile).mode & 0o777, 0o600);
@@ -190,12 +192,15 @@ test('keeps Pi when Cursor was one of two agents', () => {
     pi_bin: process.execPath,
   });
   const config = loadConfig(workdir, { PATH: '' }, { homedir: () => home });
-  assert.deepEqual(config.agents, ['pi']);
-  assert.deepEqual(config.missingClis, []);
+  assert.deepEqual(config.agents, ['grok', 'pi', 'cursor']);
+  assert.equal(config.cursorModel, 'composer-2.5');
+  assert.equal(config.agentBin, '/usr/bin/agent');
+  assert.deepEqual(config.missingClis, ['grok', 'cursor']);
   assert.equal(config.piBin, process.execPath);
   const saved = JSON.parse(fs.readFileSync(config.configFile, 'utf8'));
-  assert.deepEqual(saved.agents, ['pi']);
-  assert.equal(Object.hasOwn(saved, 'model'), false);
+  assert.deepEqual(saved.agents, ['grok', 'pi', 'cursor']);
+  assert.equal(saved.model, 'composer-2.5');
+  assert.equal(saved.agent_bin, '/usr/bin/agent');
   assert.equal(Object.hasOwn(saved, 'grok_bin'), false);
 });
 
@@ -208,10 +213,30 @@ test('uses the account Grok install when the command is not on PATH', () => {
   const workdir = writeConfig({ agents: ['cursor'], model: 'composer-2.5' });
   const config = loadConfig(workdir, { PATH: '' }, { homedir: () => home });
   assert.equal(config.grokBin, bin);
-  assert.deepEqual(config.missingClis, []);
+  assert.equal(config.cursorModel, 'composer-2.5');
+  assert.deepEqual(config.agents, ['grok', 'cursor']);
+  assert.deepEqual(config.missingClis, ['cursor']);
   const saved = JSON.parse(fs.readFileSync(config.configFile, 'utf8'));
   assert.equal(saved.grok_bin, bin);
-  assert.deepEqual(saved.agents, ['grok']);
+  assert.equal(saved.model, 'composer-2.5');
+  assert.deepEqual(saved.agents, ['grok', 'cursor']);
+});
+
+test('does not rewrite a Grok config or point grok_bin at the account install', () => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'boffin-home-'));
+  const bin = path.join(home, '.grok', 'bin', 'grok');
+  fs.mkdirSync(path.dirname(bin), { recursive: true });
+  fs.writeFileSync(bin, '#!/bin/sh\n');
+  fs.chmodSync(bin, 0o755);
+  const workdir = writeConfig({ agents: ['grok'] });
+  const config = loadConfig(workdir, { PATH: '' }, { homedir: () => home });
+  assert.equal(config.cursorMigrated, false);
+  assert.deepEqual(config.agents, ['grok']);
+  assert.equal(config.grokBin, 'grok');
+  assert.deepEqual(config.missingClis, ['grok']);
+  const saved = JSON.parse(fs.readFileSync(config.configFile, 'utf8'));
+  assert.equal(Object.hasOwn(saved, 'grok_bin'), false);
+  assert.equal(Object.hasOwn(saved, 'model'), false);
 });
 
 test('rejects unknown agents and third-party models', () => {
@@ -219,6 +244,16 @@ test('rejects unknown agents and third-party models', () => {
   assert.throws(() => loadConfig(writeConfig({ agents: ['opencode'] }), {}), /"agents" must be/);
   assert.throws(() => loadConfig(writeConfig({ grok_model: 'mystery' }), {}), /first-party Grok model/);
   assert.throws(() => loadConfig(writeConfig({ pi_model: 'mystery' }), {}), /Pi provider\/model id/);
+});
+
+test('does not rewrite invalid agents in a legacy Cursor config', () => {
+  for (const agents of [[], 'cursor', null, ['cursor', 'unknown']]) {
+    const workdir = writeConfig({ model: 'composer-2.5', agents });
+    const file = path.join(workdir, 'config.json');
+    const original = fs.readFileSync(file, 'utf8');
+    assert.throws(() => loadConfig(workdir, {}), /"agents" must be/);
+    assert.equal(fs.readFileSync(file, 'utf8'), original);
+  }
 });
 
 test('rejects usernames that contain a colon', () => {

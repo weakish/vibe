@@ -304,6 +304,54 @@ test('lets the owner pick a first-party model when starting a new chat', async (
   assert.equal((await bad.json()).error, 'That agent is not available.');
 });
 
+test('continues a Cursor chat and refuses to start a new one', async (t) => {
+  const app = await startServer({
+    beforeStart(dir) {
+      const stateDir = path.join(dir, 'state');
+      fs.mkdirSync(stateDir, { recursive: true });
+      fs.writeFileSync(
+        path.join(stateDir, 'state.json'),
+        JSON.stringify({
+          version: 1,
+          agent: 'cursor',
+          model: 'composer-2.5',
+          chatId: 'cursor-chat',
+          items: [],
+        }),
+      );
+    },
+    conversation: { agents: ['grok', 'cursor'], agentBin: FAKE_AGENT },
+  });
+  t.after(() => app.close());
+
+  const session = await (await api(app.baseUrl, '/api/session')).json();
+  assert.equal(session.agent, 'cursor');
+  assert.equal(session.model, 'composer-2.5');
+  assert.equal(session.agents.find((entry) => entry.id === 'grok').newChat, true);
+  assert.equal(session.agents.find((entry) => entry.id === 'cursor').newChat, false);
+
+  const usage = await api(app.baseUrl, '/api/usage');
+  assert.equal(usage.status, 200);
+  assert.deepEqual(await usage.json(), { grok: null });
+
+  await sendMessage(app.baseUrl, 'still here');
+  const call = app.calls().at(-1);
+  assert.deepEqual(call.argv.slice(call.argv.indexOf('--resume'), call.argv.indexOf('--resume') + 2), [
+    '--resume',
+    'cursor-chat',
+  ]);
+
+  const refused = await api(app.baseUrl, '/api/new', { method: 'POST', body: { agent: 'cursor' } });
+  assert.equal(refused.status, 400);
+  assert.equal((await refused.json()).error, 'Cursor cannot start a new conversation.');
+  assert.equal(app.conversation.agent, 'cursor');
+
+  const started = await api(app.baseUrl, '/api/new', { method: 'POST', body: { agent: 'grok' } });
+  assert.equal(started.status, 200);
+  assert.equal(app.conversation.agent, 'grok');
+  assert.equal(app.conversation.chatId, null);
+});
+
 test('offers Pi and accepts its model when starting a new chat', async (t) => {
   const app = await startServer({
     conversation: { agents: ['grok', 'pi'], piBin: FAKE_AGENT },

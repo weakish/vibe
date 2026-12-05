@@ -540,6 +540,11 @@ a.menu-action {
   outline-offset: 1px;
 }
 
+.theme-option:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
 .flag {
   display: block;
   width: calc(24px * var(--ui-scale));

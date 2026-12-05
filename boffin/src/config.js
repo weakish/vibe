@@ -3,6 +3,9 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {
+  CURSOR,
+  DEFAULT_AGENT_BIN,
+  DEFAULT_CURSOR_MODEL,
   DEFAULT_GROK_BIN,
   DEFAULT_GROK_MODEL,
   DEFAULT_PI_BIN,
@@ -17,9 +20,11 @@ import { isPublicHttpsRepoUrl, isValidRepoBranch } from './repo-update.js';
 const KNOWN_KEYS = new Set([
   'host',
   'port',
+  'model',
   'grok_model',
   'pi_model',
   'agents',
+  'agent_bin',
   'grok_bin',
   'pi_bin',
   'force',
@@ -76,7 +81,7 @@ export function loadConfig(workdirInput, env = process.env, { homedir = os.homed
   let raw = readConfigObject(configFile);
   let cursorMigrated = false;
   let configWriteError = null;
-  const migrated = retireCursorSettings(raw, env, homedir);
+  const migrated = keepCursorBesideGrok(raw, env, homedir);
   if (migrated) {
     cursorMigrated = true;
     raw = migrated;
@@ -149,8 +154,12 @@ function materialize(raw, workdir, env) {
 
   const password = readPassword(raw, env);
 
+  const cursorModel = optionalString(raw, 'model', DEFAULT_CURSOR_MODEL);
   const grokModel = optionalString(raw, 'grok_model', DEFAULT_GROK_MODEL);
   const piModel = optionalString(raw, 'pi_model', DEFAULT_PI_MODEL);
+  if (!findModel(CURSOR, cursorModel)) {
+    throw new ConfigError(`"${cursorModel}" is not a Cursor model.`);
+  }
   if (!findModel(GROK, grokModel)) {
     throw new ConfigError(`"${grokModel}" is not a first-party Grok model.`);
   }
@@ -170,9 +179,11 @@ function materialize(raw, workdir, env) {
     host: optionalString(raw, 'host', '0.0.0.0'),
     port: optionalPort(raw, 'port', 8080),
     workdir,
+    cursorModel,
     grokModel,
     piModel,
     agents: readAgents(raw),
+    agentBin: optionalString(raw, 'agent_bin', DEFAULT_AGENT_BIN),
     grokBin: optionalString(raw, 'grok_bin', DEFAULT_GROK_BIN),
     piBin: optionalString(raw, 'pi_bin', DEFAULT_PI_BIN),
     bunBin: optionalString(raw, 'bun_bin', DEFAULT_BUN_BIN),
@@ -204,26 +215,22 @@ function replaceConfigFile(file, raw) {
 }
 
 // An Update click restarts into this process. The old file is still on disk
-// because config.json is gitignored, so refusing to start would leave the
-// server down until someone edited it over SSH.
-function retireCursorSettings(raw, env, homedir) {
+// because config.json is gitignored. Keep Cursor for the conversation that is
+// already on it, and put Grok first so a new chat has a selectable default.
+function keepCursorBesideGrok(raw, env, homedir) {
   const hadModel = Object.hasOwn(raw, 'model');
   const hadAgentBin = Object.hasOwn(raw, 'agent_bin');
-  const hadCursor = Array.isArray(raw.agents) && raw.agents.includes('cursor');
+  const hadCursor = Array.isArray(raw.agents) && raw.agents.includes(CURSOR);
   if (!hadModel && !hadAgentBin && !hadCursor) {
     return null;
   }
-  const next = { ...raw };
-  delete next.model;
-  delete next.agent_bin;
-  if (hadCursor) {
-    const kept = raw.agents.filter((id) => id !== 'cursor');
-    next.agents = kept.length > 0 ? kept : [GROK];
-  } else if (next.agents === undefined) {
-    next.agents = [GROK];
+  if (raw.agents !== undefined && !parseAgents(raw.agents)) {
+    return null;
   }
+  const source = raw.agents ?? [];
+  const next = { ...raw, agents: [GROK, ...(source.includes(PI) ? [PI] : []), CURSOR] };
   pointGrokBinAtUserInstall(next, env, homedir);
-  return next;
+  return JSON.stringify(next) === JSON.stringify(raw) ? null : next;
 }
 
 function pointGrokBinAtUserInstall(raw, env, homedir) {
@@ -248,6 +255,9 @@ function missingEnabledClis(config, env) {
   }
   if (config.agents.includes(PI) && !commandAvailable(config.piBin, env)) {
     missing.push(PI);
+  }
+  if (config.agents.includes(CURSOR) && !commandAvailable(config.agentBin, env)) {
+    missing.push(CURSOR);
   }
   return missing;
 }
@@ -328,7 +338,7 @@ function readAgents(raw) {
   }
   const ids = parseAgents(raw.agents);
   if (!ids) {
-    throw new ConfigError('"agents" must be a non-empty array of "grok" and/or "pi".');
+    throw new ConfigError('"agents" must be a non-empty array of "grok", "pi", and/or "cursor".');
   }
   return ids;
 }

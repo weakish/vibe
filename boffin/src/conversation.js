@@ -5,6 +5,7 @@ import { itemsReferenceMediaId } from '../shared/log-items.js';
 import { applyOp } from '../shared/transcript.js';
 import { runAgent as runAgentProcess } from './agent.js';
 import {
+  CURSOR,
   GROK,
   PI,
   catalogFor,
@@ -109,9 +110,11 @@ export class Conversation {
   #run = null;
 
   constructor({
+    cursorModel,
     grokModel,
     piModel,
     workdir,
+    agentBin,
     grokBin,
     piBin,
     force,
@@ -122,8 +125,10 @@ export class Conversation {
   }) {
     this.backends = resolveBackends({
       agents,
+      cursorModel,
       grokModel,
       piModel,
+      agentBin,
       grokBin,
       piBin,
       force,
@@ -591,9 +596,13 @@ export class Conversation {
   }
 
   #applyChoice({ agent, model, thinking } = {}) {
-    const nextAgent = agent === undefined || agent === '' || agent === null ? this.backends.ids[0] : agent;
+    const selectable = this.backends.ids.find((id) => id !== CURSOR) ?? this.backends.ids[0];
+    const nextAgent = agent === undefined || agent === '' || agent === null ? selectable : agent;
     if (!this.backends.ids.includes(nextAgent)) {
       throw new ChoiceError('That agent is not available.');
+    }
+    if (nextAgent === CURSOR) {
+      throw new ChoiceError('Cursor cannot start a new conversation.');
     }
     const nextModel =
       model === undefined || model === '' || model === null ? defaultModelId(nextAgent, this.backends) : model;
@@ -679,6 +688,20 @@ export class Conversation {
       }
       if (run.cancelled) {
         emitOps(finishOps({ error: null, code: null, signal: null, stderr: '' }, state, { cancelled: true }));
+        return;
+      }
+      if (this.agent === CURSOR && !this.chatId) {
+        emitOps([
+          {
+            op: 'add',
+            item: {
+              id: randomUUID(),
+              role: 'notice',
+              level: 'error',
+              text: 'Cursor cannot start a new conversation.',
+            },
+          },
+        ]);
         return;
       }
       const imagePaths = stored.filter((file) => file.image).map((file) => file.path);
@@ -1066,12 +1089,14 @@ function agentPrompt(text, stored, author, workdir, stateFile) {
 }
 
 function chooseAgent(saved, backends) {
-  const fallback = backends.ids[0];
-  // A missing agent, or a Cursor chat, is not a Grok or Pi session. Do not pass
-  // that chat id to the CLI that takes over.
+  const fallback = backends.ids.find((id) => id !== CURSOR) ?? backends.ids[0];
   const savedAgent = typeof saved.agent === 'string' ? saved.agent : null;
-  const agent = savedAgent && backends.ids.includes(savedAgent) ? savedAgent : fallback;
-  const sameAgent = savedAgent === agent;
+  // A chat id with no agent string is a Cursor session from before that field existed.
+  // Cursor with no chat id is not resumed: starting `agent` without `--resume` would open a new session.
+  const legacyCursor = savedAgent === null && saved.chatId && backends.ids.includes(CURSOR) ? CURSOR : null;
+  const requested = savedAgent === CURSOR && !saved.chatId ? null : (savedAgent ?? legacyCursor);
+  const agent = requested && backends.ids.includes(requested) ? requested : fallback;
+  const sameAgent = requested === agent;
   const model =
     sameAgent && findModel(agent, saved.model) ? saved.model : defaultModelId(agent, backends);
   const thinking =
