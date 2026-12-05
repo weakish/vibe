@@ -24,9 +24,9 @@ hall.
 Grandmother Woranart moves in with a wealthy family. Her granddaughter is
 curious about her, and you can see why: here is an adult who might finally
 explain the things her mother keeps from her. Then there’s the matter of where
-Grandma goes after dark. Director **Banjong Pisanthanakun**, who co-directed
+Grandma goes after dark. Director Banjong Pisanthanakun, who co-directed
 *Shutter*, turns a familiar family question—what will the next generation
-inherit?—into the premise of a Thai horror film. **Naruphol Chokanapitak**
+inherit?—into the premise of a Thai horror film. Naruphol Chokanapitak
 shot it. The camera model and capture medium remain unconfirmed.
 [Festival credits](https://sitgesfilmfestival.com/en/film/2026/inherit) ·
 [Character posters](https://www.majorcineplex.com/news/inherit-character-posters/) ·
