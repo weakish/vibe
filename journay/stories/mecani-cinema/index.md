@@ -347,21 +347,3 @@ intermediate and printed anamorphic, **2.39:1**.
 [Trailer on YouTube](https://www.youtube.com/watch?v=A0oNrgumrlE) ·
 [Film reference](https://en.wikipedia.org/wiki/No_Country_for_Old_Men_(film)) ·
 OMDb ID [`6977`](https://www.omdb.org/movie/6977)
-
-## Before the feature
-
-The room has 24 seats, in rows A to D, numbered 1 to 6. Row D is closest
-to the screen. Row A is at the back. A center aisle splits each row, with
-1–3 on the left and 4–6 on the right, and the screen’s center falls in
-that aisle, so 3 and 4 are the center seats. The entrance and exit are on
-the right. For one person, B3 is the center seat away from the entrance.
-B4 has the same picture and sits on the entrance side. When you book more
-than one seat, take the best remaining view. The aisle can fall between
-those seats.
-[Seat map on the booking page](https://mecani.online/booking.html)
-
-After the trailers, a visitor may hear music that is not part of the
-film. The piece played before a feature in a Thai cinema is often
-*Sansoen Phra Barami*, Thailand’s royal anthem. Playing it before a film
-is a longstanding cinema tradition.
-[The history of the royal anthem on Thai screens](https://www.sensesofcinema.com/2021/cteq/anthems-and-illusions-on-a-few-shorts-by-apichatpong-weerasethakul/)
