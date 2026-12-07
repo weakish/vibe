@@ -72,19 +72,18 @@ func symbolButton(symbol: String, action: Selector, target: AnyObject, tooltip: 
     return button
 }
 
-func jsonStringLiteral(_ value: String) -> String {
-    guard let data = try? JSONEncoder().encode(value),
-          let text = String(data: data, encoding: .utf8) else {
-        return "\"\""
-    }
-    return text
-}
-
 @MainActor let mediaContentWorld = WKContentWorld.world(name: "MenubarX Media")
 
 @MainActor
-func pageScripts(for tab: Tab) -> [WKUserScript] {
-    var scripts = [mediaMuteScript(initiallyMuted: tab.muted)]
+func pageScripts(for tab: Tab, notificationPermissions: [String: WebNotificationPermission]) -> [WKUserScript] {
+    var scripts = [
+        WKUserScript(
+            source: notificationBridgeScript(permissions: notificationPermissions),
+            injectionTime: .atDocumentStart,
+            forMainFrameOnly: false
+        ),
+        mediaMuteScript(initiallyMuted: tab.muted),
+    ]
     if tab.darkPage {
         let source = """
         (function() {

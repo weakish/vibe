@@ -2,7 +2,7 @@ import AppKit
 import MenubarXCore
 import WebKit
 
-final class BrowserController: NSViewController, WKNavigationDelegate, WKUIDelegate, WKDownloadDelegate, NSTextFieldDelegate {
+final class BrowserController: NSViewController, WKNavigationDelegate, WKUIDelegate, WKDownloadDelegate, NSTextFieldDelegate, WKScriptMessageHandlerWithReply {
     let tabID: UUID
     weak var app: AppDelegate?
     let home = HomeView()
@@ -145,6 +145,7 @@ final class BrowserController: NSViewController, WKNavigationDelegate, WKUIDeleg
     }
 
     func unload() {
+        webView?.configuration.userContentController.removeScriptMessageHandler(forName: notificationMessageHandler, contentWorld: .page)
         webView?.navigationDelegate = nil
         webView?.uiDelegate = nil
         webView?.stopLoading()
@@ -176,9 +177,48 @@ final class BrowserController: NSViewController, WKNavigationDelegate, WKUIDeleg
         reload(fromOrigin: false)
     }
 
+    func replaceScripts(_ tab: Tab) {
+        guard let webView else { return }
+        installScripts(tab, in: webView.configuration.userContentController)
+    }
+
+    func userContentController(
+        _ userContentController: WKUserContentController,
+        didReceive message: WKScriptMessage,
+        replyHandler: @escaping (Any?, String?) -> Void
+    ) {
+        guard let app, let webView, message.webView === webView else {
+            replyHandler(["ok": false], nil)
+            return
+        }
+        let frameOrigin = message.frameInfo.securityOrigin
+        let origin = notificationOrigin(scheme: frameOrigin.protocol, host: frameOrigin.host, port: frameOrigin.port)
+        app.handleNotification(tabID: tabID, fields: stringFields(message.body), origin: origin) { reply in
+            replyHandler(reply, nil)
+        }
+    }
+
+    func setNotificationPermission(origin: String, permission: String) {
+        evaluateNotificationScript(
+            "globalThis.menubarXSetNotificationPermission?.(\(jsonStringLiteral(origin)), \(jsonStringLiteral(permission)))",
+            origin: origin
+        )
+    }
+
+    func dispatchNotificationClick(note: String, origin: String) {
+        evaluateNotificationScript("globalThis.menubarXNotificationClicked?.(\(jsonStringLiteral(note)))", origin: origin)
+    }
+
+    private func evaluateNotificationScript(_ script: String, origin: String) {
+        guard let webView, let url = webView.url, notificationOrigin(of: url.absoluteString) == origin else { return }
+        let source = "if (location.origin === \(jsonStringLiteral(origin))) { \(script) }"
+        webView.evaluateJavaScript(source, completionHandler: nil)
+    }
+
     private func installScripts(_ tab: Tab, in content: WKUserContentController) {
         content.removeAllUserScripts()
-        for script in pageScripts(for: tab) {
+        let permissions = app?.state.notificationPermissions ?? [:]
+        for script in pageScripts(for: tab, notificationPermissions: permissions) {
             content.addUserScript(script)
         }
     }
@@ -403,6 +443,7 @@ final class BrowserController: NSViewController, WKNavigationDelegate, WKUIDeleg
             rulesInstalled = true
         }
         configuration.userContentController = content
+        content.addScriptMessageHandler(self, contentWorld: .page, name: notificationMessageHandler)
         let web = WKWebView(frame: webContainer.bounds, configuration: configuration)
         web.navigationDelegate = self
         web.uiDelegate = self
@@ -474,6 +515,17 @@ final class BrowserController: NSViewController, WKNavigationDelegate, WKUIDeleg
         alert.addButton(withTitle: "Don't Allow")
         return alert.runModal() == .alertFirstButtonReturn
     }
+}
+
+private func stringFields(_ body: Any) -> [String: String] {
+    guard let object = body as? [String: Any] else { return [:] }
+    var fields: [String: String] = [:]
+    for (key, value) in object {
+        if let string = value as? String {
+            fields[key] = string
+        }
+    }
+    return fields
 }
 
 private func escapeHTML(_ text: String) -> String {

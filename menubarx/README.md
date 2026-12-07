@@ -65,10 +65,16 @@ and the window opens where you clicked. An icon that is still on a
 display, including one a manager moved into its own bar, still opens
 under that icon.
 
+A secure page (https, or http on localhost) can ask to show notifications.
+MenubarX asks once per site. An allowed page posts a system notification
+with `new Notification` or `registration.showNotification`, including
+while the window is hidden. Clicking the notification opens that page.
+A remote push after the page is unloaded is not delivered.
+
 ## What this clone leaves out
 
-iCloud sync, a full filter-list ad blocker, web push, a download manager
-beyond saving files, and localization. Ad
+iCloud sync, a full filter-list ad blocker, remote push after a page is
+unloaded, a download manager beyond saving files, and localization. Ad
 blocking is a short list of third-party ad hosts compiled into a WebKit
 content rule list. Page CSS and JavaScript are per tab and run in that page.
 Proxy settings accept HTTP and SOCKS5. The proxy password is stored in the

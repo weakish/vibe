@@ -293,6 +293,111 @@ final class CoreTests: XCTestCase {
         }
     }
 
+    func testWebNotificationPermissionAndDelivery() throws {
+        XCTAssertEqual(notificationOrigin(of: "https://Example.com/a"), "https://example.com")
+        XCTAssertEqual(notificationOrigin(of: "https://example.com:8443/a"), "https://example.com:8443")
+        XCTAssertEqual(notificationOrigin(of: "http://localhost:3000/x"), "http://localhost:3000")
+        XCTAssertEqual(notificationOrigin(of: "http://127.0.0.1/"), "http://127.0.0.1")
+        XCTAssertEqual(notificationOrigin(of: "http://[::1]/"), "http://[::1]")
+        XCTAssertEqual(notificationOrigin(scheme: "http", host: "[::1]", port: 3000), "http://[::1]:3000")
+        XCTAssertEqual(notificationOrigin(scheme: "http", host: "::1", port: 3000), "http://[::1]:3000")
+        XCTAssertNil(notificationOrigin(of: "http://example.com/"))
+        XCTAssertNil(notificationOrigin(of: "file:///tmp/a.html"))
+
+        XCTAssertEqual(storedNotificationPermission([:], origin: nil), .denied)
+        XCTAssertEqual(storedNotificationPermission([:], origin: "https://example.com"), .default)
+        XCTAssertEqual(
+            storedNotificationPermission(["https://example.com": .granted], origin: "https://example.com"),
+            .granted
+        )
+        XCTAssertEqual(decidedNotificationPermission(current: .granted, allow: false), .granted)
+        XCTAssertEqual(decidedNotificationPermission(current: .denied, allow: true), .denied)
+        XCTAssertEqual(decidedNotificationPermission(current: .default, allow: true), .granted)
+        XCTAssertEqual(decidedNotificationPermission(current: .default, allow: false), .denied)
+
+        XCTAssertEqual(
+            webNotificationDelivery(
+                origin: "https://example.com",
+                permission: .granted,
+                title: "  Hi  ",
+                body: "There",
+                tag: "t",
+                note: "1"
+            ),
+            .deliver(title: "Hi", body: "There", tag: "t", note: "1")
+        )
+        XCTAssertEqual(
+            webNotificationDelivery(origin: "https://example.com", permission: .denied, title: "Hi", body: "", tag: "", note: "1"),
+            .denied
+        )
+        XCTAssertEqual(
+            webNotificationDelivery(origin: nil, permission: .granted, title: "Hi", body: "", tag: "", note: "1"),
+            .insecure
+        )
+        XCTAssertEqual(
+            webNotificationDelivery(origin: "https://example.com", permission: .granted, title: "   ", body: "x", tag: "", note: "1"),
+            .blank
+        )
+        let long = String(repeating: "a", count: 200)
+        guard case .deliver(let title, _, _, _) = webNotificationDelivery(
+            origin: "https://example.com",
+            permission: .granted,
+            title: long,
+            body: "",
+            tag: "",
+            note: "1"
+        ) else {
+            return XCTFail("expected a delivery")
+        }
+        XCTAssertEqual(title.count, 120)
+
+        XCTAssertEqual(parseWebNotificationCommand(["kind": "request"]), .request)
+        XCTAssertEqual(
+            parseWebNotificationCommand(["kind": "show", "title": "Hi", "body": "B", "tag": "t", "note": "4"]),
+            .show(title: "Hi", body: "B", tag: "t", note: "4")
+        )
+        XCTAssertNil(parseWebNotificationCommand(["kind": "nope"]))
+        XCTAssertEqual(
+            notificationIdentifier(origin: "https://example.com", tag: "mail"),
+            "tag:https://example.com\nmail"
+        )
+        XCTAssertNotEqual(
+            notificationIdentifier(origin: "https://example.com", tag: ""),
+            notificationIdentifier(origin: "https://example.com", tag: "")
+        )
+
+        let script = notificationBridgeScript(permissions: [
+            "https://b.example": .granted,
+            "https://a.example": .denied,
+        ])
+        XCTAssertTrue(script.contains("\"https://a.example\":\"denied\""))
+        XCTAssertTrue(script.contains("\"https://b.example\":\"granted\""))
+        XCTAssertTrue(script.contains("\"menubarxNotification\""))
+        XCTAssertTrue(script.contains("window.Notification = NotificationBridge"))
+        XCTAssertTrue(script.contains("prototype.showNotification"))
+        let deniedAt = try XCTUnwrap(script.range(of: "\"https://a.example\""))
+        let grantedAt = try XCTUnwrap(script.range(of: "\"https://b.example\""))
+        XCTAssertLessThan(deniedAt.lowerBound, grantedAt.lowerBound)
+
+        var state = AppState.fresh()
+        XCTAssertEqual(state.notificationPermission(for: "https://example.com"), .default)
+        state.setNotificationPermission(.granted, origin: "https://example.com")
+        state.setNotificationPermission(.default, origin: "https://example.com")
+        XCTAssertTrue(state.notificationPermissions.isEmpty)
+        state.setNotificationPermission(.granted, origin: "https://example.com")
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let url = StateStore.fileURL(in: directory)
+        try StateStore.save(state, to: url)
+        let loaded = try StateStore.load(from: url)
+        XCTAssertEqual(loaded.notificationPermission(for: "https://example.com"), .granted)
+
+        let partial = directory.appendingPathComponent("permissions.json")
+        let json = #"{"notificationPermissions":{"https://example.com":"nope","https://ok.example":"denied"}}"#
+        try Data(json.utf8).write(to: partial)
+        let decoded = try StateStore.load(from: partial)
+        XCTAssertEqual(decoded.notificationPermissions, ["https://ok.example": .denied])
+    }
+
     func testCatalogPointsAtWebPages() {
         XCTAssertGreaterThanOrEqual(Catalog.apps.count, 16)
         for app in Catalog.apps {

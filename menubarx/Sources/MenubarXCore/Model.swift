@@ -211,11 +211,18 @@ public struct AppState: Codable, Equatable, Sendable {
     public var tabs: [Tab]
     public var bookmarks: [Bookmark]
     public var settings: Settings
+    public var notificationPermissions: [String: WebNotificationPermission]
 
-    public init(tabs: [Tab], bookmarks: [Bookmark], settings: Settings) {
+    public init(
+        tabs: [Tab],
+        bookmarks: [Bookmark],
+        settings: Settings,
+        notificationPermissions: [String: WebNotificationPermission] = [:]
+    ) {
         self.tabs = tabs
         self.bookmarks = bookmarks
         self.settings = settings
+        self.notificationPermissions = notificationPermissions
     }
 
     public static func fresh() -> AppState {
@@ -231,6 +238,8 @@ public struct AppState: Codable, Equatable, Sendable {
         if tabs.isEmpty {
             tabs = [Tab.launcher(settings: settings)]
         }
+        let storedPermissions = c.decode([String: String].self, .notificationPermissions, [:])
+        notificationPermissions = storedPermissions.compactMapValues(WebNotificationPermission.init(rawValue:))
     }
 
     public func tab(_ id: UUID) -> Tab? {
@@ -289,6 +298,18 @@ public struct AppState: Codable, Equatable, Sendable {
 
     public mutating func removeBookmark(id: UUID) {
         bookmarks.removeAll { $0.id == id }
+    }
+
+    public func notificationPermission(for origin: String) -> WebNotificationPermission {
+        notificationPermissions[origin] ?? .default
+    }
+
+    public mutating func setNotificationPermission(_ permission: WebNotificationPermission, origin: String) {
+        if permission == .default {
+            notificationPermissions.removeValue(forKey: origin)
+        } else {
+            notificationPermissions[origin] = permission
+        }
     }
 }
 

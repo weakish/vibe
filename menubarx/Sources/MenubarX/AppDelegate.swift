@@ -1,5 +1,6 @@
 import AppKit
 import MenubarXCore
+import UserNotifications
 import WebKit
 
 @MainActor
@@ -39,7 +40,7 @@ final class MenuToken: NSObject {
     }
 }
 
-final class AppDelegate: NSObject, NSApplicationDelegate {
+final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterDelegate {
     private(set) var state = AppState.fresh()
     private(set) var web: WebEnvironment!
     var lastShown: UUID?
@@ -55,12 +56,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var scriptWindow: ScriptEditor?
     private var downloads: [URL] = []
     private var monitors: [Any] = []
+    private var notificationPermissionReplies: [String: [(String) -> Void]] = [:]
 
     private var controllers: [TabController] {
         state.tabs.compactMap { tabs[$0.id] }
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        if Bundle.main.bundleIdentifier != nil {
+            UNUserNotificationCenter.current().delegate = self
+        }
         installMainMenu()
         do {
             let url = try StateStore.applicationSupportURL()
@@ -170,6 +175,127 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func clearBadge(id: UUID) {
         state.updateTab(id) { $0.hasUnseenChange = false }
+    }
+
+    func handleNotification(
+        tabID: UUID,
+        fields: [String: String],
+        origin: String?,
+        reply: @escaping ([String: Any]) -> Void
+    ) {
+        guard let command = parseWebNotificationCommand(fields) else {
+            reply(["ok": false])
+            return
+        }
+        switch command {
+        case .request:
+            resolveNotificationPermission(origin: origin) { permission in
+                reply(["permission": permission])
+            }
+        case .show(let title, let body, let tag, let note):
+            let permission = storedNotificationPermission(state.notificationPermissions, origin: origin)
+            let delivery = webNotificationDelivery(
+                origin: origin,
+                permission: permission,
+                title: title,
+                body: body,
+                tag: tag,
+                note: note
+            )
+            guard let origin, case .deliver(let shownTitle, let shownBody, let shownTag, let shownNote) = delivery else {
+                reply(["ok": false])
+                return
+            }
+            let identifier = notificationIdentifier(origin: origin, tag: shownTag)
+            postPageNotification(
+                identifier: identifier,
+                title: shownTitle,
+                body: shownBody,
+                tab: tabID,
+                origin: origin,
+                note: shownNote
+            ) { [weak self] posted in
+                if posted {
+                    self?.noteNotificationPosted(tabID: tabID)
+                }
+                reply(["ok": posted])
+            }
+        }
+    }
+
+    nonisolated func userNotificationCenter(
+        _ center: UNUserNotificationCenter,
+        willPresent notification: UNNotification,
+        withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void
+    ) {
+        completionHandler([.banner, .sound])
+    }
+
+    nonisolated func userNotificationCenter(
+        _ center: UNUserNotificationCenter,
+        didReceive response: UNNotificationResponse,
+        withCompletionHandler completionHandler: @escaping () -> Void
+    ) {
+        guard response.actionIdentifier == UNNotificationDefaultActionIdentifier else {
+            completionHandler()
+            return
+        }
+        let info = response.notification.request.content.userInfo
+        let tab = info["tab"] as? String ?? ""
+        let origin = info["origin"] as? String ?? ""
+        let note = info["note"] as? String ?? ""
+        DispatchQueue.main.async { [weak self] in
+            self?.openNotification(tab: tab, note: note, origin: origin)
+            completionHandler()
+        }
+    }
+
+    private func resolveNotificationPermission(origin: String?, reply: @escaping (String) -> Void) {
+        let current = storedNotificationPermission(state.notificationPermissions, origin: origin)
+        guard let origin, current == .default else {
+            reply(current.rawValue)
+            return
+        }
+        if notificationPermissionReplies[origin] != nil {
+            notificationPermissionReplies[origin, default: []].append(reply)
+            return
+        }
+        notificationPermissionReplies[origin] = [reply]
+        let decision = decidedNotificationPermission(current: current, allow: confirmNotification(origin: origin))
+        state.setNotificationPermission(decision, origin: origin)
+        for tab in state.tabs {
+            tabs[tab.id]?.browser.setNotificationPermission(origin: origin, permission: decision.rawValue)
+            tabs[tab.id]?.browser.replaceScripts(tab)
+        }
+        scheduleSave()
+        let replies = notificationPermissionReplies.removeValue(forKey: origin) ?? []
+        for reply in replies {
+            reply(decision.rawValue)
+        }
+    }
+
+    private func confirmNotification(origin: String) -> Bool {
+        let alert = NSAlert()
+        alert.messageText = "\(origin) wants to show notifications."
+        alert.addButton(withTitle: "Allow")
+        alert.addButton(withTitle: "Don't Allow")
+        NSApp.activate()
+        return alert.runModal() == .alertFirstButtonReturn
+    }
+
+    private func noteNotificationPosted(tabID: UUID) {
+        guard state.settings.showBadge, tabs[tabID]?.isVisible == false else { return }
+        state.updateTab(tabID) { $0.hasUnseenChange = true }
+        tabs[tabID]?.sync()
+        scheduleSave()
+    }
+
+    private func openNotification(tab: String, note: String, origin: String) {
+        guard let id = UUID(uuidString: tab), let controller = tabs[id] else { return }
+        controller.show()
+        if !note.isEmpty {
+            controller.browser.dispatchNotificationClick(note: note, origin: origin)
+        }
     }
 
     func togglePin(id: UUID) {
