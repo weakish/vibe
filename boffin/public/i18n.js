@@ -135,6 +135,7 @@ const SERVER_ERRORS = new Map([
   ['Bundling is already in progress.', 'bundleInProgress'],
   ['Grok usage refresh failed.', 'grokUsageRefreshFailed'],
   ['That agent is not available.', 'unknownAgent'],
+  ['Cursor cannot start a new conversation.', 'cursorNewChatRefused'],
   ['That model is not available.', 'unknownModel'],
   ['That thinking effort is not available.', 'unknownThinking'],
   ['Update is not available.', 'updateNotAvailable'],

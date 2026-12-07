@@ -1,6 +1,7 @@
 #!/usr/bin/env node
-// Test double for `agent -p --output-format stream-json`. It mirrors the documented
-// event shapes so the server can be tested end to end without the real CLI or credentials.
+// Test double for a headless CLI JSON stream. It mirrors event shapes the server
+// already translates, so tests can run end to end without the real CLI or credentials.
+// Grok passes the prompt as `--single=<text>`. A `--` separator is accepted too.
 // Behaviour is selected by keywords in the prompt:
 //   STREAM  - partial deltas followed by flushes
 //   TOOL    - a tool call between two streamed segments
@@ -16,7 +17,12 @@ import { randomUUID } from 'node:crypto';
 const argv = process.argv.slice(2);
 const separator = argv.indexOf('--');
 const flags = separator === -1 ? argv : argv.slice(0, separator);
-const prompt = separator === -1 ? '' : argv.slice(separator + 1).join(' ');
+const singleFlag = flags.find((arg) => arg.startsWith('--single='));
+const prompt = singleFlag
+  ? singleFlag.slice('--single='.length)
+  : separator === -1
+    ? ''
+    : argv.slice(separator + 1).join(' ');
 const flagValue = (name) => {
   const index = flags.indexOf(name);
   return index === -1 ? undefined : flags[index + 1];

@@ -229,9 +229,8 @@ test('server serves /sw.js, manages push subscriptions, and notifies on @mention
   const stateFile = path.join(dir, 'data', 'state.json');
 
   const conversation = new Conversation({
-    model: 'composer-2.5',
     workdir: dir,
-    agentBin: 'agent',
+    grokBin: 'grok',
     force: true,
     stateFile,
     runAgent: ({ onEvent }) => ({

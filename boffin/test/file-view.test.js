@@ -17,9 +17,8 @@ function makeConversation(dir) {
   const stateFile = path.join(dir, 'data', 'state.json');
   fs.mkdirSync(path.dirname(stateFile), { recursive: true });
   const conversation = new Conversation({
-    model: 'composer-2.5',
     workdir: dir,
-    agentBin: 'agent',
+    grokBin: 'grok',
     force: true,
     stateFile,
     runAgent: async () => {},

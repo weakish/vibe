@@ -21,7 +21,7 @@ import { AttachmentError, parseAttachments } from './attachments.js';
 import { listConversationFiles, listWorkdirFiles, readStashFile, readWorkdirFileForOwner } from './file-view.js';
 import { buildConversationOverview, overviewPathForState, readOverviewStory } from './overview.js';
 import { PushError, createPushStore, pushStorePathForState } from './web-push.js';
-import { GROK, PI } from './backends.js';
+import { GROK } from './backends.js';
 import { ConfigError, DEFAULT_BUN_BIN, DEFAULT_REPO_BRANCH } from './config.js';
 import { BusyError, ChoiceError, MembershipError, checkedPasskeyLabel } from './conversation.js';
 import { GROK_USAGE_REFRESH_FAILED, createGrokUsage } from './grok-usage.js';
@@ -207,6 +207,7 @@ export function createServer({
   bunBin = DEFAULT_BUN_BIN,
   repoUrl = null,
   repoBranch = DEFAULT_REPO_BRANCH,
+  missingClis = [],
   gitBin = 'git',
   onRestart = null,
   inspectRepoUpdate: inspectRepoUpdateOverride,
@@ -242,6 +243,7 @@ export function createServer({
     bunBin,
     repoUrl,
     repoBranch,
+    missingClis,
     gitBin,
     onRestart,
     inspectRepoUpdate:
@@ -1521,6 +1523,9 @@ function sessionPayload(context, person, listed, token) {
   if (token) {
     body.token = token;
   }
+  if (person.owner && context.missingClis.length > 0) {
+    body.missingClis = context.missingClis;
+  }
   return body;
 }
 
@@ -1712,7 +1717,7 @@ function sendJson(res, status, body, { close = false } = {}) {
 }
 
 function conversationShowsGrokUsage(conversation) {
-  return conversation.agent !== PI;
+  return conversation.agent === GROK;
 }
 
 async function handleUsageGet(res, context, url) {

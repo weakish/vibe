@@ -8,6 +8,7 @@ export const PI = 'pi';
 export const DEFAULT_CURSOR_MODEL = 'composer-2.5';
 export const DEFAULT_GROK_MODEL = 'grok-4.7/high';
 export const DEFAULT_PI_MODEL = 'default';
+export const DEFAULT_AGENT_BIN = 'agent';
 export const DEFAULT_GROK_BIN = 'grok';
 export const DEFAULT_PI_BIN = 'pi';
 
@@ -144,7 +145,7 @@ export function readPiDefaults(workdir, env = process.env) {
 
 export function parseAgents(value) {
   if (value === undefined) {
-    return [CURSOR];
+    return [GROK];
   }
   if (!Array.isArray(value) || value.length === 0) {
     return null;
@@ -163,17 +164,17 @@ export function parseAgents(value) {
 
 export function resolveBackends({
   agents,
-  model = DEFAULT_CURSOR_MODEL,
+  cursorModel = DEFAULT_CURSOR_MODEL,
   grokModel = DEFAULT_GROK_MODEL,
   piModel = DEFAULT_PI_MODEL,
-  agentBin = 'agent',
+  agentBin = DEFAULT_AGENT_BIN,
   grokBin = DEFAULT_GROK_BIN,
   piBin = DEFAULT_PI_BIN,
   force = true,
 } = {}) {
-  const ids = parseAgents(agents) ?? [CURSOR];
+  const ids = parseAgents(agents) ?? [GROK];
   const defaults = {
-    [CURSOR]: model,
+    [CURSOR]: cursorModel,
     [GROK]: grokModel,
     [PI]: piModel,
   };
@@ -209,7 +210,7 @@ export function catalogFor(backends) {
     if (defaultModel && !models.some((entry) => entry.id === defaultModel)) {
       models.push({ id: defaultModel, label: defaultModel });
     }
-    return { id, defaultModel, models };
+    return { id, defaultModel, models, newChat: id !== CURSOR };
   });
 }
 
@@ -218,13 +219,16 @@ export function spawnPlan({ agent, model, thinking = null, force, resumeId, prom
   if (!spec) {
     throw new Error(`Unknown model ${model} for ${agent}.`);
   }
+  if (agent === CURSOR) {
+    return { binKey: CURSOR, args: buildCursorArgs({ spec, force, resumeId, prompt, imagePaths }) };
+  }
   if (agent === GROK) {
     return { binKey: GROK, args: buildGrokArgs({ spec, force, resumeId, prompt, cwd }) };
   }
   if (agent === PI) {
     return { binKey: PI, args: buildPiArgs({ spec, thinking, resumeId, prompt, imagePaths }) };
   }
-  return { binKey: CURSOR, args: buildCursorArgs({ spec, force, resumeId, prompt, imagePaths }) };
+  throw new Error(`Unknown agent ${agent}.`);
 }
 
 export function buildCursorArgs({ spec, force, resumeId, prompt, imagePaths = [] }) {

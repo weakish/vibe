@@ -4,6 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import {
   CURSOR,
+  DEFAULT_AGENT_BIN,
   DEFAULT_CURSOR_MODEL,
   DEFAULT_GROK_BIN,
   DEFAULT_GROK_MODEL,
@@ -37,7 +38,6 @@ const KNOWN_KEYS = new Set([
 const MIN_PASSWORD_LENGTH = 8;
 const PLACEHOLDER_USERNAME = 'your-username';
 const PLACEHOLDER_PASSWORD_PREFIX = 'replace-with-';
-const DEFAULT_MODEL = DEFAULT_CURSOR_MODEL;
 const DEFAULT_USERNAME = 'boffin';
 export const DEFAULT_BUN_BIN = 'bun';
 export const DEFAULT_REPO_BRANCH = 'main';
@@ -49,7 +49,7 @@ export class ConfigError extends Error {
   }
 }
 
-export function loadConfig(workdirInput, env = process.env) {
+export function loadConfig(workdirInput, env = process.env, { homedir = os.homedir } = {}) {
   if (env.BOFFIN_CONFIG?.trim()) {
     throw new ConfigError(
       'BOFFIN_CONFIG is no longer supported. Pass the workdir as the first argument. The config file is config.json in that directory.',
@@ -78,8 +78,30 @@ export function loadConfig(workdirInput, env = process.env) {
     }
   }
 
-  const raw = readConfigObject(configFile);
-  return Object.freeze({ ...materialize(raw, workdir, env), configFile, created });
+  let raw = readConfigObject(configFile);
+  let cursorMigrated = false;
+  let configWriteError = null;
+  const migrated = keepCursorBesideGrok(raw, env, homedir);
+  if (migrated) {
+    cursorMigrated = true;
+    raw = migrated;
+    try {
+      replaceConfigFile(configFile, migrated);
+    } catch (error) {
+      // The process still starts from the rewritten settings. The file is
+      // tried again on the next start.
+      configWriteError = error.message;
+    }
+  }
+  const config = materialize(raw, workdir, env);
+  return Object.freeze({
+    ...config,
+    configFile,
+    created,
+    cursorMigrated,
+    configWriteError,
+    missingClis: missingEnabledClis(config, env),
+  });
 }
 
 // Reads only bun_bin, so a build script beside the server never creates or validates config.json.
@@ -95,8 +117,9 @@ function defaultConfig(env) {
   return {
     host: '0.0.0.0',
     port: 8080,
-    model: DEFAULT_MODEL,
-    agent_bin: 'agent',
+    agents: [GROK],
+    grok_model: DEFAULT_GROK_MODEL,
+    grok_bin: DEFAULT_GROK_BIN,
     bun_bin: DEFAULT_BUN_BIN,
     force: true,
     username: env.BOFFIN_USERNAME?.trim() || DEFAULT_USERNAME,
@@ -131,11 +154,11 @@ function materialize(raw, workdir, env) {
 
   const password = readPassword(raw, env);
 
-  const model = requiredString(raw, 'model');
+  const cursorModel = optionalString(raw, 'model', DEFAULT_CURSOR_MODEL);
   const grokModel = optionalString(raw, 'grok_model', DEFAULT_GROK_MODEL);
   const piModel = optionalString(raw, 'pi_model', DEFAULT_PI_MODEL);
-  if (!findModel(CURSOR, model)) {
-    throw new ConfigError(`"${model}" is not a first-party Cursor model.`);
+  if (!findModel(CURSOR, cursorModel)) {
+    throw new ConfigError(`"${cursorModel}" is not a Cursor model.`);
   }
   if (!findModel(GROK, grokModel)) {
     throw new ConfigError(`"${grokModel}" is not a first-party Grok model.`);
@@ -156,11 +179,11 @@ function materialize(raw, workdir, env) {
     host: optionalString(raw, 'host', '0.0.0.0'),
     port: optionalPort(raw, 'port', 8080),
     workdir,
-    model,
+    cursorModel,
     grokModel,
     piModel,
     agents: readAgents(raw),
-    agentBin: optionalString(raw, 'agent_bin', 'agent'),
+    agentBin: optionalString(raw, 'agent_bin', DEFAULT_AGENT_BIN),
     grokBin: optionalString(raw, 'grok_bin', DEFAULT_GROK_BIN),
     piBin: optionalString(raw, 'pi_bin', DEFAULT_PI_BIN),
     bunBin: optionalString(raw, 'bun_bin', DEFAULT_BUN_BIN),
@@ -176,6 +199,83 @@ function materialize(raw, workdir, env) {
 function writeConfigFile(file, raw) {
   fs.writeFileSync(file, `${JSON.stringify(raw, null, 2)}\n`, { encoding: 'utf8', mode: 0o600, flag: 'wx' });
   fs.chmodSync(file, 0o600);
+}
+
+function replaceConfigFile(file, raw) {
+  const temp = `${file}.tmp`;
+  fs.writeFileSync(temp, `${JSON.stringify(raw, null, 2)}\n`, { encoding: 'utf8', mode: 0o600 });
+  const fd = fs.openSync(temp, 'r');
+  try {
+    fs.fsyncSync(fd);
+  } finally {
+    fs.closeSync(fd);
+  }
+  fs.renameSync(temp, file);
+  fs.chmodSync(file, 0o600);
+}
+
+// An Update click restarts into this process. The old file is still on disk
+// because config.json is gitignored. Keep Cursor for the conversation that is
+// already on it, and put Grok first so a new chat has a selectable default.
+function keepCursorBesideGrok(raw, env, homedir) {
+  const hadModel = Object.hasOwn(raw, 'model');
+  const hadAgentBin = Object.hasOwn(raw, 'agent_bin');
+  const hadCursor = Array.isArray(raw.agents) && raw.agents.includes(CURSOR);
+  if (!hadModel && !hadAgentBin && !hadCursor) {
+    return null;
+  }
+  if (raw.agents !== undefined && !parseAgents(raw.agents)) {
+    return null;
+  }
+  const source = raw.agents ?? [];
+  const next = { ...raw, agents: [GROK, ...(source.includes(PI) ? [PI] : []), CURSOR] };
+  pointGrokBinAtUserInstall(next, env, homedir);
+  return JSON.stringify(next) === JSON.stringify(raw) ? null : next;
+}
+
+function pointGrokBinAtUserInstall(raw, env, homedir) {
+  const agents = Array.isArray(raw.agents) ? raw.agents : [GROK];
+  if (!agents.includes(GROK)) {
+    return;
+  }
+  const configured = typeof raw.grok_bin === 'string' && raw.grok_bin.trim() ? raw.grok_bin.trim() : DEFAULT_GROK_BIN;
+  if (commandAvailable(configured, env)) {
+    return;
+  }
+  const installed = path.join(homedir(), '.grok', 'bin', 'grok');
+  if (commandAvailable(installed, env)) {
+    raw.grok_bin = installed;
+  }
+}
+
+function missingEnabledClis(config, env) {
+  const missing = [];
+  if (config.agents.includes(GROK) && !commandAvailable(config.grokBin, env)) {
+    missing.push(GROK);
+  }
+  if (config.agents.includes(PI) && !commandAvailable(config.piBin, env)) {
+    missing.push(PI);
+  }
+  if (config.agents.includes(CURSOR) && !commandAvailable(config.agentBin, env)) {
+    missing.push(CURSOR);
+  }
+  return missing;
+}
+
+function commandAvailable(bin, env) {
+  if (bin.includes('/') || bin.includes('\\')) {
+    return isExecutable(bin);
+  }
+  return (env.PATH ?? '').split(path.delimiter).some((dir) => dir && isExecutable(path.join(dir, bin)));
+}
+
+function isExecutable(file) {
+  try {
+    fs.accessSync(file, fs.constants.X_OK);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 function readConfigObject(file) {
@@ -234,11 +334,11 @@ function requiredSecret(raw, key) {
 
 function readAgents(raw) {
   if (raw.agents === undefined) {
-    return [CURSOR];
+    return [GROK];
   }
   const ids = parseAgents(raw.agents);
   if (!ids) {
-    throw new ConfigError('"agents" must be a non-empty array of "cursor", "grok", and/or "pi".');
+    throw new ConfigError('"agents" must be a non-empty array of "grok", "pi", and/or "cursor".');
   }
   return ids;
 }

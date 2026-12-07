@@ -52,7 +52,7 @@ test('a member message skips the agent and notifies only after saving', async (t
   const stateFile = path.join(dir, 'state.json');
   let runs = 0;
   const conversation = new Conversation({
-    model: 'composer-2.5', workdir: dir, agentBin: 'agent', force: true, stateFile,
+    workdir: dir, grokBin: 'grok', force: true, stateFile,
     runAgent: () => { runs += 1; return { done: Promise.resolve({ code: 0, signal: null }), cancel() {} }; },
     logger: { error() {} },
   });

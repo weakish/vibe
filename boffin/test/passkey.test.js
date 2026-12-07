@@ -100,12 +100,13 @@ function authenticator({ idBytes = 16, flags = null, extension = null } = {}) {
 
 async function startServer(
   dir = fs.mkdtempSync(path.join(os.tmpdir(), 'boffin-passkey-')),
-  { password = PASS } = {},
+  { password = PASS, agents } = {},
 ) {
   const conversation = new Conversation({
-    model: 'composer-2.5',
     workdir: dir,
-    agentBin: FAKE_AGENT,
+    agents,
+    grokBin: FAKE_AGENT,
+    piBin: FAKE_AGENT,
     force: true,
     stateFile: path.join(dir, 'state', 'state.json'),
     runAgent: (options) => runAgent({ ...options, logger: quietLogger }),
@@ -392,8 +393,8 @@ test('an invitation passkey joins, and a removed person exports only the earlier
   const body = await log.json();
   assert.match(body.filename, /^boffin-chat-.*\.json$/);
   const kept = JSON.parse(body.text);
-  assert.equal(kept.agent, 'cursor');
-  assert.equal(kept.model, 'composer-2.5');
+  assert.equal(kept.agent, 'grok');
+  assert.equal(kept.model, 'grok-4.7/high');
   assert.equal(kept.project, undefined);
   assert.deepEqual(
     kept.items.filter((item) => item.role === 'user').map((item) => item.text),
@@ -776,9 +777,8 @@ test('a passkey label is set when adding and cannot change later', async (t) => 
   const stateFile = path.join(dir, 'state.json');
   fs.writeFileSync(stateFile, JSON.stringify(stored));
   const loaded = new Conversation({
-    model: 'composer-2.5',
     workdir: dir,
-    agentBin: FAKE_AGENT,
+    grokBin: FAKE_AGENT,
     force: true,
     stateFile,
     runAgent: (options) => runAgent({ ...options, logger: quietLogger }),
@@ -810,9 +810,8 @@ test('a previous owner passkey is kept when the state file is loaded', async (t)
     },
   }));
   const loaded = new Conversation({
-    model: 'composer-2.5',
     workdir: dir,
-    agentBin: FAKE_AGENT,
+    grokBin: FAKE_AGENT,
     force: true,
     stateFile,
     runAgent: (options) => runAgent({ ...options, logger: quietLogger }),
@@ -1153,7 +1152,7 @@ test('passkey ceremonies reject Origin headers that do not match Host', async (t
 });
 
 test('removed members cannot access usage or static-assets endpoints', async (t) => {
-  const app = await startServer();
+  const app = await startServer(undefined, { agents: ['pi'] });
   t.after(() => app.close());
 
   const owner = await registerOwner(app);
@@ -1180,7 +1179,7 @@ test('removed members cannot access usage or static-assets endpoints', async (t)
   ).json();
 
   assert.equal((await call(app.baseUrl, '/api/usage', { token: member.token })).status, 200);
-  assert.equal((await call(app.baseUrl, '/api/usage/refresh', { method: 'POST', token: member.token })).status, 404);
+  assert.equal((await call(app.baseUrl, '/api/usage/refresh', { method: 'POST', token: member.token })).status, 200);
   assert.equal((await call(app.baseUrl, '/api/static-assets', { token: member.token })).status, 200);
 
   const removed = await call(app.baseUrl, `/api/members/${member.you.id}`, {
@@ -1402,9 +1401,8 @@ test('a second pending owner bootstrap challenge cannot register after enrollmen
 test('server starts without a password after owner enrollment and refuses to start without either', async (t) => {
   const freshDir = fs.mkdtempSync(path.join(os.tmpdir(), 'boffin-nopass-'));
   const freshConversation = new Conversation({
-    model: 'composer-2.5',
     workdir: freshDir,
-    agentBin: FAKE_AGENT,
+    grokBin: FAKE_AGENT,
     force: true,
     stateFile: path.join(freshDir, 'state', 'state.json'),
     runAgent: (options) => runAgent({ ...options, logger: quietLogger }),
@@ -1421,7 +1419,7 @@ test('server starts without a password after owner enrollment and refuses to sta
 
   fs.writeFileSync(
     path.join(freshDir, 'config.json'),
-    JSON.stringify({ model: 'composer-2.5', username: USER }),
+    JSON.stringify({ username: USER }),
   );
   const entry = fileURLToPath(new URL('../src/index.js', import.meta.url));
   const cli = spawnSync(process.execPath, [entry, freshDir], {

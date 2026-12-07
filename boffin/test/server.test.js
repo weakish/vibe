@@ -41,9 +41,8 @@ async function startServer({ username = USER, password = PASS, beforeStart, conv
   beforeStart?.(dir);
   const logFile = path.join(dir, 'calls.jsonl');
   const conversation = new Conversation({
-    model: 'composer-2.5',
     workdir: dir,
-    agentBin: FAKE_AGENT,
+    grokBin: FAKE_AGENT,
     force: true,
     stateFile: path.join(dir, 'state', 'state.json'),
     runAgent: (options) => runAgent({ ...options, env: { ...process.env, FAKE_AGENT_LOG: logFile }, logger: quietLogger }),
@@ -166,12 +165,22 @@ test('returns the fixed model, project name, and transcript', async (t) => {
 
   const response = await api(app.baseUrl, '/api/session');
   const session = await response.json();
-  assert.equal(session.model, 'composer-2.5');
-  assert.equal(session.agent, 'cursor');
-  assert.equal(session.agents[0].id, 'cursor');
+  assert.equal(session.model, 'grok-4.7/high');
+  assert.equal(session.agent, 'grok');
+  assert.equal(session.agents[0].id, 'grok');
   assert.equal(session.project, path.basename(app.conversation.workdir));
   assert.equal(session.busy, false);
   assert.deepEqual(session.items, []);
+  assert.equal(Object.hasOwn(session, 'missingClis'), false);
+});
+
+test('tells the owner when an enabled CLI is missing', async (t) => {
+  const app = await startServer({ missingClis: ['grok'] });
+  t.after(() => app.close());
+
+  const session = await (await api(app.baseUrl, '/api/session')).json();
+  assert.equal(session.canManage, true);
+  assert.deepEqual(session.missingClis, ['grok']);
 });
 
 test('streams a reply as NDJSON and records it in the session', async (t) => {
@@ -204,7 +213,7 @@ test('uses the saved chat id for follow-up messages', async (t) => {
   assert.ok(!first.argv.includes('--resume'));
   assert.equal(second.argv[second.argv.indexOf('--resume') + 1], chatId);
   assert.match(second.prompt, /^tester: second\n\nShopping list:/);
-  assert.equal(second.argv.includes('--force'), true);
+  assert.equal(second.argv.includes('--always-approve'), true);
 });
 
 test('tells the transcript when the agent emits a malformed line', async (t) => {
@@ -283,28 +292,76 @@ test('lets the owner pick a first-party model when starting a new chat', async (
 
   const ok = await api(app.baseUrl, '/api/new', {
     method: 'POST',
-    body: { agent: 'cursor', model: 'composer-2.5' },
+    body: { agent: 'grok', model: 'grok-4.7/high' },
   });
   assert.equal(ok.status, 200);
 
   const bad = await api(app.baseUrl, '/api/new', {
     method: 'POST',
-    body: { agent: 'grok', model: 'grok-4.7/high' },
+    body: { agent: 'pi', model: 'default' },
   });
   assert.equal(bad.status, 400);
   assert.equal((await bad.json()).error, 'That agent is not available.');
 });
 
+test('continues a Cursor chat and refuses to start a new one', async (t) => {
+  const app = await startServer({
+    beforeStart(dir) {
+      const stateDir = path.join(dir, 'state');
+      fs.mkdirSync(stateDir, { recursive: true });
+      fs.writeFileSync(
+        path.join(stateDir, 'state.json'),
+        JSON.stringify({
+          version: 1,
+          agent: 'cursor',
+          model: 'composer-2.5',
+          chatId: 'cursor-chat',
+          items: [],
+        }),
+      );
+    },
+    conversation: { agents: ['grok', 'cursor'], agentBin: FAKE_AGENT },
+  });
+  t.after(() => app.close());
+
+  const session = await (await api(app.baseUrl, '/api/session')).json();
+  assert.equal(session.agent, 'cursor');
+  assert.equal(session.model, 'composer-2.5');
+  assert.equal(session.agents.find((entry) => entry.id === 'grok').newChat, true);
+  assert.equal(session.agents.find((entry) => entry.id === 'cursor').newChat, false);
+
+  const usage = await api(app.baseUrl, '/api/usage');
+  assert.equal(usage.status, 200);
+  assert.deepEqual(await usage.json(), { grok: null });
+
+  await sendMessage(app.baseUrl, 'still here');
+  const call = app.calls().at(-1);
+  assert.deepEqual(call.argv.slice(call.argv.indexOf('--resume'), call.argv.indexOf('--resume') + 2), [
+    '--resume',
+    'cursor-chat',
+  ]);
+
+  const refused = await api(app.baseUrl, '/api/new', { method: 'POST', body: { agent: 'cursor' } });
+  assert.equal(refused.status, 400);
+  assert.equal((await refused.json()).error, 'Cursor cannot start a new conversation.');
+  assert.equal(app.conversation.agent, 'cursor');
+
+  const started = await api(app.baseUrl, '/api/new', { method: 'POST', body: { agent: 'grok' } });
+  assert.equal(started.status, 200);
+  assert.equal(app.conversation.agent, 'grok');
+  assert.equal(app.conversation.chatId, null);
+});
+
 test('offers Pi and accepts its model when starting a new chat', async (t) => {
   const app = await startServer({
-    conversation: { agents: ['cursor', 'pi'], piBin: FAKE_AGENT },
+    conversation: { agents: ['grok', 'pi'], piBin: FAKE_AGENT },
   });
   t.after(() => app.close());
 
   const session = await (await api(app.baseUrl, '/api/session')).json();
   assert.deepEqual(
     session.agents.map((entry) => entry.id),
-    ['cursor', 'pi'],
+    ['grok', 'pi'],
   );
   const pi = session.agents[1];
   assert.equal(pi.defaultModel, 'default');
@@ -793,8 +850,9 @@ test('accepts attached files and serves image previews only to a signed-in clien
   assert.equal(JSON.stringify(ops).includes(PNG.toString('base64')), false);
 
   const [call] = app.calls();
-  assert.equal(call.argv.includes('--image'), true);
+  assert.equal(call.argv.includes('--image'), false);
   assert.match(call.prompt, /Attached files:/);
+  assert.match(call.prompt, /shot\.png/);
   assert.match(call.prompt, /notes\.txt/);
 
   const mediaUrl = `/api/media/${user.attachments[0].id}`;
@@ -996,9 +1054,8 @@ test('rejects release bundling when bun is missing', async (t) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'boffin-http-'));
   const logFile = path.join(dir, 'calls.jsonl');
   const conversation = new Conversation({
-    model: 'composer-2.5',
     workdir: dir,
-    agentBin: FAKE_AGENT,
+    grokBin: FAKE_AGENT,
     force: true,
     stateFile: path.join(dir, 'state', 'state.json'),
     runAgent: (options) => runAgent({ ...options, env: { ...process.env, FAKE_AGENT_LOG: logFile }, logger: quietLogger }),
@@ -1144,7 +1201,7 @@ test('release mode serves only manifest bundles and refuses non-regular files', 
 });
 
 test('hides Grok usage when that CLI is not enabled', async (t) => {
-  const app = await startServer();
+  const app = await startServer({ conversation: { agents: ['pi'], piBin: FAKE_AGENT } });
   t.after(() => app.close());
 
   assert.equal((await api(app.baseUrl, '/api/usage', { credentials: null })).status, 401);
@@ -1198,7 +1255,7 @@ test('returns the Grok weekly quota percentage', async (t) => {
   const grok = { available: true, percent: 26, period: 'weekly', resetsAt: '2026-11-15T08:53:12.261+00:00' };
   let fresh = false;
   const app = await startServer({
-    conversation: { agents: ['cursor', 'grok'], grokBin: FAKE_AGENT },
+    conversation: { agents: ['grok'], grokBin: FAKE_AGENT },
     readGrokUsage: async (options = {}) => {
       fresh = Boolean(options.fresh);
       return { grok };
@@ -1206,7 +1263,7 @@ test('returns the Grok weekly quota percentage', async (t) => {
   });
   t.after(() => app.close());
 
-  assert.equal(app.conversation.agent, 'cursor');
+  assert.equal(app.conversation.agent, 'grok');
   const response = await api(app.baseUrl, '/api/usage');
   assert.equal(response.status, 200);
   assert.deepEqual(await response.json(), { grok });

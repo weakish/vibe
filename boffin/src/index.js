@@ -14,8 +14,21 @@ function main() {
   let server;
   try {
     config = loadConfig(workdir);
+    if (config.cursorMigrated) {
+      console.log(
+        `[boffin] rewrote ${config.configFile}; Grok is first and Cursor stays for the current conversation; agents: ${config.agents.join(', ')}`,
+      );
+    }
+    if (config.configWriteError) {
+      console.error(`[boffin] could not save that config rewrite: ${config.configWriteError}`);
+    }
+    if (config.missingClis.length > 0) {
+      console.error(
+        `[boffin] not installed: ${config.missingClis.join(', ')}. The server is up; install the CLI for this account before sending a chat.`,
+      );
+    }
     conversation = new Conversation({
-      model: config.model,
+      cursorModel: config.cursorModel,
       grokModel: config.grokModel,
       piModel: config.piModel,
       workdir: config.workdir,
@@ -33,6 +46,7 @@ function main() {
       bunBin: config.bunBin,
       repoUrl: config.repoUrl,
       repoBranch: config.repoBranch,
+      missingClis: config.missingClis,
       onRestart: () => {
         void shutdown(1);
       },

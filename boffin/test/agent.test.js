@@ -4,7 +4,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { KILL_GRACE_MS, buildAgentArgs, runAgent } from '../src/agent.js';
+import { KILL_GRACE_MS, runAgent } from '../src/agent.js';
+import { buildGrokArgs } from '../src/backends.js';
 
 const FAKE_AGENT = fileURLToPath(new URL('../fixtures/fake-agent.js', import.meta.url));
 
@@ -12,49 +13,22 @@ function tempDir() {
   return fs.mkdtempSync(path.join(os.tmpdir(), 'boffin-agent-'));
 }
 
-test('builds print-mode arguments and passes the prompt after a separator', () => {
-  assert.deepEqual(
-    buildAgentArgs({ model: 'composer-2.5', force: true, resumeId: 'chat-1', prompt: '-n hi' }),
-    [
-      '--print',
-      '--output-format',
-      'stream-json',
-      '--stream-partial-output',
-      '--trust',
-      '--model',
-      'composer-2.5',
-      '--force',
-      '--resume',
-      'chat-1',
-      '--',
-      '-n hi',
-    ],
-  );
-});
-
-test('passes each image before the prompt separator', () => {
-  const args = buildAgentArgs({
-    model: 'm',
-    force: false,
+function grokArgs(prompt, extra = {}) {
+  return buildGrokArgs({
+    spec: { cli: 'grok-4.7', effort: 'high' },
+    force: true,
     resumeId: null,
-    prompt: 'look',
-    imagePaths: ['/tmp/a.png', '/tmp/b.png'],
+    prompt,
+    cwd: '/tmp',
+    ...extra,
   });
-  assert.deepEqual(args.slice(-6), ['--image', '/tmp/a.png', '--image', '/tmp/b.png', '--', 'look']);
-});
-
-test('omits --force and --resume when they are not requested', () => {
-  const args = buildAgentArgs({ model: 'm', force: false, resumeId: null, prompt: 'p' });
-  assert.ok(!args.includes('--force'));
-  assert.ok(!args.includes('--resume'));
-  assert.deepEqual(args.slice(-2), ['--', 'p']);
-});
+}
 
 test('streams parsed events and resolves with a clean exit', async () => {
   const events = [];
   const handle = runAgent({
     bin: FAKE_AGENT,
-    args: buildAgentArgs({ model: 'm', force: true, resumeId: null, prompt: 'hello' }),
+    args: grokArgs('hello'),
     cwd: tempDir(),
     onEvent: (event) => events.push(event),
     logger: { error() {} },
@@ -73,7 +47,7 @@ test('runs in the configured working directory and forwards the resume id', asyn
   const logFile = path.join(dir, 'calls.jsonl');
   const handle = runAgent({
     bin: FAKE_AGENT,
-    args: buildAgentArgs({ model: 'm', force: true, resumeId: 'chat-9', prompt: 'hi' }),
+    args: grokArgs('hi', { resumeId: 'chat-9' }),
     cwd: dir,
     env: { ...process.env, FAKE_AGENT_LOG: logFile },
     onEvent: () => {},
@@ -111,7 +85,7 @@ test('reports one malformed-line signal and keeps later events', async () => {
   const events = [];
   const handle = runAgent({
     bin: FAKE_AGENT,
-    args: buildAgentArgs({ model: 'm', force: true, resumeId: null, prompt: 'GARBAGE please' }),
+    args: grokArgs('GARBAGE please'),
     cwd: tempDir(),
     onEvent: (event) => events.push(event),
     logger: { error() {} },
@@ -185,7 +159,7 @@ test('cancel terminates a running agent', async () => {
   const events = [];
   const handle = runAgent({
     bin: FAKE_AGENT,
-    args: buildAgentArgs({ model: 'm', force: true, resumeId: null, prompt: 'SLOW' }),
+    args: grokArgs('SLOW'),
     cwd: tempDir(),
     onEvent: (event) => events.push(event),
   });
