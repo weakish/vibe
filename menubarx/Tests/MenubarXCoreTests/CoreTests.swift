@@ -147,6 +147,34 @@ final class CoreTests: XCTestCase {
         XCTAssertEqual(tall.y, 8)
     }
 
+    func testBartenderCompatibilityAnchorsAParkedIconToThePointer() throws {
+        XCTAssertFalse(Settings().bartenderCompatibility)
+        let legacy = try JSONDecoder().decode(Settings.self, from: Data(#"{"searchEngine":"google"}"#.utf8))
+        XCTAssertFalse(legacy.bartenderCompatibility)
+
+        let parked = Box(x: -9054, y: 1080, width: 34, height: 24)
+        let pointer = Box(x: 1200, y: 890, width: 1, height: 1)
+        let screens = [Box(x: 0, y: 0, width: 1440, height: 900)]
+        XCTAssertFalse(frameIntersectsAnyScreen(parked, screens: screens))
+        XCTAssertEqual(
+            panelAnchor(button: parked, pointer: pointer, screens: screens, bartenderCompatibility: false),
+            parked
+        )
+        XCTAssertEqual(
+            panelAnchor(button: parked, pointer: pointer, screens: screens, bartenderCompatibility: true),
+            pointer
+        )
+
+        let onManagerBar = Box(x: 800, y: 860, width: 24, height: 24)
+        XCTAssertTrue(frameIntersectsAnyScreen(onManagerBar, screens: screens))
+        XCTAssertEqual(
+            panelAnchor(button: onManagerBar, pointer: pointer, screens: screens, bartenderCompatibility: true),
+            onManagerBar
+        )
+        XCTAssertFalse(frameIntersectsAnyScreen(Box(x: 10, y: 10, width: 0, height: 24), screens: screens))
+        XCTAssertFalse(frameIntersectsAnyScreen(parked, screens: []))
+    }
+
     func testTabsBookmarksAndHomepage() {
         var state = AppState.fresh()
         let first = state.tabs[0].id

@@ -15,6 +15,7 @@ public struct Settings: Codable, Equatable, Sendable {
     public var proxy: ProxySettings
     public var dataStoreID: UUID
     public var launchAtLogin: Bool
+    public var bartenderCompatibility: Bool
 
     public init(
         searchEngine: SearchEngine = .google,
@@ -30,7 +31,8 @@ public struct Settings: Codable, Equatable, Sendable {
         blocksAds: Bool = true,
         proxy: ProxySettings = ProxySettings(),
         dataStoreID: UUID = UUID(),
-        launchAtLogin: Bool = false
+        launchAtLogin: Bool = false,
+        bartenderCompatibility: Bool = false
     ) {
         self.searchEngine = searchEngine
         self.homepageURL = homepageURL
@@ -46,6 +48,7 @@ public struct Settings: Codable, Equatable, Sendable {
         self.proxy = proxy
         self.dataStoreID = dataStoreID
         self.launchAtLogin = launchAtLogin
+        self.bartenderCompatibility = bartenderCompatibility
     }
 
     public init(from decoder: Decoder) throws {
@@ -65,6 +68,7 @@ public struct Settings: Codable, Equatable, Sendable {
         proxy = c.decode(ProxySettings.self, .proxy, fallback.proxy)
         dataStoreID = c.decode(UUID.self, .dataStoreID, UUID())
         launchAtLogin = c.decode(Bool.self, .launchAtLogin, fallback.launchAtLogin)
+        bartenderCompatibility = c.decode(Bool.self, .bartenderCompatibility, fallback.bartenderCompatibility)
     }
 }
 

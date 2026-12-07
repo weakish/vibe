@@ -132,6 +132,30 @@ public struct Box: Equatable, Sendable {
     }
 }
 
+public func frameIntersectsAnyScreen(_ frame: Box, screens: [Box]) -> Bool {
+    guard frame.width > 0, frame.height > 0 else { return false }
+    return screens.contains { screen in
+        frame.x < screen.x + screen.width
+            && frame.x + frame.width > screen.x
+            && frame.y < screen.y + screen.height
+            && frame.y + frame.height > screen.y
+    }
+}
+
+/// Where a panel should hang when it opens from a status item.
+///
+/// Bartender, Ice, and Hidden Bar park a hidden item off every display,
+/// often at a large negative x. That button frame is not where the user
+/// clicked. Compatibility mode uses the pointer in that case. An item that
+/// still intersects a display, including one moved into an on-screen
+/// manager bar, stays anchored to the button.
+public func panelAnchor(button: Box, pointer: Box, screens: [Box], bartenderCompatibility: Bool) -> Box {
+    guard bartenderCompatibility, !frameIntersectsAnyScreen(button, screens: screens) else {
+        return button
+    }
+    return pointer
+}
+
 public func placedPanel(button: Box, size: (width: Double, height: Double), visible: Box, gap: Double = 4) -> Box {
     let width = min(max(240, size.width), max(240, visible.width - 16))
     let height = min(max(200, size.height), max(200, visible.height - 16))

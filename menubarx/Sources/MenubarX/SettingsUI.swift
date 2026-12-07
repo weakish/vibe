@@ -43,12 +43,17 @@ final class SettingsWindow: NSWindow, NSTextFieldDelegate {
     private let badge = NSButton(checkboxWithTitle: "Badge the icon when a hidden page changes title", target: nil, action: nil)
     private let ads = NSButton(checkboxWithTitle: "Block common third-party ad hosts", target: nil, action: nil)
     private let login = NSButton(checkboxWithTitle: "Launch at login", target: nil, action: nil)
+    private let bartender = NSButton(
+        checkboxWithTitle: "Open the window at the pointer when Bartender parks the icon",
+        target: nil,
+        action: nil
+    )
     private let adStatus = NSTextField(wrappingLabelWithString: "")
 
     init(settings: Settings) {
         self.settings = settings
         super.init(
-            contentRect: NSRect(x: 0, y: 0, width: 560, height: 700),
+            contentRect: NSRect(x: 0, y: 0, width: 560, height: 728),
             styleMask: [.titled, .closable, .resizable],
             backing: .buffered,
             defer: false
@@ -95,7 +100,7 @@ final class SettingsWindow: NSWindow, NSTextFieldDelegate {
             field.translatesAutoresizingMaskIntoConstraints = false
             field.widthAnchor.constraint(equalToConstant: 220).isActive = true
         }
-        for box in [hideBar, hover, unload, boss, badge, ads, login] {
+        for box in [hideBar, hover, unload, boss, badge, ads, login, bartender] {
             box.target = self
             box.action = #selector(changed(_:))
         }
@@ -116,7 +121,7 @@ final class SettingsWindow: NSWindow, NSTextFieldDelegate {
             row("Default agent", userAgent),
             row("Default size", size),
             row("Appearance", appearance),
-            hideBar, hover, unload, boss, badge, ads, login,
+            hideBar, hover, unload, boss, badge, ads, login, bartender,
             row("Proxy", proxyKind),
             row("Proxy host", proxyHost),
             row("Proxy port", proxyPort),
@@ -171,6 +176,7 @@ final class SettingsWindow: NSWindow, NSTextFieldDelegate {
         badge.state = settings.showBadge ? .on : .off
         ads.state = settings.blocksAds ? .on : .off
         login.state = settings.launchAtLogin ? .on : .off
+        bartender.state = settings.bartenderCompatibility ? .on : .off
     }
 
     private func select(_ popup: NSPopUpButton, _ raw: String) {
@@ -207,6 +213,7 @@ final class SettingsWindow: NSWindow, NSTextFieldDelegate {
         next.showBadge = badge.state == .on
         next.blocksAds = ads.state == .on
         next.launchAtLogin = login.state == .on
+        next.bartenderCompatibility = bartender.state == .on
         var proxy = next.proxy
         proxy.kind = ProxyKind(rawValue: raw(proxyKind)) ?? proxy.kind
         proxy.host = proxyHost.stringValue

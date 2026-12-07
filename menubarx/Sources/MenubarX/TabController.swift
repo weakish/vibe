@@ -39,6 +39,8 @@ final class TabController: NSObject, NSWindowDelegate {
     }
 
     func installStatusItem() {
+        // Leave autosaveName unset. Restoring a parked frame is how a menu
+        // bar manager's off-screen position sticks after the manager quits.
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         item.button?.target = self
         item.button?.action = #selector(statusClicked(_:))
@@ -254,11 +256,29 @@ final class TabController: NSObject, NSWindowDelegate {
     private func place(_ window: NSWindow) {
         guard let app, let tab = app.state.tab(id) else { return }
         let button = statusFrame ?? NSRect(x: 400, y: 800, width: 24, height: 24)
-        let screen = statusItem?.button?.window?.screen ?? NSScreen.main
+        let mouse = NSEvent.mouseLocation
+        let pointer = Box(x: mouse.x, y: mouse.y, width: 1, height: 1)
+        let screens = NSScreen.screens.map { box($0.frame) }
+        let anchor = panelAnchor(
+            button: box(button),
+            pointer: pointer,
+            screens: screens,
+            bartenderCompatibility: app.state.settings.bartenderCompatibility
+        )
+        let screen = screenContaining(anchor) ?? statusItem?.button?.window?.screen ?? NSScreen.main
         let visible = screen?.visibleFrame ?? NSRect(x: 0, y: 0, width: 1280, height: 800)
         let ideal = tab.size.dimensions()
-        let placed = placedPanel(button: box(button), size: ideal, visible: box(visible))
+        let placed = placedPanel(button: anchor, size: ideal, visible: box(visible))
         window.setFrame(nsRect(placed), display: true)
+    }
+
+    private func screenContaining(_ anchor: Box) -> NSScreen? {
+        let px = anchor.x + anchor.width / 2
+        let py = anchor.y + anchor.height / 2
+        return NSScreen.screens.first { screen in
+            let frame = screen.frame
+            return px >= frame.minX && px < frame.maxX && py >= frame.minY && py < frame.maxY
+        }
     }
 
     private func moveBrowser(to window: NSWindow) {
@@ -307,7 +327,10 @@ final class TabController: NSObject, NSWindowDelegate {
         }
         button.image = statusBarImage(for: tab, favicon: favicon)
         button.imageScaling = .scaleProportionallyDown
-        button.toolTip = tab.isLauncher ? "MenubarX" : tab.title
+        let label = tab.isLauncher ? "MenubarX" : tab.title
+        button.toolTip = label
+        button.setAccessibilityIdentifier("menubarx-\(id.uuidString)")
+        button.setAccessibilityLabel(label)
     }
 
     private var statusFrame: NSRect? {

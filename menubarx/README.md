@@ -59,10 +59,16 @@ Hidden pages keep running, so audio continues, until Settings enables
 "Unload the page when the window closes".
 The Mute menu item silences HTML audio and video elements while they play.
 
+Bartender, Ice, and Hidden Bar park a hidden icon off every display.
+Turn on "Open the window at the pointer when Bartender parks the icon"
+and the window opens where you clicked. An icon that is still on a
+display, including one a manager moved into its own bar, still opens
+under that icon.
+
 ## What this clone leaves out
 
 iCloud sync, a full filter-list ad blocker, web push, a download manager
-beyond saving files, Bartender compatibility mode, and localization. Ad
+beyond saving files, and localization. Ad
 blocking is a short list of third-party ad hosts compiled into a WebKit
 content rule list. Page CSS and JavaScript are per tab and run in that page.
 Proxy settings accept HTTP and SOCKS5. The proxy password is stored in the
