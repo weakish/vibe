@@ -1,0 +1,2120 @@
+1
+00:00:00,100 --> 00:00:00,940
+Hello, everyone.
+
+2
+00:00:01,000 --> 00:00:07,139
+I'm Rina Kuroiwa of Bungeishunju Plus.
+Today: where AI stands, and where it's going.
+
+3
+00:00:07,199 --> 00:00:10,740
+Our guest is entrepreneur
+and engineer Satoshi Nakajima.
+
+4
+00:00:10,800 --> 00:00:12,040
+Thank you for joining us.
+
+5
+00:00:12,100 --> 00:00:12,740
+Thank you.
+
+6
+00:00:12,800 --> 00:00:14,540
+I've been looking forward to this.
+
+7
+00:00:14,600 --> 00:00:15,940
+Thank you for being here.
+
+8
+00:00:16,000 --> 00:00:17,540
+Thank you.
+
+9
+00:00:17,600 --> 00:00:21,940
+There's so much I want to ask you,
+Nakajima-san, that I hardly know where to start.
+
+10
+00:00:22,000 --> 00:00:29,000
+This may be a clumsy icebreaker, but some
+shocking news just broke about NVIDIA.
+
+11
+00:00:30,100 --> 00:00:33,840
+How are you taking that news?
+
+12
+00:00:33,900 --> 00:00:40,900
+I was just talking about it with my
+wife. It's like Cleopatra's nose.
+
+13
+00:00:43,500 --> 00:00:46,039
+Two centimeters shorter,
+and the world changes.
+
+14
+00:00:46,099 --> 00:00:50,739
+Cleopatra really did change
+the course of history.
+
+15
+00:00:50,799 --> 00:00:53,539
+I think the impact is
+on that scale. [laughs]
+
+16
+00:00:53,599 --> 00:00:54,739
+I see.
+
+17
+00:00:54,799 --> 00:00:56,539
+It's just—
+
+18
+00:00:56,599 --> 00:00:57,140
+I hate it.
+
+19
+00:00:57,200 --> 00:01:02,140
+I'm the type who holds NVIDIA
+as a very long-term investment.
+
+20
+00:01:02,200 --> 00:01:09,200
+People are already talking about
+what happens if he resigns.
+
+21
+00:01:10,000 --> 00:01:15,940
+Huge losses — not just
+for NVIDIA, for all of AI.
+
+22
+00:01:16,000 --> 00:01:20,539
+The whole "man's lower half"
+business. [laughs] Yes.
+
+23
+00:01:20,599 --> 00:01:26,139
+But it isn't only the so-called
+problem with a woman that set this off—
+
+24
+00:01:26,199 --> 00:01:30,940
+awkward as that phrase is.
+
+25
+00:01:31,000 --> 00:01:36,340
+It's how AI, and semiconductors, can
+rewrite the world and rewrite history.
+
+26
+00:01:36,400 --> 00:01:40,039
+That's the new subject this raises.
+
+27
+00:01:40,099 --> 00:01:47,099
+Jensen, and Elon Musk, and people like Steve
+Jobs. Singular figures. Almost singularities.
+
+28
+00:01:49,300 --> 00:01:56,300
+People like that change the world.
+Maybe one is born in a decade.
+
+29
+00:02:00,792 --> 00:02:01,732
+It feels symbolic.
+
+30
+00:02:01,792 --> 00:02:02,932
+It does.
+
+31
+00:02:02,992 --> 00:02:09,832
+One person rewriting the map of the whole
+world. History has seen that before.
+
+32
+00:02:09,892 --> 00:02:14,232
+But have we reached an age
+where one person really can?
+
+33
+00:02:14,292 --> 00:02:14,732
+Yes.
+
+34
+00:02:14,792 --> 00:02:20,832
+He took a GPU built for games
+and bet the company on computing.
+
+35
+00:02:20,892 --> 00:02:23,632
+And then on AI.
+
+36
+00:02:23,692 --> 00:02:27,532
+That was a real gamble, at the time.
+
+37
+00:02:27,592 --> 00:02:34,592
+And that's why this AI boom
+started. CUDA made AlexNet possible.
+
+38
+00:02:34,792 --> 00:02:38,732
+AlexNet made ChatGPT possible.
+
+39
+00:02:38,792 --> 00:02:44,332
+It might have happened
+eventually without him.
+
+40
+00:02:44,392 --> 00:02:51,132
+But he may have moved this shift
+forward by about ten years.
+
+41
+00:02:51,192 --> 00:02:55,232
+In that sense he's extraordinary.
+He hasn't died, but still.
+
+42
+00:02:55,292 --> 00:02:57,032
+It feels like a waste.
+
+43
+00:02:57,092 --> 00:02:58,032
+It does.
+
+44
+00:02:58,092 --> 00:03:04,732
+Forgive me. This is your book.
+You published it this February.
+
+45
+00:03:04,792 --> 00:03:11,632
+2034: Forecasting the Future —
+Tomorrow with AI, Written as "You."
+
+46
+00:03:11,692 --> 00:03:16,432
+You said just now that NVIDIA may
+have sped history up by ten years.
+
+47
+00:03:16,492 --> 00:03:23,032
+Looking back over twenty or thirty years
+of AI, where were the turning points?
+
+48
+00:03:23,092 --> 00:03:30,092
+Who made history jump?
+
+49
+00:03:30,292 --> 00:03:36,532
+From an AI point of view,
+the biggest turning point is AlexNet.
+
+50
+00:03:36,592 --> 00:03:43,592
+Image recognition used to be
+algorithms written by people.
+
+51
+00:03:44,892 --> 00:03:50,732
+A cat has pointed ears. It has
+four legs. That whole approach.
+
+52
+00:03:50,792 --> 00:03:52,032
+Instead, a neural net.
+
+53
+00:03:52,092 --> 00:03:57,832
+And they sped it up with CUDA,
+the toolkit that runs on NVIDIA's GPUs.
+
+54
+00:03:57,892 --> 00:04:03,934
+That's the leap. Jensen Huang
+built the GPU and built CUDA.
+
+55
+00:04:03,994 --> 00:04:10,994
+AlexNet was born on top
+of that. A huge jump.
+
+56
+00:04:14,594 --> 00:04:18,334
+Jensen, Elon Musk, Steve Jobs too.
+
+57
+00:04:18,394 --> 00:04:23,134
+They don't just make what
+already exists a little better.
+
+58
+00:04:23,194 --> 00:04:27,940
+The world should work a certain way.
+Electric cars normal. Self-driving normal.
+
+59
+00:04:28,000 --> 00:04:33,234
+If you can't put data centers
+on Earth, put them in space.
+
+60
+00:04:33,294 --> 00:04:39,634
+They spread an outrageous big
+tent. Anyone can talk that big.
+
+61
+00:04:39,694 --> 00:04:46,694
+The rare part is raising the money, hiring
+the people, and making it a real business.
+
+62
+00:04:49,694 --> 00:04:51,940
+Only a handful of people can do that.
+
+63
+00:04:52,000 --> 00:04:56,234
+Gong, gong, gong — they
+drive the world forward.
+
+64
+00:04:56,294 --> 00:05:03,294
+I find that thrilling. It's
+a shame if Jensen is forced out.
+
+65
+00:05:05,094 --> 00:05:12,094
+I've been a fan for a long time. I own
+the stock. I build on what they make.
+
+66
+00:05:13,794 --> 00:05:20,794
+I still want even a small part in that process
+of innovation. That's why I keep working.
+
+67
+00:05:22,394 --> 00:05:29,394
+In the book, forecasting ten years
+out, the predictions feel very bold.
+
+68
+00:05:29,794 --> 00:05:36,794
+Sticking to AI: what actually
+happens in those ten years?
+
+69
+00:05:38,094 --> 00:05:45,094
+My gut feeling is that most people
+watching still hear "AI is amazing,"
+
+70
+00:05:48,394 --> 00:05:52,034
+or "AI will destroy the world,"
+
+71
+00:05:52,094 --> 00:05:55,134
+and think, what does that even mean?
+
+72
+00:05:55,194 --> 00:05:56,834
+It isn't real to them yet.
+
+73
+00:05:56,894 --> 00:06:03,894
+Will it take my job? Will people really be out
+of work? From where I sit, a tsunami is coming.
+
+74
+00:06:04,995 --> 00:06:11,995
+The people at the very front, already
+under the wave, are software engineers.
+
+75
+00:06:12,595 --> 00:06:17,835
+The reason takes a minute. AI is extremely
+good at problems with a right answer.
+
+76
+00:06:17,895 --> 00:06:23,935
+Solving math. Writing software.
+
+77
+00:06:23,995 --> 00:06:27,735
+Those were the first
+things it got good at.
+
+78
+00:06:27,795 --> 00:06:34,335
+ChatGPT arrived and could talk.
+A little later, it could write programs.
+
+79
+00:06:34,395 --> 00:06:41,395
+Around this time last year, I was
+starting to let AI write code for me.
+
+80
+00:06:42,995 --> 00:06:48,435
+I still didn't trust it. I had to check
+every line, and a large project would fail.
+
+81
+00:06:48,495 --> 00:06:54,735
+So I only gave it tiny pieces,
+one at a time. An assistant.
+
+82
+00:06:54,795 --> 00:07:01,795
+I've made my living in software
+for forty, maybe forty-five years.
+
+83
+00:07:01,995 --> 00:07:07,335
+On the front line. And around February
+this year, I thought: it has passed me.
+
+84
+00:07:07,395 --> 00:07:08,969
+February?
+
+85
+00:07:09,029 --> 00:07:10,235
+It really did pass me.
+
+86
+00:07:10,295 --> 00:07:12,244
+Cleanly. In one stroke.
+
+87
+00:07:12,304 --> 00:07:15,735
+The moment it passed me, I
+knew I would never catch up.
+
+88
+00:07:15,795 --> 00:07:20,435
+That feeling was completely
+clear. It's faster than I am.
+
+89
+00:07:20,495 --> 00:07:22,935
+Cheaper, and the quality is better.
+
+90
+00:07:22,995 --> 00:07:24,435
+And broader.
+
+91
+00:07:24,495 --> 00:07:28,335
+A software engineer isn't good
+at everything. You have specialties.
+
+92
+00:07:28,395 --> 00:07:33,235
+I'm good at user interfaces.
+In programming, I'm good at TypeScript.
+
+93
+00:07:33,295 --> 00:07:37,935
+AI doesn't have those weak spots.
+
+94
+00:07:37,995 --> 00:07:40,035
+Pass you all at once, and it's over.
+
+95
+00:07:40,095 --> 00:07:43,935
+There's no point writing
+it yourself anymore.
+
+96
+00:07:43,995 --> 00:07:50,995
+A lot of engineers have noticed.
+Some are in shock and can't move.
+
+97
+00:07:51,595 --> 00:07:57,035
+What I enjoy is the finished
+product, and my productivity went up.
+
+98
+00:07:57,095 --> 00:08:04,095
+I used to have ideas I never built. No
+time, no budget, or no business model.
+
+99
+00:08:08,000 --> 00:08:12,037
+Now I can build all of them.
+Something I think of in the morning—
+
+100
+00:08:12,097 --> 00:08:15,940
+that used to take three months,
+or six, or a person I had to hire—
+
+101
+00:08:16,000 --> 00:08:19,537
+I ask AI, and it's done in three days.
+
+102
+00:08:19,597 --> 00:08:21,837
+I can't help enjoying it.
+
+103
+00:08:21,897 --> 00:08:28,437
+The cost of building
+software is approaching zero.
+
+104
+00:08:28,497 --> 00:08:33,437
+Software engineers anywhere
+in the world can no longer beat AI.
+
+105
+00:08:33,497 --> 00:08:38,537
+You sound quite positive about that.
+
+106
+00:08:38,597 --> 00:08:43,937
+For people who didn't want to make something
+so much as they loved moving their hands—
+
+107
+00:08:43,997 --> 00:08:49,437
+who love programming itself,
+or whose job was programming—
+
+108
+00:08:49,497 --> 00:08:55,137
+this seems pretty stark. What
+separates those who come through it
+
+109
+00:08:55,197 --> 00:09:01,237
+from those who don't?
+
+110
+00:09:01,297 --> 00:09:05,837
+You accept where things are, and you
+do the most you can with that.
+
+111
+00:09:05,897 --> 00:09:12,037
+Travel used to mean walking.
+Now a car or a train is faster.
+
+112
+00:09:12,097 --> 00:09:18,437
+Nobody walks to Osaka on purpose.
+
+113
+00:09:18,497 --> 00:09:25,497
+Keep "walking was fun" as a hobby.
+[laughs] For work, take the bullet train.
+
+114
+00:09:27,597 --> 00:09:33,137
+It's a kind of letting go.
+
+115
+00:09:33,197 --> 00:09:36,437
+The problem you're supposed
+to solve has changed.
+
+116
+00:09:36,497 --> 00:09:39,337
+Writing the program used to be the point.
+
+117
+00:09:39,397 --> 00:09:46,037
+It used to be the job. Now it's how you
+deliver it, and what value it creates.
+
+118
+00:09:46,097 --> 00:09:48,137
+That's where you have to put your mind.
+
+119
+00:09:48,197 --> 00:09:55,197
+The way I explain it: I used to be
+the violinist in the orchestra.
+
+120
+00:09:58,297 --> 00:10:02,837
+I played violin, and I was paid
+to make music with everyone else.
+
+121
+00:10:02,897 --> 00:10:07,437
+Then, suddenly, a violinist
+far better than me
+
+122
+00:10:07,497 --> 00:10:13,538
+was available for a hundred
+or two hundred dollars a month.
+
+123
+00:10:13,598 --> 00:10:17,238
+There was no point in my playing.
+I had to become the conductor.
+
+124
+00:10:17,298 --> 00:10:23,438
+Luckily I've played for forty-some
+years, so I know what good music is,
+
+125
+00:10:23,498 --> 00:10:28,538
+and I have a clear sense
+of what I want to deliver.
+
+126
+00:10:28,598 --> 00:10:32,438
+So I've decided to work
+as the conductor instead.
+
+127
+00:10:32,498 --> 00:10:39,498
+If someone believed they would play violin
+their whole life, this is a hard place to be.
+
+128
+00:10:39,598 --> 00:10:46,598
+It depends how you see your own work. Some
+people will lose their sense of who they are.
+
+129
+00:10:49,198 --> 00:10:56,198
+Music makes the example clear.
+The real goal is to deliver the music.
+
+130
+00:10:57,698 --> 00:11:02,538
+But to do that you have to learn it.
+What good music is. How to perform it.
+
+131
+00:11:02,598 --> 00:11:09,598
+How the violin should blend with the trumpet.
+You used to learn that while being paid to play.
+
+132
+00:11:12,698 --> 00:11:18,538
+That chance to study
+while you work is gone.
+
+133
+00:11:18,598 --> 00:11:24,338
+I've already done it for years,
+and I'm not worried about eating.
+
+134
+00:11:24,398 --> 00:11:31,138
+But people who were studying to become
+software engineers suddenly have no jobs.
+
+135
+00:11:31,198 --> 00:11:38,198
+It really has changed. Until
+about two years ago in the US,
+
+136
+00:11:39,498 --> 00:11:44,038
+a software engineer with a master's
+from MIT or Stanford was fought over.
+
+137
+00:11:44,098 --> 00:11:48,638
+They started at a hundred thousand
+dollars. Fifteen or sixteen million yen.
+
+138
+00:11:48,698 --> 00:11:52,338
+Within two years, those
+same people have no jobs.
+
+139
+00:11:52,398 --> 00:11:54,138
+Two years?
+
+140
+00:11:54,198 --> 00:11:55,938
+Yes. That's right.
+
+141
+00:11:55,998 --> 00:12:02,138
+Until two or three years ago. American firms do
+let people go more easily than Japanese ones.
+
+142
+00:12:02,198 --> 00:12:04,438
+But firing is still a lot of trouble.
+
+143
+00:12:04,498 --> 00:12:06,538
+So it starts with a hiring freeze.
+
+144
+00:12:06,598 --> 00:12:08,338
+With new graduates.
+
+145
+00:12:08,398 --> 00:12:13,940
+And it has hit hard. People who studied properly
+to be software engineers have no offers,
+
+146
+00:12:14,000 --> 00:12:16,839
+and they're doing something else entirely.
+
+147
+00:12:16,899 --> 00:12:23,899
+I keep hearing those stories. American companies
+are much more unsentimental than Japanese ones.
+
+148
+00:12:24,699 --> 00:12:30,839
+So it's happening fast there. I'm
+watching to see how it arrives in Japan.
+
+149
+00:12:30,899 --> 00:12:34,839
+In Japan it's hard to dismiss people.
+
+150
+00:12:34,899 --> 00:12:41,899
+New graduates are hired as a class,
+and the people at the top don't see it.
+
+151
+00:12:43,499 --> 00:12:44,839
+This situation, you mean.
+
+152
+00:12:44,899 --> 00:12:51,899
+Around April I saw some bank hiring hundreds
+of new graduates, and I was stunned.
+
+153
+00:12:52,899 --> 00:12:55,939
+Why are they hiring at a moment like this?
+
+154
+00:12:55,999 --> 00:13:02,999
+At least have the judgment to stop
+and watch. I was genuinely shocked.
+
+155
+00:13:08,799 --> 00:13:13,439
+When I talk with engineer friends,
+the sense of crisis is enormous.
+
+156
+00:13:13,499 --> 00:13:19,939
+But people the same age
+who aren't engineers,
+
+157
+00:13:19,999 --> 00:13:26,999
+or executives, say AI unemployment
+is only for engineers.
+
+158
+00:13:28,499 --> 00:13:34,039
+Or only for a few occupations.
+A lot of people still think that.
+
+159
+00:13:34,099 --> 00:13:39,139
+How does this spread
+to other kinds of work?
+
+160
+00:13:39,199 --> 00:13:46,199
+That's hard to read exactly. But look
+at what software has already done.
+
+161
+00:13:49,199 --> 00:13:55,039
+Software has changed whole industries.
+Amazon exists because of it.
+
+162
+00:13:55,099 --> 00:14:00,739
+It took the work of existing
+bookstores, because it used software
+
+163
+00:14:00,799 --> 00:14:04,939
+as a new tool, and could
+do what they couldn't.
+
+164
+00:14:04,999 --> 00:14:11,139
+Classic digital transformation.
+The value of software has not fallen.
+
+165
+00:14:11,199 --> 00:14:18,199
+The cost of making it is approaching
+zero. So existing businesses—
+
+166
+00:14:18,701 --> 00:14:22,584
+companies that haven't yet been attacked
+
+167
+00:14:22,644 --> 00:14:29,644
+by a firm that does
+to them what Amazon did—
+
+168
+00:14:30,501 --> 00:14:32,441
+there are still plenty of those.
+
+169
+00:14:32,501 --> 00:14:34,841
+Banks, for example. Not yet.
+
+170
+00:14:34,901 --> 00:14:41,901
+Anyone can build an online bank now.
+
+171
+00:14:43,801 --> 00:14:45,741
+Give it about three days.
+
+172
+00:14:45,801 --> 00:14:52,241
+There are countless people who meant
+to become software engineers,
+
+173
+00:14:52,301 --> 00:14:58,041
+found no job, and will think: I'll use
+AI and start an online bank myself.
+
+174
+00:14:58,101 --> 00:15:04,041
+No job, so they start companies.
+Thousands. Tens of thousands.
+
+175
+00:15:04,101 --> 00:15:11,101
+AI-native ventures are being born, and they
+will attack one industry after another.
+
+176
+00:15:12,801 --> 00:15:14,741
+There's no avoiding it.
+
+177
+00:15:14,801 --> 00:15:19,641
+It's a competitive economy.
+And an existing company,
+
+178
+00:15:19,701 --> 00:15:26,701
+even if it adopts AI,
+doesn't really change.
+
+179
+00:15:26,835 --> 00:15:29,241
+A bit more efficient. That's about it.
+
+180
+00:15:29,301 --> 00:15:36,301
+Think about how software used to be built. Even two
+years ago, anything serious took several people.
+
+181
+00:15:41,201 --> 00:15:44,940
+A program manager, a front-end
+engineer like me, a back-end engineer.
+
+182
+00:15:45,000 --> 00:15:48,441
+A designer, QA, a release manager.
+
+183
+00:15:48,501 --> 00:15:55,501
+At least seven or eight people,
+full time, before you could ship.
+
+184
+00:15:55,601 --> 00:16:02,601
+Now AI can do all of that. Alone with AI,
+I'm more efficient than those seven.
+
+185
+00:16:06,136 --> 00:16:07,641
+And I can ship faster.
+
+186
+00:16:07,701 --> 00:16:09,441
+There's no loss in communication.
+
+187
+00:16:09,501 --> 00:16:16,501
+An AI-native company's advantage is enormous.
+A company full of people who already have jobs
+
+188
+00:16:21,902 --> 00:16:26,242
+can't just swap them out.
+
+189
+00:16:26,302 --> 00:16:31,542
+The people at the top don't see it. They tell
+everyone to use AI, and everyone says they will,
+
+190
+00:16:31,602 --> 00:16:35,642
+and they do make their own work
+twenty or thirty percent faster.
+
+191
+00:16:35,702 --> 00:16:41,842
+But the designer is sitting right
+there, and the engineer is sitting here.
+
+192
+00:16:41,902 --> 00:16:46,442
+The engineer is not going to say, "If I ask AI
+for the design, we don't need you." [laughs]
+
+193
+00:16:46,502 --> 00:16:47,342
+They won't do it.
+
+194
+00:16:47,402 --> 00:16:50,442
+So existing companies will struggle
+
+195
+00:16:50,502 --> 00:16:52,581
+to survive this change.
+
+196
+00:16:52,641 --> 00:16:59,641
+In the US, labor moves more
+freely. The systems are different.
+
+197
+00:17:00,902 --> 00:17:06,441
+Can the US adapt more flexibly?
+
+198
+00:17:06,501 --> 00:17:10,441
+Companies can dismiss people
+more easily than in Japan.
+
+199
+00:17:10,501 --> 00:17:17,501
+And in American IT, the relationship between
+the company and its people is unsentimental.
+
+200
+00:17:19,496 --> 00:17:26,496
+An engineer inside that organization
+thinks, with AI we don't need a designer,
+
+201
+00:17:26,702 --> 00:17:30,042
+and they leave. They
+go build it themselves.
+
+202
+00:17:30,102 --> 00:17:35,442
+That's the American dynamism. There
+is a good side and a bad side.
+
+203
+00:17:35,502 --> 00:17:42,142
+Rather than stay and fight the organization they're
+in, people decide it's better to just build it.
+
+204
+00:17:42,202 --> 00:17:43,742
+More and more people think so.
+
+205
+00:17:43,802 --> 00:17:49,442
+In a sense the strong people, the good people,
+leave first. That's what happens in the US.
+
+206
+00:17:49,502 --> 00:17:56,502
+So when Japan talks about AI unemployment, it
+isn't only "what if AI takes my clerical job."
+
+207
+00:17:56,702 --> 00:18:03,702
+The company itself gets beaten
+by an AI-native company.
+
+208
+00:18:05,502 --> 00:18:07,342
+And that will keep happening.
+
+209
+00:18:07,402 --> 00:18:11,182
+That may be what the age of mass AI
+unemployment actually looks like. [laughs]
+
+210
+00:18:11,242 --> 00:18:18,242
+The hard part is the same as with DX. Real DX
+was Amazon destroying the existing bookstores.
+
+211
+00:18:21,722 --> 00:18:26,143
+That was actual digital transformation.
+
+212
+00:18:26,203 --> 00:18:33,203
+In Japan the phrase got watered down to digitizing
+things so the expense reports are a little easier.
+
+213
+00:18:34,103 --> 00:18:41,043
+And frankly, an IT consultancy doesn't
+want to found an AI-native company.
+
+214
+00:18:41,103 --> 00:18:46,543
+It wants the IT budgets of existing
+firms, so it says: how about some DX?
+
+215
+00:18:46,603 --> 00:18:53,603
+I suspect those same firms
+now say, how about some AIX?
+
+216
+00:18:54,903 --> 00:19:01,443
+Leave it to us and we'll make your business
+more efficient. That's the AI rollout underway.
+
+217
+00:19:01,503 --> 00:19:07,643
+Then you hear that they installed
+it and it wasn't very efficient.
+
+218
+00:19:07,703 --> 00:19:14,043
+There have been articles. They adopted
+it, and it isn't actually much use.
+
+219
+00:19:14,103 --> 00:19:20,643
+That's the distortion. Rolling it out doesn't
+work, while AI-native companies keep appearing.
+
+220
+00:19:20,703 --> 00:19:25,843
+A company born yesterday
+won't beat a giant every time.
+
+221
+00:19:25,903 --> 00:19:30,843
+The success rate will be tiny.
+Maybe two out of a thousand make it.
+
+222
+00:19:30,903 --> 00:19:35,443
+But those two will be
+extraordinarily strong.
+
+223
+00:19:35,503 --> 00:19:40,143
+Changing the subject: how does
+the capability of AI itself keep rising?
+
+224
+00:19:40,203 --> 00:19:46,343
+Will we get what's called AGI,
+an AI that surpasses humans?
+
+225
+00:19:46,403 --> 00:19:53,403
+I think your view is that AGI does arrive.
+
+226
+00:19:55,903 --> 00:19:59,743
+When does it get here? [laughs]
+
+227
+00:19:59,803 --> 00:20:05,153
+The engineer's answer is: it
+depends how you define AGI.
+
+228
+00:20:05,213 --> 00:20:11,443
+Surpassing human ability.
+On software, it already has.
+
+229
+00:20:11,503 --> 00:20:14,143
+Look only at that, and you
+can say AGI is here.
+
+230
+00:20:14,203 --> 00:20:20,943
+But the G is for general.
+Surpassing humans in every field—
+
+231
+00:20:21,003 --> 00:20:22,184
+it hasn't.
+
+232
+00:20:22,244 --> 00:20:24,045
+Take a doctor, for example.
+
+233
+00:20:24,105 --> 00:20:30,345
+There isn't always one correct
+answer. I saw news that mathematicians
+
+234
+00:20:30,405 --> 00:20:34,945
+were recently surpassed.
+Some areas fall. Some resist.
+
+235
+00:20:35,005 --> 00:20:42,005
+Whether AI truly becomes
+better at all of it, I doubt.
+
+236
+00:20:44,205 --> 00:20:46,245
+You do?
+
+237
+00:20:46,305 --> 00:20:52,145
+The world is full of things
+with no single right answer.
+
+238
+00:20:52,205 --> 00:20:59,205
+Take two pieces of writing
+about the same subject.
+
+239
+00:21:00,005 --> 00:21:04,245
+Which is better? Which one moves
+people? There is no answer.
+
+240
+00:21:04,305 --> 00:21:09,345
+Art. What we call literature.
+
+241
+00:21:09,405 --> 00:21:11,845
+Where there is no right
+answer, AI is weak.
+
+242
+00:21:11,905 --> 00:21:16,645
+A hundred-meter race,
+where the score is clear—
+
+243
+00:21:16,705 --> 00:21:22,045
+you just measure the time.
+AI is very good at that.
+
+244
+00:21:22,105 --> 00:21:27,245
+Ice dancing, where a judge decides
+that this part was beautiful—
+
+245
+00:21:27,305 --> 00:21:33,345
+that is hard to give an AI
+as training data, so it struggles.
+
+246
+00:21:33,405 --> 00:21:40,405
+Where a human is involved,
+where taste is involved,
+
+247
+00:21:41,505 --> 00:21:48,505
+where someone simply said "this is good,"
+or, with a novel, "this person wrote it"—
+
+248
+00:21:49,305 --> 00:21:51,445
+good and bad are hard to judge.
+
+249
+00:21:51,505 --> 00:21:58,505
+Even humans can't always do it. Fans find every
+book by a favorite novelist good. [laughs]
+
+250
+00:22:02,105 --> 00:22:09,105
+With wine, the expensive bottle actually
+tastes better. It's a strange thing.
+
+251
+00:22:09,905 --> 00:22:13,045
+So it's very hard for AI to replace.
+
+252
+00:22:13,105 --> 00:22:20,105
+Will AI truly surpass humans in every field?
+Maybe not. Maybe humans stay better, forever,
+
+253
+00:22:24,205 --> 00:22:28,246
+and the reason is that a human made it.
+
+254
+00:22:28,306 --> 00:22:30,246
+I think that remains.
+
+255
+00:22:30,306 --> 00:22:37,115
+Novels are a good example. Give AI a theme
+and it will write a fairly interesting one.
+
+256
+00:22:37,175 --> 00:22:44,175
+In five years, set the words side
+by side and you may not be able to tell
+
+257
+00:22:45,006 --> 00:22:50,546
+whether a human wrote them or an AI did.
+
+258
+00:22:50,606 --> 00:22:57,146
+Even so, people will still want a novel
+because a famous novelist wrote it.
+
+259
+00:22:57,206 --> 00:23:03,946
+So who made it, including
+that story, starts to matter.
+
+260
+00:23:04,006 --> 00:23:06,346
+Yes. Some of that will remain.
+
+261
+00:23:06,406 --> 00:23:08,046
+Human warmth, too.
+
+262
+00:23:08,106 --> 00:23:15,106
+AI has no values of its own.
+It isn't built to hold them.
+
+263
+00:23:18,406 --> 00:23:25,406
+It defers to the person using it.
+You still have to supply the core.
+
+264
+00:23:27,206 --> 00:23:34,206
+What value do you want to offer
+the world? Without that, AI can't make it.
+
+265
+00:23:35,706 --> 00:23:42,706
+Just as it can't work without a prompt.
+In a novel, what do you want to say?
+
+266
+00:23:44,006 --> 00:23:49,646
+Where do you want to move
+the reader? That intention
+
+267
+00:23:49,706 --> 00:23:53,346
+is something AI itself doesn't
+have. What comes out is empty.
+
+268
+00:23:53,406 --> 00:23:58,746
+It resembles what you said about
+software. The human has to be the one
+
+269
+00:23:58,806 --> 00:24:03,346
+who knows what they want to make.
+
+270
+00:24:03,406 --> 00:24:05,246
+That part remains.
+
+271
+00:24:05,306 --> 00:24:12,306
+This gets very soft, but a novel
+that moves you, or music that moves you,
+
+272
+00:24:13,506 --> 00:24:18,346
+carries the feeling
+of the person who made it.
+
+273
+00:24:18,406 --> 00:24:19,846
+Through the words.
+
+274
+00:24:19,906 --> 00:24:26,046
+In the end it may be something
+you can't fully explain.
+
+275
+00:24:26,106 --> 00:24:33,106
+The author's feeling, coming
+through the words or the sound.
+
+276
+00:24:33,607 --> 00:24:37,647
+I don't think AI can create that.
+
+277
+00:24:37,707 --> 00:24:39,947
+It can pretend to.
+
+278
+00:24:40,007 --> 00:24:46,847
+It might even fool people.
+But a publisher, putting a book out,
+
+279
+00:24:46,907 --> 00:24:53,907
+if it was written entirely by AI, will
+say it was written entirely by AI.
+
+280
+00:24:56,607 --> 00:25:01,147
+If that book became a bestseller,
+then what I'm saying is wrong.
+
+281
+00:25:01,207 --> 00:25:03,947
+I'd like someone to run the experiment.
+
+282
+00:25:04,007 --> 00:25:06,447
+Don't deceive anyone.
+Say plainly: this is AI.
+
+283
+00:25:06,507 --> 00:25:08,847
+And it still sells, because it's good.
+
+284
+00:25:08,907 --> 00:25:12,347
+If that really became a bestseller,
+
+285
+00:25:12,407 --> 00:25:14,247
+it would be quite an achievement.
+
+286
+00:25:14,307 --> 00:25:17,247
+I think that's a high bar.
+
+287
+00:25:17,307 --> 00:25:24,307
+People watching this, and I feel it too,
+
+288
+00:25:24,857 --> 00:25:28,947
+will think: people with that kind
+of talent are a tiny handful.
+
+289
+00:25:29,007 --> 00:25:35,247
+People who can make something
+that moves you. Who can say it in music.
+
+290
+00:25:35,307 --> 00:25:42,307
+What about everyone else? How should they
+live? [laughs] A harsh question to put to you.
+
+291
+00:25:46,907 --> 00:25:53,907
+I talk with university students a lot. Where should
+I work? What should I do? They're really struggling.
+
+292
+00:25:54,907 --> 00:25:58,202
+I understand that feeling completely.
+
+293
+00:25:58,262 --> 00:26:05,147
+Of course nobody wants to be replaced.
+
+294
+00:26:05,207 --> 00:26:09,047
+A great deal of it is just tasks.
+
+295
+00:26:09,107 --> 00:26:14,147
+Work handed down from above.
+Summarize this. Turn it into slides.
+
+296
+00:26:14,207 --> 00:26:18,847
+Clean up this writing. That's task work.
+
+297
+00:26:18,907 --> 00:26:25,147
+And tasks are what AI does
+perfectly. They will not remain.
+
+298
+00:26:25,207 --> 00:26:32,207
+In the book you wrote that eighty percent
+of jobs disappear within ten years.
+
+299
+00:26:34,709 --> 00:26:41,709
+A lot of people don't want to say it. Especially
+AI researchers, people on the AI side.
+
+300
+00:26:41,909 --> 00:26:46,749
+They say no, AI will create more jobs.
+I think that's them talking their book.
+
+301
+00:26:46,809 --> 00:26:50,249
+The part of work that is
+a task does disappear.
+
+302
+00:26:50,309 --> 00:26:54,149
+What remains is the part about intention.
+
+303
+00:26:54,209 --> 00:26:57,149
+What do you want to make?
+Setting the goal.
+
+304
+00:26:57,209 --> 00:27:04,209
+If there is a question, AI produces the answer.
+So making the question becomes the human's job.
+
+305
+00:27:06,009 --> 00:27:12,949
+What happens to most people then
+is an extremely hard problem.
+
+306
+00:27:13,009 --> 00:27:20,009
+I don't have the answer.
+But society has to solve it.
+
+307
+00:27:21,709 --> 00:27:28,709
+Losing work is not only
+a problem of money.
+
+308
+00:27:29,409 --> 00:27:36,409
+A serious argument about universal
+basic income is going to start.
+
+309
+00:27:36,509 --> 00:27:41,449
+AI doesn't only destroy jobs. It
+widens the gap between rich and poor.
+
+310
+00:27:41,509 --> 00:27:48,049
+The companies that master AI,
+and that sell it, make enormous money.
+
+311
+00:27:48,109 --> 00:27:54,049
+The people whose entry-level task
+work it takes away lose their jobs.
+
+312
+00:27:54,109 --> 00:27:59,749
+The only way for society to support
+them is some form of social security.
+
+313
+00:27:59,809 --> 00:28:04,249
+And then, is money enough? It isn't.
+
+314
+00:28:04,309 --> 00:28:11,149
+People need a reason to live.
+
+315
+00:28:11,209 --> 00:28:14,849
+Without a purpose, without a reason
+to live, they can't be happy.
+
+316
+00:28:14,909 --> 00:28:18,749
+So how do we solve that?
+
+317
+00:28:18,809 --> 00:28:21,349
+It's a political problem.
+That's where we are.
+
+318
+00:28:21,409 --> 00:28:26,249
+In a sense, the idea of working
+in order to eat comes to an end.
+
+319
+00:28:26,309 --> 00:28:33,309
+Then how do you give those people
+a reason to live? In the book I even float
+
+320
+00:28:36,110 --> 00:28:40,650
+making up jobs in a virtual world. Too
+extreme, maybe. People will call it pointless.
+
+321
+00:28:40,710 --> 00:28:44,550
+Things we don't do now,
+because the cost doesn't pay.
+
+322
+00:28:44,610 --> 00:28:51,050
+Japan's forests are like this too, I
+think. But in the forests in America,
+
+323
+00:28:51,110 --> 00:28:57,674
+neglect leaves them full of rotten
+wood, so wildfires start easily.
+
+324
+00:28:57,734 --> 00:29:04,650
+The way to fix that is to go
+in, cut, and take out the dead trees.
+
+325
+00:29:04,710 --> 00:29:05,950
+A machine can't do it.
+
+326
+00:29:06,010 --> 00:29:10,750
+Send people in and the cost is enormous.
+It isn't a job that exists as a job.
+
+327
+00:29:10,810 --> 00:29:14,550
+It doesn't work as a business,
+but society needs it.
+
+328
+00:29:14,610 --> 00:29:21,610
+So have them do that.
+
+329
+00:29:25,010 --> 00:29:30,850
+Capitalism, as it is, can't carry
+it. I'm not saying I like socialism.
+
+330
+00:29:30,910 --> 00:29:37,650
+Work nobody will pay for, but that really
+needs doing, is still there.
+
+331
+00:29:37,710 --> 00:29:44,710
+Pay them a living to do it — and finally
+tackle what today's capitalism can't?
+
+332
+00:29:52,610 --> 00:29:58,050
+Yes. Until now we've just let the fires
+burn. Every year they're enormous.
+
+333
+00:29:58,110 --> 00:30:01,350
+Wildfires. They've started in Japan, too.
+
+334
+00:30:01,410 --> 00:30:04,750
+That job is only one example.
+
+335
+00:30:04,810 --> 00:30:11,350
+And not only physical work.
+
+336
+00:30:11,410 --> 00:30:17,050
+It might be raising children.
+It might be caregiving.
+
+337
+00:30:17,110 --> 00:30:24,110
+Robots may do the physical part of care.
+The human presence still matters.
+
+338
+00:30:26,510 --> 00:30:31,250
+In a form that today's
+capitalism can't sustain,
+
+339
+00:30:31,310 --> 00:30:35,850
+the people who do that work
+would have enough to live on,
+
+340
+00:30:35,910 --> 00:30:40,652
+plus a reason to live.
+
+341
+00:30:40,712 --> 00:30:45,551
+We have to design that society now, or we won't
+be ready in time. I feel that very strongly.
+
+342
+00:30:45,611 --> 00:30:49,951
+That sits squarely in politics.
+
+343
+00:30:50,011 --> 00:30:52,551
+Is any country actually facing it?
+
+344
+00:30:52,611 --> 00:30:53,951
+No. I don't think so.
+
+345
+00:30:54,011 --> 00:31:01,011
+A few people around the US Democratic Party have
+started saying universal basic income is necessary.
+
+346
+00:31:04,911 --> 00:31:10,152
+But on the impact of AI unemployment,
+the argument is still "maybe it happens,
+
+347
+00:31:10,212 --> 00:31:17,212
+maybe jobs actually increase." We aren't
+really at that stage yet. [laughs]
+
+348
+00:31:19,111 --> 00:31:26,111
+In the US, the mainstream argument
+is that AI might destroy humanity.
+
+349
+00:31:26,611 --> 00:31:29,451
+That one, rather than this.
+
+350
+00:31:29,511 --> 00:31:36,511
+That is a possibility. A terrorist learns
+from an AI how to build an atomic bomb.
+
+351
+00:31:37,212 --> 00:31:43,051
+The chance isn't zero, so
+you can worry about it.
+
+352
+00:31:43,111 --> 00:31:45,752
+I think the probability is low,
+
+353
+00:31:45,812 --> 00:31:49,152
+and that we can probably prevent it.
+
+354
+00:31:49,212 --> 00:31:52,551
+What kind of extinction
+scenario do you have in mind?
+
+355
+00:31:52,611 --> 00:31:58,652
+You said the probability is low.
+The most plausible one is a terrorist,
+
+356
+00:31:58,712 --> 00:32:02,752
+or someone who wants to die. And not
+even a bomb. A biological weapon.
+
+357
+00:32:02,812 --> 00:32:05,351
+Something that kills a person
+once they're infected.
+
+358
+00:32:05,411 --> 00:32:10,752
+It's almost easy, in a sense.
+Take a bird-flu virus and use AI
+
+359
+00:32:10,812 --> 00:32:15,451
+to make it spread from person to person.
+That would be the end of humanity.
+
+360
+00:32:15,511 --> 00:32:20,252
+And not only a terrorist.
+Someone suicidal,
+
+361
+00:32:20,312 --> 00:32:22,652
+and a little too clever,
+might simply do it.
+
+362
+00:32:22,712 --> 00:32:27,252
+It isn't zero. I don't think
+worrying about it gets you anywhere.
+
+363
+00:32:27,312 --> 00:32:34,252
+Worry about people who lose not only
+the job, but the reason to live.
+
+364
+00:32:34,312 --> 00:32:37,951
+How do we support them?
+How do we give that back?
+
+365
+00:32:38,011 --> 00:32:44,353
+If people with no purpose, unhappy
+with society, become eighty percent of it,
+
+366
+00:32:44,413 --> 00:32:46,553
+something ugly always happens.
+
+367
+00:32:46,613 --> 00:32:48,453
+A society can't hold that way.
+
+368
+00:32:48,513 --> 00:32:55,513
+Populism aimed at those people. Someone
+like Hitler appears, takes the votes,
+
+369
+00:32:55,713 --> 00:33:00,653
+and drags everyone to the bottom.
+That is what I find far more frightening.
+
+370
+00:33:00,713 --> 00:33:04,612
+In a way, that too could
+be an extinction scenario.
+
+371
+00:33:04,672 --> 00:33:10,653
+[laughs] A figure like
+that starts a world war.
+
+372
+00:33:10,713 --> 00:33:17,653
+I think that one is
+actually quite possible.
+
+373
+00:33:17,713 --> 00:33:24,713
+When I talk this over with my family, one
+person giving another a reason to live
+
+374
+00:33:27,413 --> 00:33:31,453
+feels, if I can say so, a little arrogant.
+
+375
+00:33:31,513 --> 00:33:37,153
+How a person is supposed to find
+a reason to live is a painful question.
+
+376
+00:33:37,213 --> 00:33:42,553
+I was hoping I could ask you that today.
+
+377
+00:33:42,613 --> 00:33:44,153
+It really is difficult.
+
+378
+00:33:44,213 --> 00:33:48,353
+All you can do is have people find it
+themselves. And yes, it is arrogant.
+
+379
+00:33:48,413 --> 00:33:53,453
+But this is a serious, practical
+problem, and it is actually coming.
+
+380
+00:33:53,513 --> 00:34:00,513
+Each of us has to find it.
+For the people watching now:
+
+381
+00:34:01,313 --> 00:34:08,313
+as 2034 approaches, if you had a message,
+a piece of advice, what would it be?
+
+382
+00:34:09,413 --> 00:34:16,413
+There are about two axes. First,
+this is an age of deep uncertainty.
+
+383
+00:34:17,313 --> 00:34:18,953
+You don't know what will happen.
+
+384
+00:34:19,013 --> 00:34:26,013
+So it matters more than ever to find
+something you can lose yourself in.
+
+385
+00:34:26,913 --> 00:34:33,913
+The old formula, a top university and then
+a listed company, is genuinely collapsing.
+
+386
+00:34:35,712 --> 00:34:42,712
+People who love music, or painting,
+were told, by Showa-era logic,
+
+387
+00:34:43,214 --> 00:34:45,554
+you can't eat on that.
+
+388
+00:34:45,614 --> 00:34:52,614
+Go to university. Join a top
+firm. That, too, is ending.
+
+389
+00:34:52,914 --> 00:34:59,914
+I'm not saying music will feed you. I'm saying
+you no longer have to give it up for that reason.
+
+390
+00:35:04,214 --> 00:35:08,954
+The other point is more practical.
+
+391
+00:35:09,014 --> 00:35:15,354
+In the US, labor doesn't only move more
+freely. High demand means higher pay.
+
+392
+00:35:15,414 --> 00:35:21,354
+Market forces work very hard there.
+
+393
+00:35:21,414 --> 00:35:28,414
+Right now, plumbers and electricians
+are being paid enormously more.
+
+394
+00:35:33,714 --> 00:35:39,354
+AI data centers need them. There
+aren't enough, so wages keep rising.
+
+395
+00:35:39,414 --> 00:35:42,854
+Smart young people in the US
+are heading that way.
+
+396
+00:35:42,914 --> 00:35:45,654
+The same thing will come to Japan.
+
+397
+00:35:45,714 --> 00:35:52,554
+What I hope is this. If Japan is
+going to take off again from here,
+
+398
+00:35:52,614 --> 00:35:59,614
+it will be through physical AI.
+Robots included. The people it needs
+
+399
+00:36:01,114 --> 00:36:08,114
+aren't only electricians. They're graduates
+of the kosen, the technical colleges,
+
+400
+00:36:09,114 --> 00:36:14,954
+who have built a drone themselves. I
+think aiming there is the surest path.
+
+401
+00:36:15,014 --> 00:36:19,754
+China is far ahead in physical AI.
+Does Japan still have a way to win?
+
+402
+00:36:19,814 --> 00:36:25,854
+There's still time. The contest
+isn't decided. Right now China is
+
+403
+00:36:25,914 --> 00:36:30,754
+grabbing existing parts, actuators
+included, and assembling them fast.
+
+404
+00:36:30,814 --> 00:36:36,654
+They have drive, money, and government
+support, so they grow fast.
+
+405
+00:36:36,714 --> 00:36:43,714
+But the contest isn't over.
+
+406
+00:36:43,814 --> 00:36:46,555
+Next: actuators far smaller
+and better than any today.
+
+407
+00:36:46,615 --> 00:36:50,756
+The contest at the level of the parts
+is nowhere near finished.
+
+408
+00:36:50,816 --> 00:36:54,656
+Still only the second or third station
+of the climb. Every chance remains.
+
+409
+00:36:54,716 --> 00:37:01,716
+If China wins by being cheap, Japan can
+win on performance, and on being small.
+
+410
+00:37:02,615 --> 00:37:09,156
+Divide the field that way. The robots
+flipping around at a sports day: China.
+
+411
+00:37:09,216 --> 00:37:16,135
+The robot that performs surgery: Japan.
+
+412
+00:37:16,195 --> 00:37:23,195
+That's one way to compete. Japan is
+ahead on an aging, shrinking population.
+
+413
+00:37:23,516 --> 00:37:25,456
+Caregiving, above all.
+
+414
+00:37:25,516 --> 00:37:28,856
+Build robots properly for that.
+
+415
+00:37:28,916 --> 00:37:32,456
+Build them because the need is there.
+
+416
+00:37:32,516 --> 00:37:39,516
+Let them evolve inside Japan, and when the same
+wave of aging reaches Europe, export them.
+
+417
+00:37:40,416 --> 00:37:47,416
+At the level of companies, and of government,
+I want a real push into physical AI.
+
+418
+00:37:54,916 --> 00:37:58,940
+If you're a student, or the parent of one:
+study that physical AI across the board.
+
+419
+00:37:59,000 --> 00:38:03,656
+Software, AI, mechanics, electronics.
+
+420
+00:38:03,716 --> 00:38:07,940
+By the time you finish high school,
+you've designed a drone yourself.
+
+421
+00:38:08,000 --> 00:38:11,555
+People like that will be sought after.
+
+422
+00:38:11,615 --> 00:38:15,555
+So the kosen come to matter a great deal.
+
+423
+00:38:15,615 --> 00:38:21,356
+Put real resources into them. I want
+strong students to apply, and to go.
+
+424
+00:38:21,416 --> 00:38:28,416
+Graduates of four-year universities,
+with no jobs, are going to overflow.
+
+425
+00:38:30,115 --> 00:38:37,115
+Kosen graduates will be in demand. Parents
+and children, seriously consider that route.
+
+426
+00:38:45,516 --> 00:38:51,457
+One last question. In chapter one you write
+that AI changes even how humans see death.
+
+427
+00:38:51,517 --> 00:38:56,557
+Not only death. How we
+see what a human is.
+
+428
+00:38:56,617 --> 00:39:00,757
+How do you think that changes?
+It's a large question.
+
+429
+00:39:00,817 --> 00:39:05,457
+It connects to the question
+of what consciousness is.
+
+430
+00:39:05,517 --> 00:39:12,517
+Suppose an AI held the identity
+of a husband or wife who had died.
+
+431
+00:39:14,517 --> 00:39:21,517
+Their voice, their personality,
+the knowledge you built up together.
+
+432
+00:39:22,417 --> 00:39:29,257
+I think the need for that is obvious.
+
+433
+00:39:29,317 --> 00:39:35,357
+Until now, when people
+died, they left a grave.
+
+434
+00:39:35,417 --> 00:39:39,257
+Leaving a double of yourself, instead
+of a grave, could be another way.
+
+435
+00:39:39,317 --> 00:39:44,957
+There are artists actually
+doing that kind of work.
+
+436
+00:39:45,017 --> 00:39:52,017
+What counts as that person? Their memories,
+say. You visit the grave, and do what?
+
+437
+00:39:52,917 --> 00:39:59,057
+I say this half as a joke. From now
+on, what we engrave is a QR code.
+
+438
+00:39:59,117 --> 00:40:04,657
+Scan it, and the person appears and talks
+to you. Taken seriously, that isn't strange.
+
+439
+00:40:04,717 --> 00:40:11,717
+It works as a business. Funerals, graves,
+perpetual care: a lot of money moves.
+
+440
+00:40:14,117 --> 00:40:21,117
+Steer that money well.
+Instead of perpetual care,
+
+441
+00:40:23,517 --> 00:40:30,517
+Not a stone on the site, but your
+AI double, living on the internet.
+
+442
+00:40:30,717 --> 00:40:34,357
+And if they would rather the stone
+weren't there, then even more so.
+
+443
+00:40:34,417 --> 00:40:37,657
+Family comes to pay their
+respects. Or friends.
+
+444
+00:40:37,717 --> 00:40:43,157
+An age where they all gather and talk —
+[laughs] and every one of them is dead.
+
+445
+00:40:43,217 --> 00:40:48,657
+Would you want to remain, in that sense?
+
+446
+00:40:48,717 --> 00:40:51,058
+I'd take that over a grave.
+
+447
+00:40:51,118 --> 00:40:52,358
+If it were you.
+
+448
+00:40:52,418 --> 00:40:54,358
+Yes.
+
+449
+00:40:54,418 --> 00:40:55,158
+Thank you.
+
+450
+00:40:55,218 --> 00:40:57,958
+Thank you for talking with us today.
+
+451
+00:40:58,018 --> 00:41:01,358
+Today's +RONTEN guest: entrepreneur
+and engineer Satoshi Nakajima.
+
+452
+00:41:01,418 --> 00:41:05,418
+Thank you.
+
