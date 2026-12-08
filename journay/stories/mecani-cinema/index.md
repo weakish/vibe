@@ -170,7 +170,7 @@ Director: Sergei Parajanov. Cinematography: Suren Shakhbazyan. **Shot on
 [Showtimes](https://mecani.online/) ·
 [Poster](https://mecani.online/posters/pomegranates.jpg) ·
 [Trailer on YouTube](https://www.youtube.com/watch?v=RsrUqqnPA3Q) ·
-IMDb ID [`tt0063555`](https://www.imdb.com/title/tt0063555/)
+OMDb ID [`30504`](https://www.omdb.org/movie/30504)
 
 ### Diaspora Blues
 
@@ -286,7 +286,7 @@ digital, with **Hawk V-Lite 1.3x** anamorphic lenses, framed **2.35:1**.
 [Poster](https://mecani.online/posters/about-time.jpg) ·
 [Trailer on YouTube](https://www.youtube.com/watch?v=7OIFdWk83no) ·
 [Film reference](https://en.wikipedia.org/wiki/About_Time_(2013_film)) ·
-IMDb ID [`tt2194499`](https://www.imdb.com/title/tt2194499/)
+OMDb ID [`75514`](https://www.omdb.org/movie/75514)
 
 ### Breakfast at Tiffany’s
 
@@ -306,7 +306,7 @@ Technicolor.
 [Poster](https://mecani.online/posters/breakfast-at-tiffanys.jpg) ·
 [Trailer on YouTube](https://www.youtube.com/watch?v=eJJvjGKhscA) ·
 [Film reference](https://en.wikipedia.org/wiki/Breakfast_at_Tiffany%27s_(film)) ·
-IMDb ID [`tt0054698`](https://www.imdb.com/title/tt0054698/)
+OMDb ID [`164`](https://www.omdb.org/movie/164)
 
 ### American Beauty
 
