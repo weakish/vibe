@@ -81,7 +81,7 @@ Pomegranates* is in Armenian, and Mecani lists no subtitles.
 
 The pick above is *Billy Elliot* on 7 December. These are the other
 screenings on the 7–14 December bill, as Mecani published it on 6
-December. Titles are alphabetical, ignoring a leading *The*.
+December, in showtime order.
 [Mecani programme](https://mecani.online/)
 
 **Film-stock picks:** Start with *All the Lovers in the Night* on 16mm.
@@ -97,86 +97,21 @@ trailer. A camera model is given where verified. Where
 [OMDb](https://www.omdb.org/) lists the film, the entry uses that numeric
 id. Otherwise the IMDb id links to the IMDb title page.
 
-### About Time
+### THE BODY, THE FRAME, THE LIGHT
 
-At 21, Tim learns that the men in his family can travel back in time. He
-uses it to be with the woman he loves, and the film settles on the
-ordinary day. Mecani lists a 16:00 screening on 13 December, in English
-with Thai subtitles (13+), running to 18:03.
+The performance may end, and the image of the action stays. An
+experimental programme of video records from Thai contemporary
+performance art: six curated programmes, presented by Len Yai
+Performance, Mecani, ARTANYWAY and MAIIAM, as part of Chiang Mai Design
+Week. Free, with tickets at the door from 30 minutes before showtime.
+Mecani lists 14:00–16:00 on 8, 9 and 10 December.
 
-Director: Richard Curtis. Cinematography: John Guleserian. ARRI Alexa,
-digital, with **Hawk V-Lite 1.3x** anamorphic lenses, framed **2.35:1**.
-[Camera specifications](https://www.imdb.com/title/tt2194499/technical/)
-
-[Showtimes](https://mecani.online/) ·
-[Poster](https://mecani.online/posters/about-time.jpg) ·
-[Trailer on YouTube](https://www.youtube.com/watch?v=7OIFdWk83no) ·
-[Film reference](https://en.wikipedia.org/wiki/About_Time_(2013_film)) ·
-IMDb ID [`tt2194499`](https://www.imdb.com/title/tt2194499/)
-
-### All the Lovers in the Night (ในคืนเหงาที่เราพบกัน)
-
-Adapted from Mieko Kawakami’s novel, a solitary Tokyo proofreader’s
-carefully ordered routines shift after she meets a quiet physics teacher.
-Mecani lists a 19:00 screening on 11 December, in Japanese with English
-and Thai subtitles (13+), running to 21:19.
-
-Director: Yukiko Sode. Cinematography: Yasuyuki Sasaki. **Shot on 16mm**
-for the whole feature, framed in European Vista **1:1.66**. The shoot,
-first planned as digital, went to 16mm. Sasaki shot Super 16 on an
-**Arriflex 16 SR3** with Zeiss Super Speed lenses and Kodak **Vision3
-250D** and **500T**, then finished through a digital intermediate.
-Lighting is by Hidenori Nagata. Color is by Yoichi Ishikawa.
-[Cannes press notes](https://cdn.festival-cannes.com/media/uploads/2026/05/203867.pdf) ·
-[Sode on shooting light on film](https://lp.p.pia.jp/article/news/515237/index.html) ·
-[Kodak 16mm stocks](https://x.com/KodakMotionJP/status/2120769189292187716) ·
-[Camera specifications](https://www.imdb.com/title/tt41592995/technical/)
+Presented by Len Yai Performance, Mecani, ARTANYWAY and MAIIAM.
+Cinematography: various across the programmes.
 
 [Showtimes](https://mecani.online/) ·
-[Poster](https://mecani.online/posters/all-the-lovers.jpg) ·
-[Trailer on YouTube](https://www.youtube.com/watch?v=Jp8j1p5aO4o) ·
-[Film reference](https://en.wikipedia.org/wiki/All_the_Lovers_in_the_Night) ·
-IMDb ID [`tt41592995`](https://www.imdb.com/title/tt41592995/)
-
-### American Beauty
-
-Lester Burnham, a suburban father, stops playing by the rules of his job
-and his house, and the secrets around him come apart. Mecani lists a
-14:00 screening on 14 December, in English with Thai subtitles (18+),
-running to 16:02.
-
-Director: Sam Mendes. Cinematography: Conrad L. Hall. **Shot on 35mm**,
-Super 35, on a **Panaflex Millennium** and a **Panaflex Platinum** with
-Panavision Primo lenses. Stocks include Eastman **EXR 100T 5248** and
-Kodak **Vision 200T 5274** and **Vision 500T 5279**. The release print is
-anamorphic, **2.39:1**.
-[Camera specifications](https://www.imdb.com/title/tt0169547/technical/)
-
-[Showtimes](https://mecani.online/) ·
-[Poster](https://mecani.online/posters/american-beauty.jpg) ·
-[Trailer on YouTube](https://www.youtube.com/watch?v=XCxzXblZyfQ) ·
-[Film reference](https://en.wikipedia.org/wiki/American_Beauty_(1999_film)) ·
-OMDb ID [`14`](https://www.omdb.org/movie/14)
-
-### Atonement
-
-England, 1935: thirteen-year-old Briony misreads what she sees between
-her sister Cecilia and Robbie, the housekeeper’s son, and the lie follows
-all three through the Second World War. Mecani lists a 13:30 screening on
-13 December, in English with Thai subtitles (15+), running to 15:33.
-
-Director: Joe Wright. Cinematography: Seamus McGarvey. **Shot on 35mm**
-with **Panaflex Millennium XL** cameras and a **PanArri 435**, Panavision
-Primo lenses, framed **1.85:1**. The Dunkirk evacuation is one Steadicam
-take of five minutes and twenty seconds, operated by Peter Robertson.
-[McGarvey in American Cinematographer](https://web.archive.org/web/20200224173311/https://theasc.com/ac_magazine/December2007/Atonement/page1.html) ·
-[Robertson on the Steadicam take](https://www.stabilizer-news.com/atonement-steadicam-sequence/)
-
-[Showtimes](https://mecani.online/) ·
-[Poster](https://mecani.online/posters/atonement.jpg) ·
-[Trailer on YouTube](https://www.youtube.com/watch?v=rkVQwwPrr4c) ·
-[Film reference](https://en.wikipedia.org/wiki/Atonement_(2007_film)) ·
-OMDb ID [`4347`](https://www.omdb.org/movie/4347)
+[Poster](https://mecani.online/posters/body-frame-light.jpg) ·
+[Chiang Mai Design Week](https://www.cea.or.th/en/news-updates/chiang-mai-design-week-2026-en)
 
 ### Being John Malkovich
 
@@ -218,42 +153,6 @@ were drawn again.
 [Trailer on YouTube](https://www.youtube.com/watch?v=sI-lLa4gPUk) ·
 OMDb ID [`327394`](https://www.omdb.org/movie/327394)
 
-### THE BODY, THE FRAME, THE LIGHT
-
-The performance may end, and the image of the action stays. An
-experimental programme of video records from Thai contemporary
-performance art: six curated programmes, presented by Len Yai
-Performance, Mecani, ARTANYWAY and MAIIAM, as part of Chiang Mai Design
-Week. Free, with tickets at the door from 30 minutes before showtime.
-Mecani lists 14:00–16:00 on 8, 9 and 10 December.
-
-Presented by Len Yai Performance, Mecani, ARTANYWAY and MAIIAM.
-Cinematography: various across the programmes.
-
-[Showtimes](https://mecani.online/) ·
-[Poster](https://mecani.online/posters/body-frame-light.jpg) ·
-[Chiang Mai Design Week](https://www.cea.or.th/en/news-updates/chiang-mai-design-week-2026-en)
-
-### Breakfast at Tiffany’s
-
-Holly Golightly lives for parties and the idea of marrying rich, and she
-becomes close to Paul, the writer who moves in upstairs, as her past
-catches up. From Truman Capote’s novella, with Audrey Hepburn. Mecani
-notes that the film includes a dated caricature of a Japanese character.
-Mecani lists a 19:00 screening on 13 December, in English with Thai
-subtitles (18+), running to 20:55.
-
-Director: Blake Edwards. Cinematography: Franz F. Planer. **Shot on
-35mm**, Eastman **50T 5250**, spherical, **1.85:1**, printed by
-Technicolor.
-[Camera specifications](https://www.imdb.com/title/tt0054698/technical/)
-
-[Showtimes](https://mecani.online/) ·
-[Poster](https://mecani.online/posters/breakfast-at-tiffanys.jpg) ·
-[Trailer on YouTube](https://www.youtube.com/watch?v=eJJvjGKhscA) ·
-[Film reference](https://en.wikipedia.org/wiki/Breakfast_at_Tiffany%27s_(film)) ·
-IMDb ID [`tt0054698`](https://www.imdb.com/title/tt0054698/)
-
 ### The Color of Pomegranates
 
 The life of the Armenian poet Sayat-Nova, told as a sequence of tableaux.
@@ -273,24 +172,6 @@ Director: Sergei Parajanov. Cinematography: Suren Shakhbazyan. **Shot on
 [Trailer on YouTube](https://www.youtube.com/watch?v=RsrUqqnPA3Q) ·
 IMDb ID [`tt0063555`](https://www.imdb.com/title/tt0063555/)
 
-### Dead Poets Society
-
-In 1959 a new English teacher at a strict boys’ boarding school has his
-students stand on their desks and read poetry, until their plans meet
-their parents’ rules. With Robin Williams. Mecani lists a 19:00 screening
-on 12 December, in English with Thai subtitles, running to 21:08.
-
-Director: Peter Weir. Cinematography: John Seale. **Shot on 35mm**,
-spherical, **1.85:1**, on a **Panaflex Gold** and a **Panaflex
-Platinum** with Panavision Primo lenses.
-[Camera specifications](https://www.imdb.com/title/tt0097165/technical/)
-
-[Showtimes](https://mecani.online/) ·
-[Poster](https://mecani.online/posters/dead-poets-society.jpg) ·
-[Trailer on YouTube](https://www.youtube.com/watch?v=SSKdtkf1Jb8) ·
-[Film reference](https://en.wikipedia.org/wiki/Dead_Poets_Society) ·
-OMDb ID [`207`](https://www.omdb.org/movie/207)
-
 ### Diaspora Blues
 
 A documentary in nine episodes, 52 minutes in all, about a Laotian lost
@@ -305,25 +186,29 @@ Director: Pattarine Fontaine, Rath Chun. Cinematography: unconfirmed.
 [Showtimes](https://mecani.online/) ·
 [Poster](https://mecani.online/posters/diaspora-blues.jpg)
 
-### Into the Wild
+### All the Lovers in the Night (ในคืนเหงาที่เราพบกัน)
 
-After college, Christopher McCandless gives away his savings, takes a new
-name, and sets off across America toward Alaska. Sean Penn’s film of Jon
-Krakauer’s book, with songs by Eddie Vedder. Mecani calls this its
-neighbourhood pick. 19:00 on 14 December, in English with Thai subtitles
-(15+), running to 21:28.
+Adapted from Mieko Kawakami’s novel, a solitary Tokyo proofreader’s
+carefully ordered routines shift after she meets a quiet physics teacher.
+Mecani lists a 19:00 screening on 11 December, in Japanese with English
+and Thai subtitles (13+), running to 21:19.
 
-Director: Sean Penn. Cinematography: Eric Gautier. **Shot on 35mm**,
-3-perf Super 35, with an **Aaton 35-III** as the camera he could carry,
-Fuji **Eterna 250D** and **500T**, and Zeiss Ultra Prime lenses.
-[Gautier on the Aaton and Fuji](https://variety.com/2008/film/awards/eric-gautier-4-1117978315/) ·
-[Gautier on the 3-perf negative](http://icgmagazine.com/2007/oct/oct07.html)
+Director: Yukiko Sode. Cinematography: Yasuyuki Sasaki. **Shot on 16mm**
+for the whole feature, framed in European Vista **1:1.66**. The shoot,
+first planned as digital, went to 16mm. Sasaki shot Super 16 on an
+**Arriflex 16 SR3** with Zeiss Super Speed lenses and Kodak **Vision3
+250D** and **500T**, then finished through a digital intermediate.
+Lighting is by Hidenori Nagata. Color is by Yoichi Ishikawa.
+[Cannes press notes](https://cdn.festival-cannes.com/media/uploads/2026/05/203867.pdf) ·
+[Sode on shooting light on film](https://lp.p.pia.jp/article/news/515237/index.html) ·
+[Kodak 16mm stocks](https://x.com/KodakMotionJP/status/2120769189292187716) ·
+[Camera specifications](https://www.imdb.com/title/tt41592995/technical/)
 
 [Showtimes](https://mecani.online/) ·
-[Poster](https://mecani.online/posters/into-the-wild.jpg) ·
-[Trailer on YouTube](https://www.youtube.com/watch?v=XZG1FzyB8DI) ·
-[Film reference](https://en.wikipedia.org/wiki/Into_the_Wild_(film)) ·
-OMDb ID [`5915`](https://www.omdb.org/movie/5915)
+[Poster](https://mecani.online/posters/all-the-lovers.jpg) ·
+[Trailer on YouTube](https://www.youtube.com/watch?v=Jp8j1p5aO4o) ·
+[Film reference](https://en.wikipedia.org/wiki/All_the_Lovers_in_the_Night) ·
+IMDb ID [`tt41592995`](https://www.imdb.com/title/tt41592995/)
 
 ### No Country for Old Men
 
@@ -347,3 +232,118 @@ intermediate and printed anamorphic, **2.39:1**.
 [Trailer on YouTube](https://www.youtube.com/watch?v=A0oNrgumrlE) ·
 [Film reference](https://en.wikipedia.org/wiki/No_Country_for_Old_Men_(film)) ·
 OMDb ID [`6977`](https://www.omdb.org/movie/6977)
+
+### Dead Poets Society
+
+In 1959 a new English teacher at a strict boys’ boarding school has his
+students stand on their desks and read poetry, until their plans meet
+their parents’ rules. With Robin Williams. Mecani lists a 19:00 screening
+on 12 December, in English with Thai subtitles, running to 21:08.
+
+Director: Peter Weir. Cinematography: John Seale. **Shot on 35mm**,
+spherical, **1.85:1**, on a **Panaflex Gold** and a **Panaflex
+Platinum** with Panavision Primo lenses.
+[Camera specifications](https://www.imdb.com/title/tt0097165/technical/)
+
+[Showtimes](https://mecani.online/) ·
+[Poster](https://mecani.online/posters/dead-poets-society.jpg) ·
+[Trailer on YouTube](https://www.youtube.com/watch?v=SSKdtkf1Jb8) ·
+[Film reference](https://en.wikipedia.org/wiki/Dead_Poets_Society) ·
+OMDb ID [`207`](https://www.omdb.org/movie/207)
+
+### Atonement
+
+England, 1935: thirteen-year-old Briony misreads what she sees between
+her sister Cecilia and Robbie, the housekeeper’s son, and the lie follows
+all three through the Second World War. Mecani lists a 13:30 screening on
+13 December, in English with Thai subtitles (15+), running to 15:33.
+
+Director: Joe Wright. Cinematography: Seamus McGarvey. **Shot on 35mm**
+with **Panaflex Millennium XL** cameras and a **PanArri 435**, Panavision
+Primo lenses, framed **1.85:1**. The Dunkirk evacuation is one Steadicam
+take of five minutes and twenty seconds, operated by Peter Robertson.
+[McGarvey in American Cinematographer](https://web.archive.org/web/20200224173311/https://theasc.com/ac_magazine/December2007/Atonement/page1.html) ·
+[Robertson on the Steadicam take](https://www.stabilizer-news.com/atonement-steadicam-sequence/)
+
+[Showtimes](https://mecani.online/) ·
+[Poster](https://mecani.online/posters/atonement.jpg) ·
+[Trailer on YouTube](https://www.youtube.com/watch?v=rkVQwwPrr4c) ·
+[Film reference](https://en.wikipedia.org/wiki/Atonement_(2007_film)) ·
+OMDb ID [`4347`](https://www.omdb.org/movie/4347)
+
+### About Time
+
+At 21, Tim learns that the men in his family can travel back in time. He
+uses it to be with the woman he loves, and the film settles on the
+ordinary day. Mecani lists a 16:00 screening on 13 December, in English
+with Thai subtitles (13+), running to 18:03.
+
+Director: Richard Curtis. Cinematography: John Guleserian. ARRI Alexa,
+digital, with **Hawk V-Lite 1.3x** anamorphic lenses, framed **2.35:1**.
+[Camera specifications](https://www.imdb.com/title/tt2194499/technical/)
+
+[Showtimes](https://mecani.online/) ·
+[Poster](https://mecani.online/posters/about-time.jpg) ·
+[Trailer on YouTube](https://www.youtube.com/watch?v=7OIFdWk83no) ·
+[Film reference](https://en.wikipedia.org/wiki/About_Time_(2013_film)) ·
+IMDb ID [`tt2194499`](https://www.imdb.com/title/tt2194499/)
+
+### Breakfast at Tiffany’s
+
+Holly Golightly lives for parties and the idea of marrying rich, and she
+becomes close to Paul, the writer who moves in upstairs, as her past
+catches up. From Truman Capote’s novella, with Audrey Hepburn. Mecani
+notes that the film includes a dated caricature of a Japanese character.
+Mecani lists a 19:00 screening on 13 December, in English with Thai
+subtitles (18+), running to 20:55.
+
+Director: Blake Edwards. Cinematography: Franz F. Planer. **Shot on
+35mm**, Eastman **50T 5250**, spherical, **1.85:1**, printed by
+Technicolor.
+[Camera specifications](https://www.imdb.com/title/tt0054698/technical/)
+
+[Showtimes](https://mecani.online/) ·
+[Poster](https://mecani.online/posters/breakfast-at-tiffanys.jpg) ·
+[Trailer on YouTube](https://www.youtube.com/watch?v=eJJvjGKhscA) ·
+[Film reference](https://en.wikipedia.org/wiki/Breakfast_at_Tiffany%27s_(film)) ·
+IMDb ID [`tt0054698`](https://www.imdb.com/title/tt0054698/)
+
+### American Beauty
+
+Lester Burnham, a suburban father, stops playing by the rules of his job
+and his house, and the secrets around him come apart. Mecani lists a
+14:00 screening on 14 December, in English with Thai subtitles (18+),
+running to 16:02.
+
+Director: Sam Mendes. Cinematography: Conrad L. Hall. **Shot on 35mm**,
+Super 35, on a **Panaflex Millennium** and a **Panaflex Platinum** with
+Panavision Primo lenses. Stocks include Eastman **EXR 100T 5248** and
+Kodak **Vision 200T 5274** and **Vision 500T 5279**. The release print is
+anamorphic, **2.39:1**.
+[Camera specifications](https://www.imdb.com/title/tt0169547/technical/)
+
+[Showtimes](https://mecani.online/) ·
+[Poster](https://mecani.online/posters/american-beauty.jpg) ·
+[Trailer on YouTube](https://www.youtube.com/watch?v=XCxzXblZyfQ) ·
+[Film reference](https://en.wikipedia.org/wiki/American_Beauty_(1999_film)) ·
+OMDb ID [`14`](https://www.omdb.org/movie/14)
+
+### Into the Wild
+
+After college, Christopher McCandless gives away his savings, takes a new
+name, and sets off across America toward Alaska. Sean Penn’s film of Jon
+Krakauer’s book, with songs by Eddie Vedder. Mecani calls this its
+neighbourhood pick. 19:00 on 14 December, in English with Thai subtitles
+(15+), running to 21:28.
+
+Director: Sean Penn. Cinematography: Eric Gautier. **Shot on 35mm**,
+3-perf Super 35, with an **Aaton 35-III** as the camera he could carry,
+Fuji **Eterna 250D** and **500T**, and Zeiss Ultra Prime lenses.
+[Gautier on the Aaton and Fuji](https://variety.com/2008/film/awards/eric-gautier-4-1117978315/) ·
+[Gautier on the 3-perf negative](http://icgmagazine.com/2007/oct/oct07.html)
+
+[Showtimes](https://mecani.online/) ·
+[Poster](https://mecani.online/posters/into-the-wild.jpg) ·
+[Trailer on YouTube](https://www.youtube.com/watch?v=XZG1FzyB8DI) ·
+[Film reference](https://en.wikipedia.org/wiki/Into_the_Wild_(film)) ·
+OMDb ID [`5915`](https://www.omdb.org/movie/5915)
