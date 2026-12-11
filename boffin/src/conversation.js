@@ -5,13 +5,14 @@ import { itemsReferenceMediaId } from '../shared/log-items.js';
 import { applyOp } from '../shared/transcript.js';
 import { runAgent as runAgentProcess } from './agent.js';
 import {
+  AGY,
   CURSOR,
-  GROK,
   PI,
   catalogFor,
   defaultModelId,
   findModel,
-  normalizePiThinking,
+  normalizeThinking,
+  readAgyDefaults,
   readPiDefaults,
   resolveBackends,
   spawnPlan,
@@ -113,10 +114,12 @@ export class Conversation {
     cursorModel,
     grokModel,
     piModel,
+    agyModel,
     workdir,
     agentBin,
     grokBin,
     piBin,
+    agyBin,
     force,
     agents,
     stateFile,
@@ -128,9 +131,11 @@ export class Conversation {
       cursorModel,
       grokModel,
       piModel,
+      agyModel,
       agentBin,
       grokBin,
       piBin,
+      agyBin,
       force,
     });
     if (!this.backends) {
@@ -178,6 +183,7 @@ export class Conversation {
       model: this.model,
       thinking: this.thinking,
       piDefaults: this.backends.ids.includes(PI) ? readPiDefaults(this.workdir) : null,
+      agyDefaults: this.backends.ids.includes(AGY) ? readAgyDefaults() : null,
       agents: catalogFor(this.backends),
       project: path.basename(this.workdir),
       busy: this.busy,
@@ -609,12 +615,9 @@ export class Conversation {
     if (!findModel(nextAgent, nextModel)) {
       throw new ChoiceError('That model is not available.');
     }
-    let nextThinking = null;
-    if (nextAgent === PI) {
-      nextThinking = normalizePiThinking(thinking);
-      if (nextThinking === undefined) {
-        throw new ChoiceError('That thinking effort is not available.');
-      }
+    const nextThinking = normalizeThinking(nextAgent, thinking);
+    if (nextThinking === undefined) {
+      throw new ChoiceError('That thinking effort is not available.');
     }
     this.agent = nextAgent;
     this.model = nextModel;
@@ -713,7 +716,7 @@ export class Conversation {
         force: this.force,
         resumeId: this.chatId,
         prompt: agentPrompt(text, stored, author, this.workdir, this.stateFile),
-        imagePaths: this.agent === GROK ? [] : imagePaths,
+        imagePaths,
         cwd: this.workdir,
       });
       run.handle = this.runAgent({
@@ -1099,8 +1102,7 @@ function chooseAgent(saved, backends) {
   const sameAgent = requested === agent;
   const model =
     sameAgent && findModel(agent, saved.model) ? saved.model : defaultModelId(agent, backends);
-  const thinking =
-    sameAgent && agent === PI ? (normalizePiThinking(saved.thinking) ?? null) : null;
+  const thinking = sameAgent ? (normalizeThinking(agent, saved.thinking) ?? null) : null;
   return {
     agent,
     model,

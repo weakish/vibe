@@ -770,6 +770,52 @@ test('persists Pi model and thinking effort across restarts and passes --thinkin
   assert.equal(calls[0].args[calls[0].args.indexOf('--thinking') + 1], 'high');
 });
 
+test('spawns Agy for a new chat, resumes its conversation id, and persists model and effort', async () => {
+  const { stateFile } = tempStateFile();
+  const { runAgent, calls } = scriptedRunner([
+    { event: 'init', conversation_id: 'agy-conv-9' },
+    {
+      event: 'step_update',
+      step_update: { conversation_id: 'agy-conv-9', step_index: 1, state: 'ACTIVE', step_type: 'agent_response', text_delta: 'Hi' },
+    },
+    {
+      event: 'step_update',
+      step_update: { conversation_id: 'agy-conv-9', step_index: 1, state: 'DONE', step_type: 'agent_response' },
+    },
+    { event: 'result', result: { conversation_id: 'agy-conv-9', status: 'SUCCESS', response: 'Hi' } },
+  ]);
+  const conversation = makeConversation(runAgent, stateFile, { agents: ['agy'], agyBin: 'agy-test' });
+
+  await conversation.start('first', () => {});
+  await conversation.start('second', () => {});
+
+  assert.equal(conversation.chatId, 'agy-conv-9');
+  const [first, second] = calls;
+  assert.equal(first.bin, 'agy-test');
+  assert.ok(first.args.includes('--dangerously-skip-permissions'));
+  assert.ok(!first.args.includes('--model'));
+  assert.ok(!first.args.includes('--resume'));
+  assert.deepEqual(
+    second.args.slice(second.args.indexOf('--resume'), second.args.indexOf('--resume') + 2),
+    ['--resume', 'agy-conv-9'],
+  );
+
+  conversation.reset(new Date().toISOString(), {
+    agent: 'agy',
+    model: 'gemini-4-hydrogen',
+    thinking: 'high',
+  });
+  const restored = makeConversation(runAgent, stateFile, { agents: ['agy'], agyBin: 'agy-test' });
+  assert.equal(restored.agent, 'agy');
+  assert.equal(restored.model, 'gemini-4-hydrogen');
+  assert.equal(restored.thinking, 'high');
+
+  await restored.start('third', () => {});
+  const third = calls[2];
+  assert.equal(third.args[third.args.indexOf('--model') + 1], 'gemini-4-hydrogen');
+  assert.equal(third.args[third.args.indexOf('--effort') + 1], 'high');
+});
+
 test('kept log records the agent that ended, not the new chat', async () => {
   const { stateFile } = tempStateFile();
   const { runAgent } = scriptedRunner([init('cursor-chat'), reply('ok'), done('ok')]);

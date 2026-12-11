@@ -276,6 +276,7 @@ const el = {
   newChatThinkingField: document.getElementById('new-chat-thinking-field'),
   newChatThinkingLabel: document.getElementById('new-chat-thinking-label'),
   newChatThinkingInput: document.getElementById('new-chat-thinking-input'),
+  newChatThinkingOptions: document.getElementById('new-chat-thinking-options'),
   newChatExport: document.getElementById('new-chat-export'),
   newChatClear: document.getElementById('new-chat-clear'),
   newChatCancel: document.getElementById('new-chat-cancel'),
@@ -1872,23 +1873,13 @@ async function loadSession({ open } = {}) {
   return session;
 }
 
-function cliNoticeName(id) {
-  if (id === 'pi') {
-    return 'Pi';
-  }
-  if (id === 'cursor') {
-    return 'Cursor';
-  }
-  return 'Grok';
-}
-
 function showMissingCliNotice(session) {
   state.missingClis = Array.isArray(session.missingClis) ? session.missingClis : [];
   if (!session.canManage || state.missingClis.length === 0) {
     return;
   }
-  const name = state.missingClis.map(cliNoticeName).join(', ');
-  const text = () => msg('cliNotInstalled', { name });
+  const missing = state.missingClis;
+  const text = () => msg('cliNotInstalled', { name: missing.map(agentLabel).join(', ') });
   setStatus(text);
   setUpdateStatus(text);
 }
@@ -2180,6 +2171,7 @@ function captureAppElements() {
   el.newChatThinkingField = document.getElementById('new-chat-thinking-field');
   el.newChatThinkingLabel = document.getElementById('new-chat-thinking-label');
   el.newChatThinkingInput = document.getElementById('new-chat-thinking-input');
+  el.newChatThinkingOptions = document.getElementById('new-chat-thinking-options');
   el.newChatExport = document.getElementById('new-chat-export');
   el.newChatClear = document.getElementById('new-chat-clear');
   el.newChatCancel = document.getElementById('new-chat-cancel');
@@ -2625,6 +2617,7 @@ function showChat(session) {
   state.model = session.model ?? '';
   state.thinking = session.thinking ?? '';
   state.piDefaults = session.piDefaults && typeof session.piDefaults === 'object' ? session.piDefaults : { model: '', thinking: '' };
+  state.agyDefaults = session.agyDefaults && typeof session.agyDefaults === 'object' ? session.agyDefaults : { model: '', thinking: '' };
   state.agents = Array.isArray(session.agents) ? session.agents : [];
   state.busy = Boolean(session.busy);
   state.items = session.items ?? [];
@@ -3015,7 +3008,7 @@ async function newChat() {
   }
   try {
     const body =
-      state.draftAgent === 'pi'
+      usesFreeformModel(state.draftAgent)
         ? {
             agent: state.draftAgent,
             model: el.newChatModelInput.value.trim() || 'default',
@@ -3049,7 +3042,15 @@ async function newChat() {
 
 let settleNewChatChoice = null;
 
-const AGENT_LABELS = { cursor: 'agentCursor', grok: 'agentGrok', pi: 'agentPi' };
+const AGENT_LABELS = { cursor: 'agentCursor', grok: 'agentGrok', pi: 'agentPi', agy: 'agentAgy' };
+
+function agentLabel(agentId) {
+  return Object.hasOwn(AGENT_LABELS, agentId) ? msg(AGENT_LABELS[agentId]) : agentId;
+}
+
+function usesFreeformModel(agentId) {
+  return agentId === 'pi' || agentId === 'agy';
+}
 
 function agentCatalog() {
   return Array.isArray(state.agents) ? state.agents : [];
@@ -3081,9 +3082,9 @@ function prepareNewChatPickers() {
     'grok';
   const current = agentEntry(state.agent);
   state.draftAgent = agentCanStartNewChat(current) ? current.id : fallback;
-  if (state.draftAgent === 'pi') {
-    state.draftModel = state.agent === 'pi' && state.model ? state.model : defaultModelFor('pi');
-    state.draftThinking = state.agent === 'pi' ? (state.thinking ?? '') : '';
+  if (usesFreeformModel(state.draftAgent)) {
+    state.draftModel = state.agent === state.draftAgent && state.model ? state.model : defaultModelFor(state.draftAgent);
+    state.draftThinking = state.agent === state.draftAgent ? (state.thinking ?? '') : '';
   } else {
     const models = agentEntry(state.draftAgent)?.models ?? [];
     state.draftModel = models.some((entry) => entry.id === state.model) ? state.model : defaultModelFor(state.draftAgent);
@@ -3126,7 +3127,7 @@ function fillAgentPicker() {
     option.className = 'theme-option';
     option.role = 'radio';
     option.dataset.agent = entry.id;
-    option.textContent = msg(AGENT_LABELS[entry.id] ?? 'agentLabel');
+    option.textContent = agentLabel(entry.id);
     if (entry.newChat === false) {
       option.disabled = true;
       option.setAttribute('aria-disabled', 'true');
@@ -3140,7 +3141,7 @@ function fillAgentPicker() {
 
 function syncAgentPicker() {
   for (const option of el.newChatAgent.querySelectorAll('.theme-option')) {
-    option.textContent = msg(AGENT_LABELS[option.dataset.agent] ?? 'agentLabel');
+    option.textContent = agentLabel(option.dataset.agent);
     const on = !option.disabled && option.dataset.agent === state.draftAgent;
     option.setAttribute('aria-checked', on ? 'true' : 'false');
     option.tabIndex = on ? 0 : -1;
@@ -3148,15 +3149,22 @@ function syncAgentPicker() {
 }
 
 function fillModelPicker() {
-  const isPi = state.draftAgent === 'pi';
-  el.newChatModel.hidden = isPi;
-  el.newChatModelInput.hidden = !isPi;
-  el.newChatThinkingField.hidden = !isPi;
-  if (isPi) {
-    el.newChatModelInput.placeholder = state.piDefaults?.model || '';
-    el.newChatThinkingInput.placeholder = state.piDefaults?.thinking || '';
+  const freeform = usesFreeformModel(state.draftAgent);
+  el.newChatModel.hidden = freeform;
+  el.newChatModelInput.hidden = !freeform;
+  el.newChatThinkingField.hidden = !freeform;
+  if (freeform) {
+    const defaults = state.draftAgent === 'agy' ? state.agyDefaults : state.piDefaults;
+    el.newChatModelInput.placeholder = defaults?.model || '';
+    el.newChatThinkingInput.placeholder = defaults?.thinking || '';
     el.newChatModelInput.value = state.draftModel && state.draftModel !== 'default' ? state.draftModel : '';
     el.newChatThinkingInput.value = state.draftThinking || '';
+    el.newChatThinkingOptions.replaceChildren();
+    for (const level of agentEntry(state.draftAgent)?.thinkingLevels ?? []) {
+      const option = document.createElement('option');
+      option.value = level;
+      el.newChatThinkingOptions.append(option);
+    }
     return;
   }
   el.newChatModel.replaceChildren();

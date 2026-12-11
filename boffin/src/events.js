@@ -4,19 +4,28 @@ const MAX_SUMMARY_CHARS = 160;
 const MAX_DETAIL_CHARS = 300;
 const SUMMARY_KEYS = [
   'command',
+  'CommandLine',
   'path',
+  'Path',
+  'TargetFile',
+  'AbsolutePath',
   'target_directory',
   'targetDirectory',
+  'DirectoryPath',
+  'SearchPath',
   'pattern',
   'glob_pattern',
   'globPattern',
   'query',
+  'Query',
   'url',
+  'Url',
   'description',
   'name',
 ];
 const FAILURE_RESULT_KEY = /error|fail|reject|denied|cancel/i;
 const ANSI_PATTERN = /\x1b\[[0-9;]*[A-Za-z]/g;
+const AGY_INTERRUPTED_STATUSES = new Set(['canceled', 'cancelled', 'interrupted']);
 
 // Per-run bookkeeping for translating one `agent -p --output-format stream-json` run.
 export function createRunState() {
@@ -30,6 +39,9 @@ export function createRunState() {
 }
 
 export function eventToOps(event, state) {
+  if (typeof event?.type !== 'string' && typeof event?.event === 'string') {
+    return agyEventToOps(event, state);
+  }
   switch (event?.type) {
     case 'system':
       return onSystem(event, state);
@@ -250,6 +262,94 @@ function onPiAgentSettled(event, state) {
     return [];
   }
   return finishStep(state, reason);
+}
+
+function agyEventToOps(event, state) {
+  switch (event.event) {
+    case 'init':
+      return onAgyInit(event, state);
+    case 'step_update':
+      return onAgyStepUpdate(event, state);
+    case 'result':
+      return onAgyResult(event, state);
+    default:
+      return [];
+  }
+}
+
+function captureAgyConversationId(state, ...candidates) {
+  const id = firstString(...candidates);
+  if (id) {
+    state.chatId = id;
+  }
+}
+
+function onAgyInit(event, state) {
+  captureAgyConversationId(state, event.conversation_id, event.init?.conversation_id);
+  return [];
+}
+
+function onAgyStepUpdate(event, state) {
+  const update = event.step_update;
+  if (!update || typeof update !== 'object') {
+    return [];
+  }
+  captureAgyConversationId(state, update.conversation_id, event.conversation_id);
+  const stepType = normalizeReason(update.step_type);
+  const stepStatus = toolCallStatus(update.state);
+
+  if (stepType === 'agent_response') {
+    const ops = appendSegmentText(state, typeof update.text_delta === 'string' ? update.text_delta : '');
+    if (stepStatus !== 'running') {
+      state.segmentId = null;
+    }
+    const errorText = firstString(nestedErrorMessage(update.error));
+    if (errorText) {
+      state.agentError = errorText;
+    }
+    return ops;
+  }
+
+  if (stepType === 'tool') {
+    const info = update.tool_info && typeof update.tool_info === 'object' ? update.tool_info : {};
+    const rawName = firstString(update.tool_name, info.name);
+    const callId = update.step_index == null ? null : `agy:${update.step_index}`;
+    const hasError = Boolean(update.error || info.error) || info.is_error === true;
+    return upsertTool(state, {
+      callId,
+      name: rawName ? labelFor(rawName) : '',
+      summary: summarize(info.parameters),
+      status: stepStatus === 'done' && hasError ? 'error' : stepStatus,
+      images: [],
+    });
+  }
+
+  return [];
+}
+
+function onAgyResult(event, state) {
+  const result = event.result;
+  if (!result || typeof result !== 'object') {
+    return [];
+  }
+  captureAgyConversationId(state, result.conversation_id, event.conversation_id);
+  state.segmentId = null;
+  const status = normalizeReason(result.status);
+  const reason = normalizeReason(result.finished_reason);
+  const errorText = firstString(nestedErrorMessage(result.error));
+
+  const interruption = [status, reason].find((value) => AGY_INTERRUPTED_STATUSES.has(value));
+  if (interruption) {
+    const label = interruption === 'interrupted' ? 'interrupted' : 'cancelled';
+    state.agentError = errorText || `The agent stopped (${label}).`;
+    return [];
+  }
+  state.sawResult = true;
+  const failedStatus = status === 'success' ? '' : status;
+  if (failedStatus || reason === 'error' || errorText) {
+    return [notice('error', errorText || `The agent reported an error (${failedStatus || reason || 'unknown'}).`)];
+  }
+  return fallbackResultText(state, typeof result.response === 'string' ? result.response.trim() : '');
 }
 
 // With --stream-partial-output, assistant messages come in three shapes:
@@ -496,11 +596,15 @@ function onResult(event, state) {
   if (failed) {
     return [notice('error', text || `The agent reported an error (${event.subtype ?? 'unknown'}).`)];
   }
-  if (!state.sawText && text) {
-    state.sawText = true;
-    return [{ op: 'add', item: { id: randomUUID(), role: 'assistant', text } }];
+  return fallbackResultText(state, text);
+}
+
+function fallbackResultText(state, text) {
+  if (state.sawText || !text) {
+    return [];
   }
-  return [];
+  state.sawText = true;
+  return [{ op: 'add', item: { id: randomUUID(), role: 'assistant', text } }];
 }
 
 function notice(level, text) {

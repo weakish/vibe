@@ -14,6 +14,7 @@ export default {
     agentCursor: 'Cursor',
     agentGrok: 'Grok',
     agentPi: 'Pi',
+    agentAgy: 'Agy',
     modelLabel: 'موديل',
     thinkingLabel: 'تاهڤ برفيکير',
     unknownAgent: 'ايجن ايت ايندا تساديا.',

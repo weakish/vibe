@@ -14,6 +14,7 @@ export default {
     agentCursor: 'Cursor',
     agentGrok: 'Grok',
     agentPi: 'Pi',
+    agentAgy: 'Agy',
     modelLabel: 'மாதிரி',
     thinkingLabel: 'சிந்தனை நிலை',
     unknownAgent: 'அந்த முகவர் கிடைக்கவில்லை.',

@@ -244,6 +244,7 @@ test('rejects unknown agents and third-party models', () => {
   assert.throws(() => loadConfig(writeConfig({ agents: ['opencode'] }), {}), /"agents" must be/);
   assert.throws(() => loadConfig(writeConfig({ grok_model: 'mystery' }), {}), /first-party Grok model/);
   assert.throws(() => loadConfig(writeConfig({ pi_model: 'mystery' }), {}), /Pi provider\/model id/);
+  assert.throws(() => loadConfig(writeConfig({ agy_model: '-bad' }), {}), /Agy model name or ID/);
 });
 
 test('does not rewrite invalid agents in a legacy Cursor config', () => {
@@ -314,4 +315,29 @@ test('validates optional repo_url and repo_branch settings', () => {
     () => loadConfig(writeConfig({ repo_branch: '-bad' }), {}),
     /valid git branch name/,
   );
+});
+
+test('accepts agy agent, agy_model, and agy_bin and preserves agy during Cursor migration', () => {
+  const workdir = writeConfig({
+    agents: ['agy'],
+    agy_model: 'Gemini 4 Neon (Medium)',
+    agy_bin: process.execPath,
+  });
+  const config = loadConfig(workdir, { PATH: '' });
+  assert.deepEqual(config.agents, ['agy']);
+  assert.equal(config.agyModel, 'Gemini 4 Neon (Medium)');
+  assert.equal(config.agyBin, process.execPath);
+  assert.deepEqual(config.missingClis, []);
+
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'boffin-home-'));
+  const migratedDir = writeConfig({
+    model: 'composer-2.5',
+    agents: ['cursor', 'agy', 'agy'],
+    agy_bin: process.execPath,
+  });
+  const migrated = loadConfig(migratedDir, { PATH: '' }, { homedir: () => home });
+  assert.deepEqual(migrated.agents, ['grok', 'agy', 'cursor']);
+  assert.deepEqual(migrated.missingClis, ['grok', 'cursor']);
+  const saved = JSON.parse(fs.readFileSync(migrated.configFile, 'utf8'));
+  assert.deepEqual(saved.agents, ['grok', 'agy', 'cursor']);
 });

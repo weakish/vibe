@@ -366,6 +366,7 @@ test('offers Pi and accepts its model when starting a new chat', async (t) => {
   const pi = session.agents[1];
   assert.equal(pi.defaultModel, 'default');
   assert.ok(pi.models.some((entry) => entry.id === 'default'));
+  assert.deepEqual(pi.thinkingLevels, ['off', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max']);
 
   const ok = await api(app.baseUrl, '/api/new', {
     method: 'POST',
@@ -410,6 +411,55 @@ test('offers Pi and accepts its model when starting a new chat', async (t) => {
   });
   assert.equal(badThinking.status, 400);
   assert.equal((await badThinking.json()).error, 'That thinking effort is not available.');
+});
+
+test('offers Agy and accepts its model and effort when starting a new chat', async (t) => {
+  const app = await startServer({
+    conversation: { agents: ['grok', 'agy'], agyBin: FAKE_AGENT },
+  });
+  t.after(() => app.close());
+
+  const session = await (await api(app.baseUrl, '/api/session')).json();
+  assert.deepEqual(
+    session.agents.map((entry) => entry.id),
+    ['grok', 'agy'],
+  );
+  const agy = session.agents[1];
+  assert.equal(agy.defaultModel, 'default');
+  assert.ok(agy.models.some((entry) => entry.id === 'default'));
+  assert.deepEqual(agy.thinkingLevels, ['none', 'low', 'medium', 'high', 'xhigh', 'max']);
+
+  const ok = await api(app.baseUrl, '/api/new', {
+    method: 'POST',
+    body: { agent: 'agy', model: 'Gemini 4 Neon (High)', thinking: 'HIGH' },
+  });
+  assert.equal(ok.status, 200);
+  assert.equal(app.conversation.agent, 'agy');
+  assert.equal(app.conversation.model, 'Gemini 4 Neon (High)');
+  assert.equal(app.conversation.thinking, 'high');
+
+  const updatedSession = await (await api(app.baseUrl, '/api/session')).json();
+  assert.equal(updatedSession.model, 'Gemini 4 Neon (High)');
+  assert.equal(updatedSession.thinking, 'high');
+  assert.equal(typeof updatedSession.agyDefaults?.model, 'string');
+  assert.equal(typeof updatedSession.agyDefaults?.thinking, 'string');
+
+  const usage = await (await api(app.baseUrl, '/api/usage')).json();
+  assert.deepEqual(usage, { grok: null });
+
+  const badModel = await api(app.baseUrl, '/api/new', {
+    method: 'POST',
+    body: { agent: 'agy', model: '-bad' },
+  });
+  assert.equal(badModel.status, 400);
+  assert.equal((await badModel.json()).error, 'That model is not available.');
+
+  const badEffort = await api(app.baseUrl, '/api/new', {
+    method: 'POST',
+    body: { agent: 'agy', model: 'default', thinking: 'minimal' },
+  });
+  assert.equal(badEffort.status, 400);
+  assert.equal((await badEffort.json()).error, 'That thinking effort is not available.');
 });
 
 test('returns 500 when a new chat cannot be saved', async (t) => {

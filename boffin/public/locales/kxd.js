@@ -14,6 +14,7 @@ export default {
     agentCursor: 'Cursor',
     agentGrok: 'Grok',
     agentPi: 'Pi',
+    agentAgy: 'Agy',
     modelLabel: 'Model',
     thinkingLabel: 'Tahap bapikir',
     unknownAgent: 'Ejan itu inda tasadia.',

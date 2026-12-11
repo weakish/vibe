@@ -3,8 +3,11 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {
+  AGY,
   CURSOR,
   DEFAULT_AGENT_BIN,
+  DEFAULT_AGY_BIN,
+  DEFAULT_AGY_MODEL,
   DEFAULT_CURSOR_MODEL,
   DEFAULT_GROK_BIN,
   DEFAULT_GROK_MODEL,
@@ -23,10 +26,12 @@ const KNOWN_KEYS = new Set([
   'model',
   'grok_model',
   'pi_model',
+  'agy_model',
   'agents',
   'agent_bin',
   'grok_bin',
   'pi_bin',
+  'agy_bin',
   'force',
   'username',
   'password',
@@ -157,6 +162,7 @@ function materialize(raw, workdir, env) {
   const cursorModel = optionalString(raw, 'model', DEFAULT_CURSOR_MODEL);
   const grokModel = optionalString(raw, 'grok_model', DEFAULT_GROK_MODEL);
   const piModel = optionalString(raw, 'pi_model', DEFAULT_PI_MODEL);
+  const agyModel = optionalString(raw, 'agy_model', DEFAULT_AGY_MODEL);
   if (!findModel(CURSOR, cursorModel)) {
     throw new ConfigError(`"${cursorModel}" is not a Cursor model.`);
   }
@@ -165,6 +171,9 @@ function materialize(raw, workdir, env) {
   }
   if (!findModel(PI, piModel)) {
     throw new ConfigError(`"${piModel}" is not "default" or a Pi provider/model id.`);
+  }
+  if (!findModel(AGY, agyModel)) {
+    throw new ConfigError('"agy_model" must be "default" or an Agy model name or ID.');
   }
   const repoUrl = raw.repo_url === undefined ? null : requiredString(raw, 'repo_url');
   if (repoUrl !== null && !isPublicHttpsRepoUrl(repoUrl)) {
@@ -182,10 +191,12 @@ function materialize(raw, workdir, env) {
     cursorModel,
     grokModel,
     piModel,
+    agyModel,
     agents: readAgents(raw),
     agentBin: optionalString(raw, 'agent_bin', DEFAULT_AGENT_BIN),
     grokBin: optionalString(raw, 'grok_bin', DEFAULT_GROK_BIN),
     piBin: optionalString(raw, 'pi_bin', DEFAULT_PI_BIN),
+    agyBin: optionalString(raw, 'agy_bin', DEFAULT_AGY_BIN),
     bunBin: optionalString(raw, 'bun_bin', DEFAULT_BUN_BIN),
     repoUrl,
     repoBranch,
@@ -224,11 +235,11 @@ function keepCursorBesideGrok(raw, env, homedir) {
   if (!hadModel && !hadAgentBin && !hadCursor) {
     return null;
   }
-  if (raw.agents !== undefined && !parseAgents(raw.agents)) {
+  const source = parseAgents(raw.agents);
+  if (!source) {
     return null;
   }
-  const source = raw.agents ?? [];
-  const next = { ...raw, agents: [GROK, ...(source.includes(PI) ? [PI] : []), CURSOR] };
+  const next = { ...raw, agents: [GROK, ...source.filter((id) => id !== GROK && id !== CURSOR), CURSOR] };
   pointGrokBinAtUserInstall(next, env, homedir);
   return JSON.stringify(next) === JSON.stringify(raw) ? null : next;
 }
@@ -255,6 +266,9 @@ function missingEnabledClis(config, env) {
   }
   if (config.agents.includes(PI) && !commandAvailable(config.piBin, env)) {
     missing.push(PI);
+  }
+  if (config.agents.includes(AGY) && !commandAvailable(config.agyBin, env)) {
+    missing.push(AGY);
   }
   if (config.agents.includes(CURSOR) && !commandAvailable(config.agentBin, env)) {
     missing.push(CURSOR);
@@ -338,7 +352,7 @@ function readAgents(raw) {
   }
   const ids = parseAgents(raw.agents);
   if (!ids) {
-    throw new ConfigError('"agents" must be a non-empty array of "grok", "pi", and/or "cursor".');
+    throw new ConfigError('"agents" must be a non-empty array of "grok", "pi", "agy", and/or "cursor".');
   }
   return ids;
 }

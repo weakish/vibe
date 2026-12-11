@@ -14,6 +14,7 @@ export default {
     agentCursor: 'Cursor',
     agentGrok: 'Grok',
     agentPi: 'Pi',
+    agentAgy: 'Agy',
     modelLabel: 'モデル',
     thinkingLabel: '思考レベル',
     unknownAgent: 'そのエージェントは使えません。',

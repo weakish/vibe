@@ -4,26 +4,31 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {
+  DEFAULT_AGY_MODEL,
   DEFAULT_GROK_MODEL,
   DEFAULT_PI_MODEL,
+  buildAgyArgs,
   buildCursorArgs,
   buildGrokArgs,
   buildPiArgs,
   catalogFor,
   findModel,
+  normalizeAgyEffort,
   normalizePiThinking,
   parseAgents,
+  readAgyDefaults,
   readPiDefaults,
   resolveBackends,
   spawnPlan,
 } from '../src/backends.js';
 
-test('parses grok, pi, cursor, or a mix and ignores duplicates', () => {
+test('parses enabled agents and ignores duplicates', () => {
   assert.deepEqual(parseAgents(undefined), ['grok']);
   assert.deepEqual(parseAgents(['grok']), ['grok']);
   assert.deepEqual(parseAgents(['pi']), ['pi']);
+  assert.deepEqual(parseAgents(['agy']), ['agy']);
   assert.deepEqual(parseAgents(['cursor']), ['cursor']);
-  assert.deepEqual(parseAgents(['grok', 'pi', 'grok']), ['grok', 'pi']);
+  assert.deepEqual(parseAgents(['grok', 'pi', 'agy', 'grok']), ['grok', 'pi', 'agy']);
   assert.deepEqual(parseAgents(['cursor', 'grok', 'cursor']), ['cursor', 'grok']);
   assert.equal(parseAgents([]), null);
   assert.equal(parseAgents(['both']), null);
@@ -313,6 +318,97 @@ test('joins a slashed Pi model id and prefers that model\'s thinking level', (t)
   fs.mkdirSync(path.join(agentDir, 'settings.json'));
   assert.throws(
     () => readPiDefaults(workdir, { PI_CODING_AGENT_DIR: agentDir }),
+    (error) => error.code === 'EISDIR',
+  );
+});
+
+test('accepts Agy model names and ids and adds the configured default to the catalog', () => {
+  const model = 'gemini-4-neon-medium';
+  const backends = resolveBackends({ agents: ['agy'], agyModel: model });
+  assert.equal(findModel('agy', DEFAULT_AGY_MODEL).cli, null);
+  assert.equal(findModel('agy', model).cli, model);
+  assert.equal(findModel('agy', 'claude-opus-5-5-high').cli, 'claude-opus-5-5-high');
+  assert.equal(findModel('agy', 'provider/custom:v1').cli, 'provider/custom:v1');
+  assert.equal(findModel('agy', 'Gemini 4 Hydrogen (High)').cli, 'Gemini 4 Hydrogen (High)');
+  assert.equal(findModel('agy', '-bad-flag'), null);
+  assert.equal(findModel('agy', 'model\n'), null);
+  assert.equal(findModel('agy', 'model\0name'), null);
+  const [entry] = catalogFor(backends);
+  assert.equal(entry.defaultModel, model);
+  assert.ok(entry.models.some((candidate) => candidate.id === model));
+});
+
+test('builds Agy stream-json arguments with effort, permissions bypass, and resume', () => {
+  assert.deepEqual(
+    buildAgyArgs({
+      spec: { cli: 'gemini-4-hydrogen' },
+      thinking: 'high',
+      force: true,
+      resumeId: 'conv-42',
+      prompt: '-n hi',
+    }),
+    [
+      '--output-format',
+      'stream-json',
+      '--model',
+      'gemini-4-hydrogen',
+      '--effort',
+      'high',
+      '--dangerously-skip-permissions',
+      '--resume',
+      'conv-42',
+      '--print=-n hi',
+    ],
+  );
+
+  const defaultPlan = spawnPlan({
+    agent: 'agy',
+    model: DEFAULT_AGY_MODEL,
+    force: false,
+    resumeId: null,
+    prompt: 'hello',
+    imagePaths: ['/tmp/a.png'],
+    cwd: '/tmp',
+  });
+  assert.equal(defaultPlan.binKey, 'agy');
+  assert.deepEqual(defaultPlan.args, ['--output-format', 'stream-json', '--print=hello']);
+});
+
+test('normalizes Agy effort levels', () => {
+  assert.equal(normalizeAgyEffort(undefined), null);
+  assert.equal(normalizeAgyEffort(null), null);
+  assert.equal(normalizeAgyEffort('  '), null);
+  assert.equal(normalizeAgyEffort(' NONE '), 'none');
+  assert.equal(normalizeAgyEffort('XHigh'), 'xhigh');
+  assert.equal(normalizeAgyEffort('off'), undefined);
+  assert.equal(normalizeAgyEffort('minimal'), undefined);
+  assert.equal(normalizeAgyEffort('extreme'), undefined);
+});
+
+test('reads Agy default model and effort from settings.json', (t) => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'boffin-agy-defaults-'));
+  t.after(() => fs.rmSync(home, { recursive: true, force: true }));
+  const settingsFile = path.join(home, '.gemini', 'antigravity-cli', 'settings.json');
+
+  assert.deepEqual(readAgyDefaults({ homedir: () => home }), { model: '', thinking: '' });
+
+  fs.mkdirSync(path.dirname(settingsFile), { recursive: true });
+  fs.writeFileSync(settingsFile, JSON.stringify({ model: 'Gemini 4 Neon (Medium)' }));
+  assert.deepEqual(readAgyDefaults({ homedir: () => home }), {
+    model: 'Gemini 4 Neon (Medium)',
+    thinking: 'medium',
+  });
+
+  fs.writeFileSync(settingsFile, JSON.stringify({ model: 'Orchestrator (Neon)' }));
+  assert.deepEqual(readAgyDefaults({ homedir: () => home }), { model: 'Orchestrator (Neon)', thinking: '' });
+
+  fs.writeFileSync(settingsFile, '{');
+  assert.deepEqual(readAgyDefaults({ homedir: () => home }), { model: '', thinking: '' });
+
+  fs.rmSync(settingsFile);
+  fs.mkdirSync(settingsFile);
+  assert.throws(
+    () => readAgyDefaults({ homedir: () => home }),
     (error) => error.code === 'EISDIR',
   );
 });

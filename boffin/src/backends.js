@@ -5,12 +5,17 @@ import path from 'node:path';
 export const CURSOR = 'cursor';
 export const GROK = 'grok';
 export const PI = 'pi';
+export const AGY = 'agy';
 export const DEFAULT_CURSOR_MODEL = 'composer-2.5';
 export const DEFAULT_GROK_MODEL = 'grok-4.7/high';
 export const DEFAULT_PI_MODEL = 'default';
+export const DEFAULT_AGY_MODEL = 'default';
 export const DEFAULT_AGENT_BIN = 'agent';
 export const DEFAULT_GROK_BIN = 'grok';
 export const DEFAULT_PI_BIN = 'pi';
+export const DEFAULT_AGY_BIN = 'agy';
+export const PI_THINKING_LEVELS = ['off', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max'];
+export const AGY_EFFORT_LEVELS = ['none', 'low', 'medium', 'high', 'xhigh', 'max'];
 
 const CURSOR_MODELS = [{ id: DEFAULT_CURSOR_MODEL, label: 'Composer 2.5', cli: DEFAULT_CURSOR_MODEL }];
 
@@ -26,19 +31,26 @@ const GROK_MODELS = [
 // `default` runs Pi without --model, so Pi uses its own configured default model.
 const PI_MODELS = [{ id: DEFAULT_PI_MODEL, label: 'Pi default', cli: null }];
 
+// `default` runs Agy without --model, so Agy uses its own configured default model.
+const AGY_MODELS = [{ id: DEFAULT_AGY_MODEL, label: 'Agy default', cli: null }];
+
 const CATALOG = {
   [CURSOR]: { id: CURSOR, models: CURSOR_MODELS, defaultModel: DEFAULT_CURSOR_MODEL },
   [GROK]: { id: GROK, models: GROK_MODELS, defaultModel: DEFAULT_GROK_MODEL },
-  [PI]: { id: PI, models: PI_MODELS, defaultModel: DEFAULT_PI_MODEL },
+  [PI]: { id: PI, models: PI_MODELS, defaultModel: DEFAULT_PI_MODEL, thinkingLevels: PI_THINKING_LEVELS },
+  [AGY]: { id: AGY, models: AGY_MODELS, defaultModel: DEFAULT_AGY_MODEL, thinkingLevels: AGY_EFFORT_LEVELS },
 };
 
 // Pi runs models from any provider it is logged in to. Ids are provider/model and
 // may carry a thinking suffix (openai/gpt-5.6:high) or punctuation such as the
 // colon in Amazon Bedrock's amazon.nova-lite-v1:0.
 const PI_MODEL_ID = /^[A-Za-z0-9][A-Za-z0-9_.-]*\/[^\s]+$/;
-export const PI_THINKING_LEVELS = ['off', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max'];
 
-export function normalizePiThinking(value) {
+function isAgyModelName(model) {
+  return model !== '' && model === model.trim() && !model.startsWith('-') && !/[\p{Cc}\p{Zl}\p{Zp}]/u.test(model);
+}
+
+function normalizeLevel(value, levels) {
   if (value === undefined || value === null) {
     return null;
   }
@@ -49,12 +61,25 @@ export function normalizePiThinking(value) {
   if (!normalized) {
     return null;
   }
-  return PI_THINKING_LEVELS.includes(normalized) ? normalized : undefined;
+  return levels.includes(normalized) ? normalized : undefined;
 }
 
-// Missing and invalid JSON match Pi, which skips that file. Other read errors
-// propagate so a placeholder cannot hide an unreadable settings path.
-function readPiSettingsFile(file) {
+export function normalizePiThinking(value) {
+  return normalizeThinking(PI, value);
+}
+
+export function normalizeAgyEffort(value) {
+  return normalizeThinking(AGY, value);
+}
+
+export function normalizeThinking(agent, value) {
+  const levels = CATALOG[agent]?.thinkingLevels;
+  return levels ? normalizeLevel(value, levels) : null;
+}
+
+// Missing and invalid JSON match CLI behavior, which skips that file. Other read
+// errors propagate so a placeholder cannot hide an unreadable settings path.
+function readSettingsFile(file) {
   let text;
   try {
     text = fs.readFileSync(file, 'utf8');
@@ -81,7 +106,7 @@ function readPiSettingsFile(file) {
   }
 }
 
-function takePiSettingsString(parsed, key) {
+function takeSettingsString(parsed, key) {
   if (!Object.hasOwn(parsed, key)) {
     return undefined;
   }
@@ -119,15 +144,15 @@ export function readPiDefaults(workdir, env = process.env) {
   let thinking = '';
   const modelThinkingLevels = {};
   for (const file of files) {
-    const parsed = readPiSettingsFile(file);
+    const parsed = readSettingsFile(file);
     if (!parsed) {
       continue;
     }
-    const nextProvider = takePiSettingsString(parsed, 'defaultProvider');
+    const nextProvider = takeSettingsString(parsed, 'defaultProvider');
     if (nextProvider !== undefined) {
       provider = nextProvider;
     }
-    const nextModel = takePiSettingsString(parsed, 'defaultModel');
+    const nextModel = takeSettingsString(parsed, 'defaultModel');
     if (nextModel !== undefined) {
       model = nextModel;
     }
@@ -143,6 +168,18 @@ export function readPiDefaults(workdir, env = process.env) {
   return { model: fullModel, thinking: modelLevel || thinking };
 }
 
+export function readAgyDefaults({ homedir = os.homedir } = {}) {
+  const file = path.join(homedir(), '.gemini', 'antigravity-cli', 'settings.json');
+  const parsed = readSettingsFile(file);
+  if (!parsed) {
+    return { model: '', thinking: '' };
+  }
+  const model = takeSettingsString(parsed, 'model') ?? '';
+  // Agy saves the effort in the selected model name, for example "Gemini 4 Neon (Medium)".
+  const effort = model.match(/ \((\w+)\)$/)?.[1];
+  return { model, thinking: normalizeAgyEffort(effort) ?? '' };
+}
+
 export function parseAgents(value) {
   if (value === undefined) {
     return [GROK];
@@ -152,7 +189,7 @@ export function parseAgents(value) {
   }
   const ids = [];
   for (const entry of value) {
-    if (entry !== CURSOR && entry !== GROK && entry !== PI) {
+    if (entry !== CURSOR && entry !== GROK && entry !== PI && entry !== AGY) {
       return null;
     }
     if (!ids.includes(entry)) {
@@ -167,9 +204,11 @@ export function resolveBackends({
   cursorModel = DEFAULT_CURSOR_MODEL,
   grokModel = DEFAULT_GROK_MODEL,
   piModel = DEFAULT_PI_MODEL,
+  agyModel = DEFAULT_AGY_MODEL,
   agentBin = DEFAULT_AGENT_BIN,
   grokBin = DEFAULT_GROK_BIN,
   piBin = DEFAULT_PI_BIN,
+  agyBin = DEFAULT_AGY_BIN,
   force = true,
 } = {}) {
   const ids = parseAgents(agents) ?? [GROK];
@@ -177,6 +216,7 @@ export function resolveBackends({
     [CURSOR]: cursorModel,
     [GROK]: grokModel,
     [PI]: piModel,
+    [AGY]: agyModel,
   };
   for (const id of ids) {
     if (!findModel(id, defaults[id])) {
@@ -186,17 +226,20 @@ export function resolveBackends({
   return {
     ids,
     force,
-    bins: { [CURSOR]: agentBin, [GROK]: grokBin, [PI]: piBin },
+    bins: { [CURSOR]: agentBin, [GROK]: grokBin, [PI]: piBin, [AGY]: agyBin },
     defaults,
   };
 }
 
 export function findModel(agent, modelId) {
   const found = CATALOG[agent]?.models.find((entry) => entry.id === modelId) ?? null;
-  if (found || agent !== PI || typeof modelId !== 'string' || !PI_MODEL_ID.test(modelId)) {
+  if (found || typeof modelId !== 'string') {
     return found;
   }
-  return { id: modelId, label: modelId, cli: modelId };
+  const freeform =
+    (agent === PI && PI_MODEL_ID.test(modelId)) ||
+    (agent === AGY && isAgyModelName(modelId));
+  return freeform ? { id: modelId, label: modelId, cli: modelId } : null;
 }
 
 export function defaultModelId(agent, backends) {
@@ -205,12 +248,19 @@ export function defaultModelId(agent, backends) {
 
 export function catalogFor(backends) {
   return backends.ids.map((id) => {
-    const models = CATALOG[id].models.map((entry) => ({ id: entry.id, label: entry.label }));
+    const { models: entries, thinkingLevels } = CATALOG[id];
+    const models = entries.map((entry) => ({ id: entry.id, label: entry.label }));
     const defaultModel = backends.defaults[id];
     if (defaultModel && !models.some((entry) => entry.id === defaultModel)) {
       models.push({ id: defaultModel, label: defaultModel });
     }
-    return { id, defaultModel, models, newChat: id !== CURSOR };
+    return {
+      id,
+      defaultModel,
+      models,
+      newChat: id !== CURSOR,
+      ...(thinkingLevels && { thinkingLevels: [...thinkingLevels] }),
+    };
   });
 }
 
@@ -227,6 +277,9 @@ export function spawnPlan({ agent, model, thinking = null, force, resumeId, prom
   }
   if (agent === PI) {
     return { binKey: PI, args: buildPiArgs({ spec, thinking, resumeId, prompt, imagePaths }) };
+  }
+  if (agent === AGY) {
+    return { binKey: AGY, args: buildAgyArgs({ spec, thinking, force, resumeId, prompt }) };
   }
   throw new Error(`Unknown agent ${agent}.`);
 }
@@ -295,5 +348,24 @@ export function buildPiArgs({ spec, thinking = null, resumeId, prompt, imagePath
   // After `--`, an argument that starts with @ is a file to attach, so every
   // image becomes one and a message starting with @ gets a leading space.
   args.push('--', ...imagePaths.map((imagePath) => `@${imagePath}`), prompt.startsWith('@') ? ` ${prompt}` : prompt);
+  return args;
+}
+
+export function buildAgyArgs({ spec, thinking = null, force, resumeId, prompt }) {
+  const args = ['--output-format', 'stream-json'];
+  if (spec.cli) {
+    args.push('--model', spec.cli);
+  }
+  if (thinking) {
+    args.push('--effort', thinking);
+  }
+  if (force) {
+    args.push('--dangerously-skip-permissions');
+  }
+  if (resumeId) {
+    args.push('--resume', resumeId);
+  }
+  // `--print=<prompt>` keeps a message that starts with a dash from being parsed as a flag.
+  args.push(`--print=${prompt}`);
   return args;
 }

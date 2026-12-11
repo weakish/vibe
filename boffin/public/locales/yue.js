@@ -14,6 +14,7 @@ export default {
     agentCursor: 'Cursor',
     agentGrok: 'Grok',
     agentPi: 'Pi',
+    agentAgy: 'Agy',
     modelLabel: '模型',
     thinkingLabel: '思考程度',
     unknownAgent: '呢個助理用唔到。',

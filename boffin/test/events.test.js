@@ -474,3 +474,135 @@ test('does not close a Pi run on agent_end, and keeps an abort message', () => {
     ['Interrupted by extension.'],
   );
 });
+
+test('maps Agy stream-json init, text deltas, tool calls, and result', () => {
+  const { items, state } = replay([
+    { event: 'init', conversation_id: 'agy-conv-1', init: { model: 'gemini-4-neon-medium' } },
+    { event: 'step_update', step_update: { conversation_id: 'agy-conv-1', step_index: 0, state: 'DONE', step_type: 'user_input' } },
+    {
+      event: 'step_update',
+      step_update: {
+        conversation_id: 'agy-conv-1',
+        step_index: 1,
+        state: 'ACTIVE',
+        step_type: 'tool',
+        tool_name: 'run_command',
+        tool_info: { name: 'run_command', parameters: { CommandLine: 'echo hi' } },
+      },
+    },
+    {
+      event: 'step_update',
+      step_update: {
+        conversation_id: 'agy-conv-1',
+        step_index: 1,
+        state: 'DONE',
+        step_type: 'tool',
+        tool_name: 'run_command',
+        tool_info: { name: 'run_command', parameters: { CommandLine: 'echo hi' }, output: 'hi\n' },
+      },
+    },
+    {
+      event: 'step_update',
+      step_update: {
+        conversation_id: 'agy-conv-1',
+        step_index: 2,
+        state: 'ACTIVE',
+        step_type: 'agent_response',
+        text_delta: 'Hel',
+      },
+    },
+    {
+      event: 'step_update',
+      step_update: {
+        conversation_id: 'agy-conv-1',
+        step_index: 2,
+        state: 'DONE',
+        step_type: 'agent_response',
+        text_delta: 'lo',
+      },
+    },
+    {
+      event: 'result',
+      result: { conversation_id: 'agy-conv-1', status: 'SUCCESS', response: 'Hello' },
+    },
+  ]);
+
+  assert.equal(state.chatId, 'agy-conv-1');
+  assert.equal(state.sawResult, true);
+  assert.deepEqual(
+    items.map((item) => (item.role === 'tool' ? [item.role, item.name, item.summary, item.status] : [item.role, item.text])),
+    [
+      ['tool', 'Run command', 'echo hi', 'done'],
+      ['assistant', 'Hello'],
+    ],
+  );
+});
+
+test('handles Agy fallback result text, errors, tool errors, and cancellation', () => {
+  const fallback = replay([
+    { event: 'init', conversation_id: 'agy-2' },
+    { event: 'result', result: { conversation_id: 'agy-2', status: 'SUCCESS', response: 'Final only' } },
+  ]);
+  assert.deepEqual(
+    fallback.items.map((item) => [item.role, item.text]),
+    [['assistant', 'Final only']],
+  );
+
+  const errored = replay([
+    {
+      event: 'result',
+      result: { conversation_id: '', status: 'ERROR', error: 'invalid model selection', finished_reason: 'error' },
+    },
+  ]);
+  assert.equal(errored.state.sawResult, true);
+  assert.deepEqual(
+    errored.items.map((item) => [item.role, item.level, item.text]),
+    [['notice', 'error', 'invalid model selection']],
+  );
+
+  const toolError = replay([
+    {
+      event: 'step_update',
+      step_update: {
+        step_index: 3,
+        state: 'DONE',
+        step_type: 'tool',
+        tool_name: 'view_file',
+        tool_info: {
+          name: 'view_file',
+          parameters: { AbsolutePath: '/missing' },
+          error: { type: 'NOT_FOUND', message: 'not found' },
+        },
+      },
+    },
+  ]);
+  assert.equal(toolError.items[0].name, 'View file');
+  assert.equal(toolError.items[0].summary, '/missing');
+  assert.equal(toolError.items[0].status, 'error');
+
+  const cancelled = createRunState();
+  eventToOps({ event: 'result', result: { status: 'CANCELLED' } }, cancelled);
+  assert.equal(cancelled.sawResult, false);
+  assert.deepEqual(
+    finishOps({ error: null, code: null, signal: 'SIGTERM', stderr: '' }, cancelled, { cancelled: true }).map(
+      (op) => op.item.text,
+    ),
+    ['Stopped.'],
+  );
+});
+
+test('reports incomplete Agy results and prefers a user stop on interruption', () => {
+  for (const status of ['INVALID', 'WAITING', 'RUNNING']) {
+    const { items, state } = replay([{ event: 'result', result: { status, response: 'Partial' } }]);
+    assert.deepEqual(
+      items.map((item) => [item.role, item.level, item.text]),
+      [['notice', 'error', `The agent reported an error (${status.toLowerCase()}).`]],
+    );
+    assert.deepEqual(finishOps({ code: 1, signal: null, stderr: '' }, state), []);
+  }
+
+  const { state } = replay([{ event: 'result', result: { status: 'INTERRUPTED' } }]);
+  const outcome = { code: 1, signal: null, stderr: '' };
+  assert.equal(finishOps(outcome, state)[0].item.text, 'The agent stopped (interrupted).');
+  assert.equal(finishOps(outcome, state, { cancelled: true })[0].item.text, 'Stopped.');
+});

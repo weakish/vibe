@@ -14,6 +14,7 @@ export default {
     agentCursor: 'Cursor',
     agentGrok: 'Grok',
     agentPi: 'Pi',
+    agentAgy: 'Agy',
     modelLabel: 'Bô͘-hêng',
     thinkingLabel: 'Su-khó thêng-tō͘',
     unknownAgent: 'Hit ê tāi-lí bô thang iōng.',
