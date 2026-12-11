@@ -1,3 +1,6 @@
 title = "Journay"
 disableKinds = ["taxonomy", "term", "sitemap", "robotsTXT", "404", "RSS"]
 disableHugoGeneratorInject = true
+
+[markup.goldmark.renderHooks.link]
+useEmbedded = "never"

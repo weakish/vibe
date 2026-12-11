@@ -1,4 +1,7 @@
-# Chiang Mai Design Week 2026 programme
++++
+title = "Chiang Mai Design Week 2026 programme"
+byline = "Journay"
++++
 
 **5–13 December 2026 · Chiang Mai, Thailand**
 
