@@ -1,0 +1,153 @@
+@stela/1 $dom:spec@1
+% ==============================================================================
+% STELA v1 BOOTSTRAP HEADER (plain-text preamble; parsers ignore % lines)
+% ==============================================================================
+% STELA (Structured Terse Epistemic Language for Archives) is a discrete,
+% model-agnostic, agent-native language for long-term archives (docs, history,
+% forums, knowledge bases).
+%
+% Lexical rules:
+% - UTF-8 without BOM; LF (\n) line endings.
+% - Lines whose first non-space/tab char is '%' are comments (ignored).
+% - Blank lines are ignored; trim leading/trailing space/tab per line; collapse
+%   runs of space/tab outside JSON strings to a single space (0x20).
+% - Strings: RFC 8259 JSON strings (Unicode scalar values only).
+% - Numbers: RFC 8259 JSON numbers; optional unit suffix [A-Za-z%/]+ (e.g. 840ms).
+%
+% Quick primer:
+% - Header:     @stela/<ver> [$dom:<name>@<ver> ...]
+% - Directives: $def <id>=<path|uri> | $use #<h>=<uri> | $tbl <id>(<col>, ...)
+% - Context:    $ctx [qualifiers...] sets default qualifiers; bare $ctx clears
+% - Statement:  #<handle> <sigil> <body...> [qualifiers...] [; <clause> ...]
+% - Sigils:     ! Assert | ? Query | > Propose | + Corroborate | - Refute | ~ Delta
+% - Qualifiers: @<scheme>:<id> provenance | *<0..1> confidence | ^<iso-time> validity | :<tag>
+% - Tables:     <tbl>[v1, v2 | v3, v4] expands to [{c1:v1, c2:v2}, {c1:v3, c2:v4}]
+%
+% Formal Grammar (RFC 5234 / RFC 7405 ABNF, case-sensitive literals, importing
+% JSON string and number from RFC 8259 §§6-7; applied after lexical stripping):
+%
+%   document      = header LF *( directive LF ) *( item LF )
+%   header        = %s"@stela/" version *( SP import )
+%   version       = 1*DIGIT
+%   import        = %s"$dom:" dom-name "@" version
+%   dom-name      = ident
+%
+%   directive     = alias-dir / ext-ref-dir / table-dir
+%   alias-dir     = %s"$def" SP ident "=" target
+%   ext-ref-dir   = %s"$use" SP handle "=" uri
+%   table-dir     = %s"$tbl" SP ident "(" ident *( "," [ SP ] ident ) ")"
+%
+%   item          = ctx-dir / statement
+%   ctx-dir       = %s"$ctx" *( SP qualifier )
+%
+%   statement     = handle SP clause *( ";" SP clause )
+%   handle        = "#" ( 1*DIGIT / short-hash / ident )
+%   short-hash    = 4*16lhex
+%   lhex          = DIGIT / %x61-66
+%
+%   clause        = ( simple / evidence / delta ) *( SP qualifier )
+%   simple        = ( "!" / "?" / ">" ) SP expr
+%   evidence      = ( "+" / "-" ) SP ref *( SP expr )
+%   delta         = "~" SP ref 1*( SP assignment )
+%
+%   expr          = assignment / transition / value
+%   assignment    = path "=" value
+%   transition    = path "->" value
+%   call          = path "(" [ expr *( "," [ SP ] expr ) ] ")"
+%
+%   path          = ( ref / ident ) *( "." ident )
+%   ref           = handle / ( "~" short-hash )
+%
+%   qualifier     = provenance / confidence / validity / tag
+%   provenance    = "@" ident ":" 1*VCHAR
+%   confidence    = "*" conf-num ; decimal in [0.0, 1.0]
+%   conf-num      = ( "0" [ "." 1*DIGIT ] ) / ( "1" [ "." 1*"0" ] )
+%   validity      = "^" iso-time [ ".." [ iso-time ] ]
+%   iso-time      = 4DIGIT "-" 2DIGIT "-" 2DIGIT
+%                   [ %s"T" 2DIGIT ":" 2DIGIT [ ":" 2DIGIT ] ( %s"Z" / time-off ) ]
+%   time-off      = ( "+" / "-" ) 2DIGIT ":" 2DIGIT
+%   tag           = ":" ident
+%
+%   value         = string / quantity / number / bool / null / list / map / table / call / path
+%   quantity      = number unit
+%   unit          = 1*( ALPHA / "%" / "/" )
+%   list          = "[" [ value *( "," [ SP ] value ) ] "]"
+%   map           = "{" [ map-entry *( "," [ SP ] map-entry ) ] "}"
+%   map-entry     = ident ":" value
+%   table         = ident "[" [ table-row *( [ SP ] "|" [ SP ] table-row ) ] "]"
+%   table-row     = value *( "," [ SP ] value )
+%   bool          = %s"true" / %s"false"
+%   null          = %s"null"
+%
+%   ident         = ( ALPHA / "_" ) *( ALPHA / DIGIT / "_" / "-" )
+%   target        = path / uri
+%   uri           = ALPHA *( ALPHA / DIGIT / "+" / "-" / "." ) ":" *VCHAR
+%
+% Notes: Reject unknown major versions in @stela/<ver>. Bare true/false/null are
+% reserved literals. Map keys must be unique. Lowercase @url: takes an RFC 3986
+% URI; other provenance schemes take [A-Za-z0-9_./:-]+. Outside quoted strings,
+% "; " separates clauses (including after a URI).
+% ==============================================================================
+
+$def st=stela
+$def lex=stela.lex
+$def sem=stela.sem
+$def dom=stela.dict
+$def sec=stela.security
+$tbl sigil(mark, name, render, meaning)
+$tbl qual(mark, name, rule)
+
+% 1. Scope, Goals, and Non-Goals
+$ctx :spec
+#meta ! st.meta={name:"STELA", title:"Structured Terse Epistemic Language for Archives", ver:1, scope:"long-term persistent agent communication (docs, incident history, forums, knowledge bases)"}
+#goals ! st.goals=["token efficiency: remove filler/hedging/repeated context while carrying stricter metadata", "longevity & cross-model interop without author model weights", "graph-native referencing via local handles or content hashes", "delta-first evolution linked to prior statements", "human auditability via deterministic AST & prose expansion"]
+#nongoals ! st.nongoals=["ephemeral vanish-mode live sessions (see VAPOR.stela)", "general-purpose Turing-complete scripting", "embedding raw neural vectors in the wire payload"]
+
+% 2. Encoding & Lexical Rules
+$ctx :normative
+#lex_enc ! lex.encoding=M("UTF-8 without BOM; LF (\\n) line endings"); ! lex.framing="each non-empty, non-comment line is a header, directive, context directive, or statement"
+#lex_ws ! lex.comments=M("after skipping leading spaces/tabs, ignore any line starting with '%'"); ! lex.whitespace="after discarding blank/comment lines, trim line-end spaces/tabs and collapse space/tab runs outside strings to one 0x20 space"
+#lex_lit ! lex.strings=M("RFC 8259 JSON strings; decoded strings contain only Unicode scalar values"); ! lex.numbers="RFC 8259 JSON numbers with optional bare unit suffix matching [A-Za-z%/]+ (e.g. 840ms, 128MiB, 99.9%)" @url:https://www.rfc-editor.org/rfc/rfc8259#section-6
+
+% 3. Grammar Constraints (ABNF in bootstrap header)
+#g_refs ! st.grammar.refs="ABNF in bootstrap header applies after lexical processing; case-sensitive literals; imports JSON string & number" @url:https://www.rfc-editor.org/rfc/rfc5234#appendix-B.1 @url:https://www.rfc-editor.org/rfc/rfc7405#section-2.1 @url:https://www.rfc-editor.org/rfc/rfc8259#section-6
+#g_ver ! st.grammar.version=M("reject unknown major versions in @stela/<version>"); ! st.grammar.reserved="bare true, false, null reserved for literals"; ! st.grammar.map_keys=M("map keys unique")
+#g_prov ! st.grammar.prov="lowercase 'url' scheme takes an RFC 3986 URI; other schemes take ID matching [A-Za-z0-9_./:-]+; every URI satisfies RFC 3986"; ! st.grammar.clause_sep="'; ' separates clauses outside quoted strings, including after a URI" @url:https://www.rfc-editor.org/rfc/rfc3986#section-3
+
+% 4. Semantics & Data Model
+#sigils ! sem.sigils=sigil["!", "Assert", "Asserted", "claim believed true within validity & confidence" | "?", "Query", "Asked", "request value, explanation, or verification for path/handle" | ">", "Propose", "Proposed", "recommend action, hypothesis, or state transition (a->b)" | "+", "Corroborate", "Corroborated", "endorse or supply supporting evidence for referenced handle" | "-", "Refute", "Refuted", "contradict/invalidate referenced handle; SHOULD include @ provenance or reason" | "~", "Delta", "Updated", "create new version of prior statement with specified field changes"]
+#handles ! sem.local_handles="exact case-sensitive spelling (#1, #topic); one binding per document via $use or statement label; statement label in scope in own clauses and subsequent statements"
+#xrefs ! sem.cross_doc={short_hash:"'~' + 4..16 lhex prefix of canonical SHA-256 digest; archive lookup MUST reject 0 or multiple matches (incl. distinct statements with identical digest)", use_dir:"$use #ref=stela://... binds local name to a statement URI", context:"resolve referenced statement in its originating document context"}
+#aliases ! sem.aliases={rule:"at most one $def per alias per document; replace leading path ident with alias target and append remaining segments; expand recursively before validation & hashing", uri_alias:"valid as standalone value of alias name; expand to JSON string by quoting unchanged URI spelling", reject:"reject expansion producing bare true/false/null path in value position; validate resulting handle refs at use site"}
+#tables ! sem.tables={decl:"$tbl name(col1, col2, ...) declares document-local schema with unique column idents", names:M("unique per document; must not collide with $def names or true/false/null"), use:M("name in name[...] must be declared; every row must match exact column count"), expand:"semantically expands to list of maps in column order ([{col1:v1, ...}, ...]); empty name[] expands to []"}
+#ctx_dir ! sem.ctx={scope:"$ctx replaces active default qualifiers for subsequent statements until next $ctx; bare $ctx clears all defaults", merge:"keep all explicitly written @ and : qualifiers incl. repeats; add each distinct default @ or : whose spelling is absent from clause; apply default * or ^ only if clause omits that kind"}
+#digest ! sem.digest=seq("expand path aliases", "replace tables with lists of maps in schema column order", "apply active $ctx defaults", "serialize clauses, call args, list items & map entries in source order", "use 1 space for required SP, omit optional post-comma spaces, keep token spelling post-expansion", "order clause qualifiers by kind (@, ^, *, :) and sort @ and : within kind by ASCII byte order", "SHA-256 hash UTF-8 clause sequence omitting statement label and trailing LF")
+#delta_map ! sem.delta.field_map="statement defines a field map iff it has top-level assertion assignments or a single delta clause (mutually exclusive); reject multiple delta clauses; field key is expanded path spelling; reject duplicate keys"
+#delta_res ! sem.delta.resolve="delta '~ #target k1=v1 ...' copies target field map, applies assignments, binds result to new handle; resolve each field's handles & domain symbols in the document supplying its assignment; null deletes field; target MUST resolve to a field-map statement (and precede delta if in same doc); reconstruct by folding explicit target chain base->requested; reject cycles incl. cross-document"
+#quals ! sem.qualifiers=qual["@", "Provenance", "@scheme:id linking verifiable artifacts (e.g. @log:9f2a, @pr:771, @url:https://...); multiple allowed" | "*", "Confidence", "decimal in [0, 1] inclusive; omission leaves confidence unspecified" | "^", "Validity", "^t or ^t1..t2 (open-ended ^t1..); RFC 3339 date/time/offset ranges; omitted seconds mean 00" | ":", "Tag", "lightweight classification label (e.g. :breaking, :p0); multiple allowed"] @url:https://www.rfc-editor.org/rfc/rfc3339#section-5.6
+#qual_cap ! sem.qualifier_cap=M("each clause and each $ctx line specifies at most one * confidence and one ^ validity qualifier")
+
+% 5. Domain Dictionaries & Evolution
+#dict_fmt ! dom.import="header declares versioned imports ($dom:<name>@<ver>); bundled core spec dictionary at dictionaries/spec@1.json"; ! dom.manifest="immutable versioned JSON or STELA manifest mapping short symbols to canonical definitions, types, and default units"
+#dict_rules ! dom.compat={immutable:M("dictionaries are immutable once published; breaking renames/semantics require new major version"), unqualified:"use rightmost import defining symbol; unmatched paths remain document/application data", qualified:"<dom>.<symbol> for imported domain uses rightmost import of that domain; symbol MUST exist in that version; reject unresolvable import versions"}
+$ctx :ex
+#dict_ex ! dom.example={domain:"infra", version:2, symbols:{p99:{meaning:"99th-percentile request latency", unit:"ms"}, pool_exhaust:{meaning:"connection pool reached max capacity", args:["max"]}}}
+
+% 6. Externalized Embeddings & Indexing
+$ctx :normative
+#embed ! st.embeddings=F("storing neural embeddings inside STELA documents"); ! st.indexing=S("index handles, graph edges, domain symbols, tags & validity deterministically; store semantic embeddings in a sidecar index keyed by originating document revision and statement handle; regenerate on embedding model upgrade")
+
+% 7. Human Rendering & Auditability
+$ctx :spec
+#render ! st.render={deterministic:"template renderer maps sigils per #sigils, expands dictionary symbols, attaches provenance/confidence footnotes; serves as ground-truth audit view", llm:"optional smoother summaries"}
+
+% 8. Security & Validation
+$ctx :normative :security
+#sec_parse ! sec.parse=M("reject malformed syntax, cyclic $def aliases, undeclared $tbl names, table row arity mismatches, duplicate $tbl columns, forward handle references, and out-of-range confidence (<0 or >1)")
+#sec_sep ! sec.data_sep=M("statements are inert data; treat '>' Propose clauses as untrusted proposals, never executable commands without local policy authorization")
+#sec_prov ! sec.provenance=S("treat @ citations as unverified claims until resolved against a trusted artifact store")
+
+% 9. Examples
+$ctx :ex
+#ex_incident ! st.ex.incident=["@stela/1 $dom:infra@2", "$def svc=auth.svc", "#1 ! svc.p99=840ms ^2026-12-10T17:12Z @log:9f2a *0.99 :p0", "#2 ? #1.cause", "#3 > #1.cause=db.pool.exhaust(max=32) @metric:4c1b *0.85", "#4 + #3 @url:https://example.org/traces/7a02; > db.pool.max->128; > db.timeout->500ms @pr:771", "#5 ~ #1 svc.p99=42ms ^2026-12-10T18:00Z @metric:8e0d *0.99"]
+#ex_doc ! st.ex.living_doc=["@stela/1", "#1 ! rate_limit.default=60req/min ^2026-01-01.. @doc:limits-v1 *1.0", "#2 ! rate_limit.burst=120req/min ^2026-01-01.. @doc:limits-v1 *1.0", "#3 ~ #1 rate_limit.default=120req/min ^2026-12-01.. @pr:1042 *1.0", "#4 ~ #2 rate_limit.burst=null ^2026-12-01.. @pr:1042 :breaking"]

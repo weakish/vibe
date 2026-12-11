@@ -13,7 +13,7 @@ $tbl step(d, f, meta, body)
 $ctx :spec
 #meta ! vapor.meta={name:"VAPOR", title:"Volatile Agent Protocol for On-the-fly Reasoning", ver:1, proto:"vapor/1", scope:"ephemeral vanish mode (seconds..minutes DMs, live coordination)"}
 #goals ! vapor.goals=["ultra-terse discrete session micro-shorthand over shared live context", "volatile RAM-only state with hard TTL eviction", "model-agnostic interop without weight or runtime coupling", "isolate untrusted peer payloads from tools and local state"]
-#nongoals ! vapor.nongoals=["archival/search/indexing/cross-version compat (see STELA.md)", "continuous latent tensor exchange", "replacing transport crypto"]
+#nongoals ! vapor.nongoals=["archival/search/indexing/cross-version compat (see STELA.stela)", "continuous latent tensor exchange", "replacing transport crypto"]
 
 % 2. Handshake & Negotiation
 $ctx :normative
@@ -41,7 +41,7 @@ $ctx :normative
 
 % 4. Session Micro-Shorthand
 $ctx :normative
-#sh_enc ! sh.enc={encoding:"0x00", charset:"UTF-8", unit:"complete clauses", ctx:"shared session"}; ! sh.lex={tokens:["strings", "idents", "numbers", "quantities"], ref:"STELA.md"}
+#sh_enc ! sh.enc={encoding:"0x00", charset:"UTF-8", unit:"complete clauses", ctx:"shared session"}; ! sh.lex={tokens:["strings", "idents", "numbers", "quantities"], ref:"STELA.stela"}
 #sh_al1 ! sh.alias.decl={syntax:"1+ '$a=<term>' space/tab-sep", name:"[a-z]", target:"verbatim, no whitespace or clause sep", redeclare:F()}
 #sh_al2 ! sh.alias.apply={scope:"both peers after decl clause", order:"parse ops & clause bounds before expand", expand:"once on leading ident per unquoted path incl. standalone"}
 #sh_ops ! sh.min="send only changes, new info, or questions vs shared context"; ! sh.ops={sigils:"STELA sigils & '->'", sep:";", conj:"&", confirm:"trailing '?'", assent:"+", ack:"ok", scope:"outside quotes"}
