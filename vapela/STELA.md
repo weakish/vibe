@@ -19,7 +19,7 @@
 ## 2. Encoding and Lexical Rules
 
 - **Encoding.** Documents MUST use UTF-8 without a BOM and end each line with LF (`\n`).
-- **Line-oriented framing.** Each non-empty, non-comment line is a header, directive, or statement.
+- **Line-oriented framing.** Each non-empty, non-comment line is a header, directive, context directive, or statement.
 - **Comments.** After skipping leading spaces and tabs, a line beginning with `%` is a comment. Parsers MUST ignore it.
 - **Whitespace.** After discarding blank lines and comments, trim spaces and tabs at the ends of each line and collapse runs of spaces and tabs outside quoted strings to one space.
 - **Strings.** Use JSON string syntax. Decoded strings MUST contain only Unicode scalar values.
@@ -30,15 +30,19 @@
 The grammar applies after the whitespace and comment processing in §2. It uses ABNF with case-sensitive literals and imports the JSON `string` and `number` productions. [RFC 5234](https://www.rfc-editor.org/rfc/rfc5234#appendix-B.1), [RFC 7405](https://www.rfc-editor.org/rfc/rfc7405#section-2.1), [RFC 8259 §§6–7](https://www.rfc-editor.org/rfc/rfc8259#section-6)
 
 ```abnf
-document      = header LF *( directive LF ) *( statement LF )
+document      = header LF *( directive LF ) *( item LF )
 header        = %s"@stela/" version *( SP import )
 version       = 1*DIGIT
 import        = %s"$dom:" dom-name "@" version
 dom-name      = ident
 
-directive     = alias-dir / ext-ref-dir
+directive     = alias-dir / ext-ref-dir / table-dir
 alias-dir     = %s"$def" SP ident "=" target
 ext-ref-dir   = %s"$use" SP handle "=" uri
+table-dir     = %s"$tbl" SP ident "(" ident *( "," [ SP ] ident ) ")"
+
+item          = ctx-dir / statement
+ctx-dir       = %s"$ctx" *( SP qualifier )
 
 statement     = handle SP clause *( ";" SP clause )
 handle        = "#" ( 1*DIGIT / short-hash / ident )
@@ -68,12 +72,14 @@ iso-time      = 4DIGIT "-" 2DIGIT "-" 2DIGIT
 time-off      = ( "+" / "-" ) 2DIGIT ":" 2DIGIT
 tag           = ":" ident
 
-value         = string / quantity / number / bool / null / list / map / call / path
+value         = string / quantity / number / bool / null / list / map / table / call / path
 quantity      = number unit
 unit          = 1*( ALPHA / "%" / "/" )
 list          = "[" [ value *( "," [ SP ] value ) ] "]"
 map           = "{" [ map-entry *( "," [ SP ] map-entry ) ] "}"
 map-entry     = ident ":" value
+table         = ident "[" [ table-row *( [ SP ] "|" [ SP ] table-row ) ] "]"
+table-row     = value *( "," [ SP ] value )
 bool          = %s"true" / %s"false"
 null          = %s"null"
 
@@ -106,8 +112,10 @@ Every clause begins with a single mandatory sigil that declares its epistemic ro
 - **Document-local handles.** Match the entire case-sensitive spelling (`#1`, `#topic`, etc.). Each handle has one binding per document, either through `$use` or as a statement label. A statement label is in scope in its own clauses and subsequent statements.
 - **Cross-document references.** A `~` followed by lowercase hex (for example, `~9f2a`) references the statement whose canonical SHA-256 digest has that prefix. The archive lookup MUST reject zero or multiple matches, including different statements with the same full digest. A `$use #ref=stela://...` directive binds a local name to a particular statement URI. Resolve a referenced statement in its originating document's context.
 - **Path aliases.** Each alias has one `$def` per document. Replace the leading identifier of a path with its alias target and append the remaining path segments. Expand aliases recursively before validation and hashing. A URI alias is valid as a standalone value consisting solely of the alias name. Expand it to a JSON string by enclosing the unchanged URI spelling in double quotes. Reject an expansion that produces a bare `true`, `false`, or `null` path in a value position. Validate any resulting handle references at the use site.
+- **Positional tables (`$tbl`).** Each `$tbl name(col1, col2, ...)` declares a document-local record schema with unique column identifiers. Table names MUST be unique per document and MUST NOT collide with `$def` names or reserved literals (`true`, `false`, `null`). In a `table` value `name[r1 | r2]`, `name` MUST refer to a declared `$tbl` and each row MUST have the exact column count of that schema. Semantically, a `table` expands to a `list` of `map` values in column order (`[{col1:v1, col2:v2, ...}, ...]`); an empty `name[]` expands to `[]`.
+- **Scoped qualifier defaults (`$ctx`).** A `$ctx` line replaces the active defaults for subsequent statements until the next `$ctx` line. Bare `$ctx` clears all defaults. Keep all explicitly written `@` provenance and `:` tags, including repeats. Add each distinct default `@` or `:` qualifier whose spelling is absent from the clause. Apply a default `*` or `^` qualifier only if the clause omits that kind.
 
-To compute a statement digest, expand its aliases and serialize its clauses, call arguments, list elements, and map entries in source order. Use one space where the grammar requires `SP`, omit optional spaces after commas, and preserve token spelling after alias expansion. Order each clause's qualifiers by kind (`@`, `^`, `*`, then `:`) and sort tags and provenance within their kind by ASCII byte order. Hash the UTF-8 clause sequence with SHA-256, omitting the statement label and trailing LF.
+To compute a statement digest, expand path aliases, replace tables with lists of maps, and apply the active `$ctx` defaults. Serialize clauses, call arguments, list elements, and map entries in source order, using the schema's column order for table-generated map entries. Use one space where the grammar requires `SP`, omit optional spaces after commas, and preserve token spelling after alias expansion. Order each clause's qualifiers by kind (`@`, `^`, `*`, then `:`) and sort tags and provenance within their kind by ASCII byte order. Hash the UTF-8 clause sequence with SHA-256, omitting the statement label and trailing LF.
 
 ### 4.3 Delta Resolution (`~`)
 
@@ -122,11 +130,11 @@ A delta clause `~ #target k1=v1 k2=v2` copies the target's field map, applies it
 - **Validity (`^t` or `^t1..t2`).** Point-in-time observation (`^2026-12-10`) or validity interval (`^2026-12-10..2026-12-11`, open-ended `^2026-12-10..`). Calendar dates, times, and offsets MUST satisfy the ranges in RFC 3339. Omitted seconds mean `00`. [RFC 3339 §§5.6–5.7](https://www.rfc-editor.org/rfc/rfc3339#section-5.6)
 - **Tag (`:ident`):** Lightweight classification label (e.g., `:breaking`, `:p0`).
 
-A clause can carry at most one confidence and one validity qualifier.
+A clause and a `$ctx` line MUST each specify at most one confidence and one validity qualifier.
 
 ## 5. Domain Dictionaries and Evolution
 
-To keep identifiers short without creating unintelligible jargon, documents declare versioned domain imports in the header:
+To keep identifiers short without creating unintelligible jargon, documents declare versioned domain imports in the header (see [dictionaries/spec@1.json](dictionaries/spec@1.json) for the bundled core specification dictionary):
 
 ```text
 @stela/1 $dom:infra@2 $dom:sec@1
@@ -164,7 +172,7 @@ Because STELA has a fixed grammar and versioned dictionaries, any document can b
 
 ## 8. Security and Validation
 
-- **Strict parsing:** Implementations MUST reject malformed syntax, cyclic `$def` aliases, forward handle references, or out-of-range confidence values (`< 0` or `> 1`).
+- **Strict parsing:** Implementations MUST reject malformed syntax, cyclic `$def` aliases, undeclared `$tbl` names, table row arity mismatches, duplicate `$tbl` columns, forward handle references, or out-of-range confidence values (`< 0` or `> 1`).
 - **Data/instruction separation:** STELA statements are inert data. An agent ingesting a `>` (Propose) clause MUST treat it as an untrusted proposal, never as an executable command, unless authorized by local policy.
 - **Provenance verification:** Consumers SHOULD treat `@` citations as unverified claims until resolved against a trusted artifact store.
 
