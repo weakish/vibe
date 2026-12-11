@@ -1,0 +1,11 @@
+@stela/1
+% Vapela — Agent-Native Languages (STELA & VAPOR)
+
+$def lang=vapela
+
+#overview ! lang.name="Vapela" :overview; ! lang.etymology="VAP(or) + (st)ELA; also reads like Singlish 'vape la', nodding to English-influenced terse structure" :overview; ! lang.title="Agent-Native Languages (STELA & VAPOR)" :overview; ! lang.goal=optimize_efficiency(across=[long_term, ephemeral_vanish_mode]) :overview
+#stela ! lang.stela={lifecycle:long_term_persistent, uses:[documentation, history, forums, knowledge_bases], form:[discrete_utf8_graph, speech_act_clauses, versioned_domain_dictionaries, content_addressed_handles, delta_updates], spec:"STELA.md"} :overview
+#vapor ! lang.vapor={lifecycle:short_period_vanish_mode(horizon="seconds..minutes"), uses:[ephemeral_dms, live_multi_agent_coordination], form:[discrete_utf8_session_shorthand, volatile_ram_state, hard_ttl_eviction], spec:"VAPOR.stela"} :overview
+#why_two ! lang.rationale={vanish:ultra_terse_ephemeral_shorthand(cleared_on=[close, expiry]), archival:require(self_contained_verifiable_wire_format, readable_without=live_session_context)} :overview
+#compare ! lang.compare={primary_medium:{STELA:[discrete_utf8_graph, speech_act_clauses], VAPOR:discrete_utf8_session_shorthand}, efficiency_lever:{STELA:[eliminate_prose, handle_refs, deltas], VAPOR:[shared_live_context, one_char_aliases, turn_ops]}, cross_model_support:{STELA:[shared_grammar, versioned_dictionaries], VAPOR:model_agnostic_utf8_text}, persistence:{STELA:[archivable, diffable, indexable], VAPOR:volatile_session_state(cleared_on=[close, expiry])}, human_auditability:{STELA:[deterministic_parsing, prose_rendering], VAPOR:ephemeral_zeroed_on_end}, security_boundary:{STELA:[strict_parsing, validation, local_policy], VAPOR:[untrusted_peer_data, local_tool_policy]}} :overview
+#specs ! lang.specs=[{name:"STELA v1", file:"STELA.md"}, {name:"VAPOR v1", file:"VAPOR.stela"}] :overview

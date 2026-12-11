@@ -12,7 +12,7 @@
 - **Human auditability:** Every STELA document parses deterministically into a canonical AST and expands cleanly into human-readable prose on demand.
 
 ### Non-Goals
-- Ephemeral vanish-mode live sessions (see [VAPOR](VAPOR.md)).
+- Ephemeral vanish-mode live sessions (see [VAPOR](VAPOR.stela)).
 - General-purpose Turing-complete scripting.
 - Embedding raw vector representations inside the wire payload.
 

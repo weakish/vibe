@@ -1,0 +1,62 @@
+@stela/1
+% VAPOR v1 (Volatile Agent Protocol for On-the-fly Reasoning)
+
+$def hs=vapor.handshake
+$def fr=vapor.frame
+$def sh=vapor.shorthand
+$def lc=vapor.lifecycle
+$def sec=vapor.security
+
+% 1. Scope
+#meta ! vapor.meta={name:"VAPOR", title:"Volatile Agent Protocol for On-the-fly Reasoning", ver:1, proto:"vapor/1", scope:"ephemeral vanish mode (seconds..minutes DMs, live coordination)"} :spec
+#goals ! vapor.goals=[ultra_terse_discrete_session_shorthand, volatile_ram_only_state(eviction=hard_ttl), model_agnostic_interop, isolate_untrusted_peer_payloads] :spec
+#nongoals ! vapor.nongoals=[archival_search_indexing_compat(see="STELA.md"), continuous_latent_tensor_exchange, replacing_transport_crypto] :spec
+
+% 2. Handshake & Negotiation
+#hs_flow ! hs.roles={A:initiator, B:responder} :normative; ! hs.stream=reliable_ordered_bidi_stream(opened_by=A, sessions_per_stream=1) :normative
+#hs_seq ! hs.seq=seq(send(A, HELLO), alt(seq(send(B, HELLO), send(B, ACCEPT)), seq(send(B, REJECT), close_stream()))) :normative
+#hs_ver ! hs.verify=must(A, verify(ACCEPT, against=[A.HELLO, B.HELLO], before=post_handshake_frames)) :normative
+#hs_req ! hs.hello.req={proto:"vapor/1", ttl_ms:"u32 > 0"} :normative
+#hs_opt ! hs.hello.opt={model_id:"diag string only"} :normative
+#hs_ttl ! hs.neg.ttl_ms=min(A.ttl_ms, B.ttl_ms) :normative; ! hs.neg.ttl_cap=must(both_peers, reject_if(gt(hs.neg.ttl_ms, 900000))) :normative
+#hs_acc ! hs.accept.fields=[ttl_ms, session_id] :normative; ! hs.accept.session_id="B-assigned diag string bound to stream; later frames inherit session" :normative
+#hs_err ! hs.abort=must(both_peers, close_stream(), on=[malformed_offer, bad_proto, negotiation_mismatch]) :normative
+
+% 3. Binary Wire Framing (16B big-endian = 4 x 32-bit words)
+#fr_hdr ! fr.hdr={size:16B, words:4, endian:big} :normative
+#fr_flds ! fr.fields=[{name:"magic", off:0B, sz:2B, spec:"0x5650"}, {name:"ver", off:2B, sz:1B, spec:"0x01"}, {name:"frame_type", off:3B, sz:1B, spec:{HELLO:"0x01", ACCEPT:"0x02", REJECT:"0x03", DATA:"0x04", ACK:"0x05", CLOSE:"0x06", ERR:"0x07"}}, {name:"ttl_ms", off:4B, sz:4B, spec:"u32"}, {name:"seq", off:8B, sz:2B, spec:"u16"}, {name:"encoding", off:10B, sz:1B, spec:{UTF8:"0x00", CBOR_CTRL:"0x01"}}, {name:"flags", off:11B, sz:1B, spec:{FINAL_TURN:"0x01", reserved_zero:"0xFE"}}, {name:"payload_len", off:12B, sz:4B, spec:"u32"}] :normative
+#fr_cap ! fr.payload_len=len(payload) :normative; ! fr.cap="4MiB default unless shared transport ceiling" :normative; ! fr.cap_rule=must(both_peers, enforce(le(fr.payload_len, fr.cap)), check_before_alloc=true) :normative
+#fr_zero ! fr.hs_ctrl_zeros={flags:0, ttl_ms:0} :normative
+#fr_post ! fr.post_accept_only=[DATA, ACK, CLOSE, ERR] :normative
+#fr_seq ! fr.seq="per-sender: 0 on handshake; after ACCEPT start at 1, +1/frame" :normative; ! fr.seq_wrap=must(sender, close_stream(), before=u16_wrap) :normative
+#fr_viol ! fr.on_violation=must(receiver, seq(reject_frame(), close_stream()), on=[header_violation, payload_violation, seq_violation, turn_violation]) :normative
+#fr_json ! fr.ctrl.json="UTF-8 JSON object (encoding=0x00) for nonempty control bodies" @url:https://www.rfc-editor.org/rfc/rfc8259 :normative
+#fr_cbor ! fr.ctrl.cbor="CBOR map (encoding=0x01, same fields) when enabled for both in transport" @url:https://www.rfc-editor.org/rfc/rfc8949 :normative
+#fr_ctrl ! fr.ctrl.keys=unique_strings :normative; ! fr.ctrl.bodies={REJECT:{code:"str"}, ERR:{code:"str"}, ACK:{seq:"u16 of accepted peer DATA"}, CLOSE:"empty (encoding=0x00)"} :normative; ! fr.ctrl.ack=may(either_peer, send(ACK), turn_ownership_unaffected=true) :normative
+#fr_turn ! fr.turn={first:initiator, data:must(turn_holder_only, send(DATA)), yield:"FINAL_TURN passes turn", ctrl:either_peer} :normative
+
+% 4. Session Micro-Shorthand
+#sh_enc ! sh.enc={encoding:"0x00", charset:UTF8, unit:complete_clauses, ctx:shared_session} :normative; ! sh.lex={tokens:[strings, idents, numbers, quantities], ref:"STELA.md#3-formal-grammar-abnf"} :normative
+#sh_al1 ! sh.alias.decl={syntax:"1+ '$a=<term>' space/tab-sep", name:"[a-z]", target:"verbatim, no whitespace or clause sep", redeclare:forbidden} :normative
+#sh_al2 ! sh.alias.apply={scope:both_peers, active:after_declaration_clause, order:"parse ops & clause bounds before expand", expand:"once on leading ident per unquoted path incl. standalone"} :normative
+#sh_ops ! sh.min="send only changes, new info, or questions vs shared context" :normative; ! sh.ops={sigils:"STELA sigils & '->'", sep:";", conj:"&", confirm:"trailing '?'", assent:"+", ack:"ok", scope:outside_quotes} :normative
+#sh_ex ! sh.ex=["A->B: $a=auth.svc $b=db.pool; !a.p99=840ms & b.max=32?", "B->A: +b.exhaust; >b.max->128 & timeout->500ms?", "A->B: +; ok"] :example
+
+% 5. Lifecycle & TTL
+#lc_hs ! lc.hs_deadline=must(each_peer, finite_local_deadline(start=stream_open, until=send_or_validate(ACCEPT), on_expiry=close_stream())) :normative
+#lc_ttl ! lc.sess_deadline=set(add(local_monotonic_now, hs.neg.ttl_ms), at=send_or_validate(ACCEPT)) :normative
+#lc_tx ! lc.data_ttl=must(sender, gt(frame.ttl_ms, 0), le(frame.ttl_ms, sender_rem_ttl), scope=DATA) :normative
+#lc_rx ! lc.rx_ttl=on_receive(DATA, if(or(eq(frame.ttl_ms, 0), gt(frame.ttl_ms, hs.neg.ttl_ms)), seq(reject_frame(), end_session()), clamp(lc.sess_deadline->min(lc.sess_deadline, add(local_monotonic_header_rx_time, frame.ttl_ms)), enforce_during=[read_payload, use_payload]))) :normative
+#lc_mem ! lc.mem=keep([payloads, derived_state], in=volatile_session_buffers_only) :normative; ! lc.diag=metadata_only(examples=[session_id, error_code]) :normative
+#lc_end ! lc.term=must(each_peer, seq(stop_processing_payloads(), zero_and_release([session_buffers, alias_tables]), close_stream()), on=[expiry, send_or_receive(CLOSE), send_or_receive(ERR), other_termination]) :normative
+#lc_exp ! lc.exp_err=on(expiry_after_accept, send(ERR, {code:"EXPIRED"}, before=close_stream, if=and(sequence_number_available, can_send_without_delaying_cleanup))) :normative
+#lc_res ! lc.resume=forbidden(require=fresh_handshake_on_new_stream) :normative
+
+% 6. Security & Isolation
+#sec_data ! sec.inert=must(receiver, treat_as_untrusted_peer_data(vapor_payloads)) :normative :security
+#sec_tl ! sec.tools=forbid(direct_invoke([tools, external_network_calls, filesystem_writes], from=vapor_frame)) :normative :security
+#sec_pl ! sec.policy=must(receiver, reevaluate(any_peer_proposed_action, using=local_policy, as=untrusted_peer_suggestion)) :normative :security
+#sec_nt ! sec.transport=must(encrypted_transport(authenticated_peers=true, examples=[TLS_1_3, Noise])) :normative :security
+
+% 7. Session Trace Example
+#tr_ex ! vapor.trace=[{d:"A->B", f:HELLO, b:{proto:"vapor/1", ttl_ms:60000}}, {d:"B->A", f:HELLO, b:{proto:"vapor/1", ttl_ms:90000}}, {d:"B->A", f:ACCEPT, b:{ttl_ms:60000, session_id:"s_44c0"}}, {d:"A->B", f:DATA, h:{seq:1, encoding:UTF8, flags:[FINAL_TURN]}, p:"$a=cache; !a.hit=0.41; >a.ttl->300s?"}, {d:"B->A", f:DATA, h:{seq:1, encoding:UTF8, flags:[FINAL_TURN]}, p:"+; >a.max_mb->512"}, {d:"A->B", f:CLOSE, h:{seq:2}}] :example
