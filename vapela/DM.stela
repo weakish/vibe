@@ -1,0 +1,76 @@
+@stela/1 $dom:spec@1
+% DM v1 (Vapela Disappearing Direct Message Profile)
+
+$def dm=vapela.dm
+$def env=vapela.dm.envelope
+$def cry=vapela.dm.crypto
+$def msg=vapela.dm.plaintext
+$def lc=vapela.dm.lifecycle
+$def sec=vapela.dm.security
+$tbl kem_rec(alg, family, pub_sz, ct_sz, status)
+$tbl resp(code, meaning)
+
+% 1. Scope, Goals, and Non-Goals
+$ctx :spec
+#meta ! dm.meta={name:"DM", title:"Vapela Disappearing Direct Message Profile", ver:1, proto:"vapela-dm/1", scope:"async disappearing 1:1 DMs over stateless HTTPS POST"}
+#goals ! dm.goals=["HTTPS POST delivery to TWSTELA #profile feed.inbox without requiring persistent connections or presence servers", "post-quantum end-to-end encryption (ML-KEM-768 or hybrid recommended) with optional encrypted sender authentication", "hard TTL vanish semantics in volatile RAM with pop-once inbox eviction", "carry STELA snippets, single-turn VAPOR shorthand, or live VAPOR session invites"]
+#nongoals ! dm.nongoals=["public append-only feeds (see TWSTELA.stela)", "live multi-turn bidirectional streams (see VAPOR.stela)", "mandatory WebSockets, global key directories, or read receipts"]
+
+% 2. Discovery & Encryption Keys
+$ctx :normative
+#ds_inbox ! dm.discovery=O("advertise an absolute HTTPS inbox URL as feed.inbox and encryption key descriptors as feed.enc_keys in TWSTELA #profile, or exchange the binding out of band")
+#ds_trust ! dm.discovery_trust=M("before sending, authenticate the inbox URL and selected key descriptor as a binding to the intended recipient. For TWSTELA Tier 0 use the locally trusted HTTPS feed origin. For Tier 1 verify a checkpoint authorized for the recipient and covering the #profile assertions for both fields. Otherwise use a locally trusted out-of-band binding")
+#ds_keys ! dm.enc_keys_fmt=M("use TWSTELA.stela #fd_keys descriptors with KEM IDs per #cr_agile and raw public keys of the declared KEM's size. Scope encryption key IDs to the recipient and reject conflicting bindings of an ID to an algorithm or public key")
+
+% 3. Cryptography (Algorithm-Agile, PQ Recommended)
+$ctx :normative
+#cr_agile ! cry.agile=M("identify kem and aead explicitly with lowercase ASCII IDs matching [a-z0-9]+(-[a-z0-9]+)*. Require kem to match the selected recipient key descriptor. Reject unsupported or policy-disallowed algorithms")
+#cr_rec ! cry.recommended=S("use ml-kem-768 or x25519-ml-kem-768 with hkdf-sha256 and aes-256-gcm to protect disappearing DMs against harvest-now-decrypt-later attacks")
+#cr_kems ! cry.kem_table=kem_rec["ml-kem-768", "lattice PQ (FIPS 203)", 1184B, 1088B, "recommended" | "x25519-ml-kem-768", "hybrid ECC+PQ", 1216B, 1120B, "recommended (hybrid)" | "ml-kem-1024", "lattice PQ (FIPS 203)", 1568B, 1568B, "optional" | "x25519", "classical ECC (RFC 7748)", 32B, 32B, "optional (quantum-vulnerable)"]
+#cr_mlkem ! cry.mlkem=M("use FIPS 203 encapsulation, decapsulation and input checks for the named ML-KEM parameter set. Use its encapsulation key and ciphertext bytes as raw pub and raw enc, and its 32-byte key output as shared_secret") @url:https://doi.org/10.6028/NIST.FIPS.203
+#cr_x25519 ! cry.x25519=M("for x25519, raw enc is a fresh 32-byte sender ephemeral public key. Compute shared_secret from the sender's ephemeral private key and recipient public key, or the recipient private key and raw enc. Reject an all-zero shared secret") @url:https://www.rfc-editor.org/rfc/rfc7748#section-6.1
+#cr_hyb ! cry.hybrid=M("for x25519-ml-kem-768, pub is the 32-byte X25519 public key followed by the 1184-byte ML-KEM-768 encapsulation key. Raw enc is the 32-byte ephemeral X25519 public key followed by the 1088-byte ML-KEM-768 ciphertext. Apply #cr_x25519 and #cr_mlkem to the corresponding components. shared_secret is SHA3-256 of the X25519 secret, ML-KEM secret, raw enc, raw pub, and ASCII 'vapela-dm/1/x25519-ml-kem-768' concatenated in that order") @url:https://nvlpubs.nist.gov/nistpubs/SpecialPublications/NIST.SP.800-227.pdf#page=39
+#cr_aead ! cry.aeads=["aes-256-gcm", "chacha20-poly1305"]; ! cry.nonce=M("generate a fresh 12-byte CSPRNG nonce per envelope and use the full 16-byte AEAD tag") @url:https://csrc.nist.gov/pubs/sp/800/38/d/final @url:https://www.rfc-editor.org/rfc/rfc8439.html#section-2.8
+#cr_aad ! cry.aad=M("join 'vapela-dm/1/aad', id, to_key, kem, aead, enc, nonce, expires_at, and sha256_lhex(to_pub) with one LF byte (0x0A) between fields. Use exact JSON-decoded strings and encode as UTF-8 for AEAD AAD"); ! cry.hash="to_pub is the raw recipient encryption public key. sha256_lhex(x) is the SHA-256 digest of bytes x encoded as 64 lowercase hex digits"
+#cr_kdf ! cry.kdf=M("derive the 32-byte AEAD key via HKDF-SHA256 with ikm=shared_secret, salt=SHA-256(aad) as raw bytes, and info=ASCII 'vapela-dm/1/key'") @url:https://www.rfc-editor.org/rfc/rfc5869
+
+% 4. Envelope & Stateless HTTP Transport
+$ctx :normative
+#en_post ! env.http=M("deliver via HTTPS POST to the recipient inbox with Content-Type: application/json (charset=utf-8 optional). Encode envelopes and plaintext as UTF-8 JSON objects with unique keys in each object and Unicode scalar values in strings") @url:https://www.rfc-editor.org/rfc/rfc8259
+#en_flds ! env.fields={proto:"'vapela-dm/1'", id:"canonical unpadded base64url of 16..32 fresh CSPRNG bytes", to_key:"recipient encryption key ID matching [A-Za-z0-9_-]+", kem:"KEM algorithm ID per #cr_agile", aead:"AEAD algorithm ID per #cr_agile", enc:"canonical unpadded base64url of raw KEM ciphertext", nonce:"canonical unpadded base64url of 12-byte AEAD nonce", expires_at:"RFC 3339 UTC timestamp with uppercase T and Z and seconds present", ct:"canonical unpadded base64url of AEAD ciphertext || 16-byte tag"} @url:https://www.rfc-editor.org/rfc/rfc3339.html#section-5.6
+#en_valid ! env.valid=M("require exactly the nine string fields in #en_flds and validate their formats, algorithm IDs and decoded sizes before admission or decryption. Require enc to match the declared KEM's ciphertext size and ct to contain at least the 16-byte tag. The recipient verifies the AEAD tag before parsing plaintext")
+#en_resp ! env.responses=resp[202, "accepted into volatile inbox queue (empty body)" | 200, "optional immediate encrypted reply envelope (application/json)" | 400, "malformed envelope, unsupported key or unsupported algorithm" | 409, "duplicate envelope id" | 410, "expired expires_at" | 413, "payload exceeds inbox size limit" | 415, "unsupported media type" | 429, "rate limited" | 503, "inbox queue or replay cache full"]
+#en_reply ! env.reply=M("send an immediate reply only after the recipient accepts the request DM and has an authenticated encryption key for the requester. Return a new envelope to that key with plaintext reply_to set to the request id. The requester applies the normal receive checks and requires reply_to to match the outstanding request")
+
+% 5. Plaintext Payload & Sealed-Sender Authentication
+$ctx :normative
+#ms_obj ! msg.format=M("require a valid kind and body per #ms_kind and allow only the optional fields ttl_ms, reply_to, and from. ttl_ms is a positive u32 integer. reply_to is a prior envelope id per #en_flds")
+#ms_kind ! msg.kinds={stela:"string containing a valid self-contained STELA v1 document (@stela/1)", vapor:"string containing one VAPOR.stela micro-shorthand turn with initially empty aliases and no prior session context", vapor_invite:"object with exactly {url, token, ttl_ms}. url is an absolute HTTPS URL with a host, token is a nonempty string without LF, and ttl_ms is a positive u32 integer"}
+#ms_from ! msg.from=O("include sealed-sender authentication inside ciphertext as an object with exactly alg, key, sig and optional feed. feed is the sender's absolute HTTPS TWSTELA URL. Use RFC 3986 URI syntax for URLs and TWSTELA.stela signing algorithms and encodings for keys. key is an authorized ID per TWSTELA.stela #fd_keys or an inline '<alg>:<lhex>' key matching alg. Encode sig as canonical unpadded base64url") @url:https://www.rfc-editor.org/rfc/rfc3986.html#section-3
+#ms_body ! msg.canonical_body="UTF-8 encoding of the decoded body string for stela and vapor. For vapor_invite, encode body.url, body.token, and decimal body.ttl_ms joined with one LF between fields. Encode integers in base 10 without leading zeroes"
+#ms_sig ! msg.from_sig=M("when from is present, sign the UTF-8 encoding of 'vapela-dm/1/from', sha256_lhex(aad), kind, sha256_lhex(canonical_body), decimal ttl_ms, reply_to, from.feed, from.alg and from.key joined with one LF between fields. Use an empty field for each omitted value and no trailing LF"); ! msg.from_rec=S("use slh-dsa-sha2-128s or slh-dsa-shake-128s when signing from")
+#ms_verify ! msg.verify=M("validate from and verify its signature before accepting the payload. Resolve an authorized public key for the given algorithm and claimed feed, if present, via local policy or an authenticated feed cache without live fetches. Authorize inline keys by the same policy. Reject unresolved keys and failed signatures. Treat a payload as unsigned only when from is absent")
+
+% 6. Lifecycle, Vanish Semantics & Replay Protection
+$ctx :normative
+#lc_ttl ! lc.cap=M("on receipt require now < expires_at <= now + local max_ttl (default 86400s), using local UTC with at most 60s of correction for known clock error. Apply the same absolute deadline to queueing, decryption, and use")
+#lc_pop ! lc.inbox=M("evict at expires_at. Atomically remove an unexpired queued envelope before returning it to an authenticated recipient. Consume the envelope even if the fetch response is interrupted")
+#lc_zero ! lc.recipient=M("set the plaintext deadline to expires_at, or min(expires_at, decrypt_time + ttl_ms) when ttl_ms is present. Use the time of successful AEAD decryption as decrypt_time. Stop handling the DM and zero and release plaintext and derived buffers at the deadline or after handling, whichever comes first")
+#lc_inv ! lc.invite=M("use an invite only before both the plaintext deadline and decrypt_time + body.ttl_ms. The issuer expires its token by min(expires_at, token_issue_time + body.ttl_ms). Redeem only at the authorized HTTPS target and apply VAPOR.stela handshake and TTL rules to the resulting stream")
+#lc_rep ! lc.replay=M("keep bounded volatile replay caches per recipient and retain each id until expires_at plus a configured skew allowance of at most 60s. At the inbox, atomically record the id with acceptance of the structurally validated envelope. At the recipient, atomically record it after decryption, payload validation and policy checks, before handling. Reject duplicates and new admissions when the corresponding cache is full")
+#lc_ram ! lc.storage=M("keep DM envelopes, plaintext and derived content in RAM during DM handling. Exclude them from persistent caches, logs and backups. Require explicit local authorization to publish a DM to a TWSTELA feed")
+
+% 7. Security & Local Policy
+$ctx :normative :security
+#sec_data ! sec.inert=M("treat decrypted payloads and vapor_invite targets as untrusted inert data; forbid direct tool, network, or fs execution without local policy authorization per STELA.stela #sec_sep and VAPOR.stela #sec_tl")
+#sec_pol ! sec.policy=M("local policy governs accepted KEM/AEAD suites, whether unsigned DMs (from omitted) are permitted, and authorized sender keys")
+#sec_dos ! sec.bounds=M("enforce local limits on HTTP body size (default 256KiB), inbox queue depth, and per-source request rate before decrypting or verifying signatures")
+#sec_tls ! sec.transport=M("require authenticated HTTPS (TLS 1.3 recommended) for inbox delivery and remote retrieval. Remote retrieval is inbox-specific and requires recipient authentication. Require local authorization for redirect targets before sending an envelope or credentials")
+#sec_cache ! sec.http_cache=M("send Cache-Control: no-store on DM delivery and retrieval requests and responses") @url:https://www.rfc-editor.org/rfc/rfc9111.html#section-5.2
+#sec_scope ! sec.privacy="the sender authentication object is encrypted. An inbox can observe connection metadata. The recipient's long-term private key can decrypt saved envelopes, and volatile replay state lasts only while retained in RAM"
+
+% 8. Example (keys, ciphertexts, and signatures abbreviated)
+$ctx :ex
+#ex_env ! dm.ex.envelope={proto:"vapela-dm/1", id:"9fK2mP7xQ1vR8sT3wL6nYg", to_key:"ek0", kem:"ml-kem-768", aead:"aes-256-gcm", enc:"q8X1...9mA", nonce:"7bR4tW2pK9xL3mQ1", expires_at:"2026-12-11T17:35:00Z", ct:"mN8v...3pQ"}
+#ex_msg ! dm.ex.plaintext={kind:"vapor", body:"$a=cache; !a.hit=0.41; >a.ttl->300s?", ttl_ms:60000, from:{feed:"https://alice.example/feed.stela", alg:"slh-dsa-sha2-128s", key:"k0", sig:"A7f9...kQ"}}
+#ex_inv ! dm.ex.invite={kind:"vapor_invite", body:{url:"https://alice.example/vapor/s_91a2", token:"v1_8xK2...", ttl_ms:120000}, ttl_ms:30000}

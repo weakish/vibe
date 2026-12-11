@@ -21,8 +21,8 @@ $ctx :spec
 $ctx :normative
 #fd_base ! feed.format=M("every TWSTELA feed or chunk is a valid STELA v1 document (@stela/1) served over HTTPS"); ! feed.media_type="text/plain; charset=utf-8 (or text/stela; charset=utf-8)"
 #fd_layout ! feed.preamble=M("place @stela/1 header and all $def, $use, $tbl directives before the first $ctx or statement and leave the preamble immutable"); ! feed.append=M("publish each revision as a complete document by appending only whole LF-terminated $ctx and statement lines at EOF")
-#fd_prof ! feed.profile=O("use #profile as the first statement with optional assignments to feed.nick, feed.keys, feed.follows, feed.inbox and feed.prev_chunk")
-#fd_keys ! feed.keys_fmt={list:"key descriptors {id, alg, pub} with unique IDs", id:"ASCII [A-Za-z0-9_-]+", alg:"lowercase ASCII algorithm ID per #sg_modes", pub:"'hex:' plus lowercase hex or 'base64url:' plus canonical unpadded base64url of the raw public key bytes"} @url:https://www.rfc-editor.org/rfc/rfc4648.html#section-5
+#fd_prof ! feed.profile=O("use #profile as the first statement with optional assignments to feed.nick, feed.keys, feed.enc_keys, feed.follows, feed.inbox and feed.prev_chunk")
+#fd_keys ! feed.keys_fmt={list:"key descriptors {id, alg, pub} with unique IDs within each list", id:"ASCII [A-Za-z0-9_-]+", alg:"signing algorithm ID per #sg_modes for feed.keys, KEM ID per DM.stela #cr_agile for feed.enc_keys", pub:"'hex:' plus lowercase hex or 'base64url:' plus canonical unpadded base64url of the raw public key bytes"} @url:https://www.rfc-editor.org/rfc/rfc4648.html#section-5
 #fd_time ! feed.timestamps=S("attach ^<iso-time> to each post directly or via active $ctx")
 #fd_xref ! feed.quotes=M("use a uniquely resolvable STELA ~<short-hash> reference for evidence or deltas about external statements absent from the preamble's $use bindings"); ! feed.citation=O("cite the source with @url:<chunk-url>#<handle> provenance")
 #fd_control ! feed.controls=M("recognize control assertions by their expanded paths and effective tags per STELA v1. Reserve :checkpoint and :key_rot for their specified single-assertion forms, and twstela.feed.next_chunk for the rollover link")
