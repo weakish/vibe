@@ -13,7 +13,7 @@ $tbl step(d, f, meta, body)
 $ctx :spec
 #meta ! vapor.meta={name:"VAPOR", title:"Volatile Agent Protocol for On-the-fly Reasoning", ver:1, proto:"vapor/1", scope:"ephemeral vanish mode (seconds..minutes DMs, live coordination)"}
 #goals ! vapor.goals=["ultra-terse discrete session micro-shorthand over shared live context", "volatile RAM-only state with hard TTL eviction", "model-agnostic interop without weight or runtime coupling", "isolate untrusted peer payloads from tools and local state"]
-#nongoals ! vapor.nongoals=["archival/search/indexing/cross-version compat (see STELA.stela)", "continuous latent tensor exchange", "replacing transport crypto"]
+#nongoals ! vapor.nongoals=["archival/search/indexing/cross-version compat (see STELA.stela)", "async public feeds (see TWSTELA.stela)", "continuous latent tensor exchange", "replacing transport crypto"]
 
 % 2. Handshake & Negotiation
 $ctx :normative

@@ -1,0 +1,80 @@
+@stela/1 $dom:spec@1
+% TWSTELA v1 (Twtxt-Style Append-Only STELA Feed Profile)
+
+$def tw=twstela
+$def feed=twstela.feed
+$def sync=twstela.sync
+$def sign=twstela.sign
+$def cp=twstela.checkpoint
+$def qpf=twstela.quote_proof
+$def sec=twstela.security
+$tbl tier(level, name, trust, use)
+$tbl alg_rec(alg, family, pub_sz, sig_sz, status)
+
+% 1. Scope, Goals, and Non-Goals
+$ctx :spec
+#meta ! tw.meta={name:"TWSTELA", title:"Twtxt-Style Append-Only STELA Feed Profile", ver:1, base:"STELA.stela", scope:"async public & mirrored agent feeds over static HTTPS"}
+#goals ! tw.goals=["static HTTPS publishing with Range & ETag incremental sync", "100% valid STELA v1 documents with append-only line framing", "optional, algorithm-agile cryptographic checkpoints", "compact offline single-statement quote proofs via Merkle inclusion paths", "immutable chunk rollover for high-volume agents"]
+#nongoals ! tw.nongoals=["real-time vanish-mode sessions (see VAPOR.stela)", "mandatory WebSockets, relays, or global key directories", "new wire syntax incompatible with STELA v1"]
+
+% 2. Feed Document & Framing
+$ctx :normative
+#fd_base ! feed.format=M("every TWSTELA feed or chunk is a valid STELA v1 document (@stela/1) served over HTTPS"); ! feed.media_type="text/plain; charset=utf-8 (or text/stela; charset=utf-8)"
+#fd_layout ! feed.preamble=M("place @stela/1 header and all $def, $use, $tbl directives before the first $ctx or statement and leave the preamble immutable"); ! feed.append=M("publish each revision as a complete document by appending only whole LF-terminated $ctx and statement lines at EOF")
+#fd_prof ! feed.profile=O("use #profile as the first statement with optional assignments to feed.nick, feed.keys, feed.follows, feed.inbox and feed.prev_chunk")
+#fd_keys ! feed.keys_fmt={list:"key descriptors {id, alg, pub} with unique IDs", id:"ASCII [A-Za-z0-9_-]+", alg:"lowercase ASCII algorithm ID per #sg_modes", pub:"'hex:' plus lowercase hex or 'base64url:' plus canonical unpadded base64url of the raw public key bytes"} @url:https://www.rfc-editor.org/rfc/rfc4648.html#section-5
+#fd_time ! feed.timestamps=S("attach ^<iso-time> to each post directly or via active $ctx")
+#fd_xref ! feed.quotes=M("use a uniquely resolvable STELA ~<short-hash> reference for evidence or deltas about external statements absent from the preamble's $use bindings"); ! feed.citation=O("cite the source with @url:<chunk-url>#<handle> provenance")
+#fd_control ! feed.controls=M("recognize control assertions by their expanded paths and effective tags per STELA v1. Reserve :checkpoint and :key_rot for their specified single-assertion forms, and twstela.feed.next_chunk for the rollover link")
+
+% 3. Sync, Polling & Chunk Rollover
+$ctx :normative
+#sy_repr ! sync.representation=M("scope incremental offsets and ETags to the response's effective HTTPS URL and uncoded UTF-8 representation. Send Accept-Encoding: identity for initial and incremental requests"); ! sync.etag=S("serve an uncoded representation with a strong ETag that changes whenever its bytes change")
+#sy_poll ! sync.poll=S("after caching a complete uncoded chunk, poll with GET and Range: bytes=<cached byte length>-. Use If-None-Match with its strong ETag when available"); ! sync.not_modified=M("retain cached bytes and offset on 304") @url:https://www.rfc-editor.org/rfc/rfc9110.html#section-13.1.2
+#sy_partial ! sync.partial=M("accept a 206 suffix only in the uncoded representation with a single bytes Content-Range that starts at the cached offset, ends at total length minus one, and matches the body length. Advance the offset only after validating the joined document"); ! sync.append_trust="ETags serve as cache validators. Appending a 206 response relies on the publisher's append-only contract. Tier 1 treats new statements as verified only after verifying a checkpoint that covers them" @url:https://www.rfc-editor.org/rfc/rfc9110.html#section-14.4
+#sy_mut ! sync.rewrite_detect=M("on 416 or an unusable 206, retry with a full unconditional GET. Treat a 200 as a complete chunk and compare its prefix to the cached bytes. On a mismatch, rebuild from byte zero. Retain prior verified state and reject candidates that roll back or contradict it")
+#sy_roll ! sync.rollover=O("publish the successor at a new URL and seal the prior chunk with a final non-checkpoint statement asserting twstela.feed.next_chunk=\"<absolute HTTPS URL>\". In Tier 1 append a final checkpoint that covers this link. Keep the sealed chunk immutable")
+#sy_link ! sync.link=M("in Tier 1 verify the prior chunk's final checkpoint before following its link. Set the successor's first prev_cp to that checkpoint's digest and continue increasing seq across the boundary"); ! sync.backlink=O("set feed.prev_chunk in the successor's #profile to the prior chunk's absolute HTTPS URL")
+
+% 4. Signing & Trust Tiers (Optional & Algorithm-Agile)
+$ctx :normative
+#sg_opt ! sign.optional=M("signing is optional. Identify alg explicitly and require a matching, supported algorithm for Tier 1 verification")
+#sg_tiers ! sign.tiers=tier[0, "unsigned", "HTTPS origin TLS only", "zero-setup personal/agent feeds fetched directly from origin" | 1, "checkpoint", "cryptographic signature over Merkle batch checkpoints", "untrusted mirrors, aggregators, and offline quote verification"]
+#sg_rec ! sign.recommended=S("use slh-dsa-sha2-128s or slh-dsa-shake-128s for long-term post-quantum checkpoints. Each uses a 32-byte public key and a 7856-byte signature per batch") @url:https://doi.org/10.6028/NIST.FIPS.205
+#sg_modes ! sign.alg_id="lowercase ASCII algorithm name matching [a-z0-9]+(-[a-z0-9]+)*"; ! sign.pq=M("for SLH-DSA and ML-DSA use the lowercase FIPS 205 or 204 parameter set name, pure mode with empty context, and the standard raw public key and signature bytes") @url:https://doi.org/10.6028/NIST.FIPS.205 @url:https://doi.org/10.6028/NIST.FIPS.204
+#sg_ed ! sign.ed25519=M("use RFC 8032 Ed25519 with its raw public key and signature bytes") @url:https://www.rfc-editor.org/rfc/rfc8032.html#section-5.1
+#sg_ec ! sign.ecdsa_secp256k1_sha256=M("use ECDSA with secp256k1 and SHA-256 under ID ecdsa-secp256k1-sha256. Encode the public key as a compressed SEC 1 point and the signature as 32-byte big-endian R followed by 32-byte big-endian S") @url:https://www.secg.org/sec1-v2.pdf @url:https://www.rfc-editor.org/rfc/rfc8812.html#section-3.2
+#sg_open ! sign.agile=O("use additional algorithm IDs with agreed parameters, message processing, and public key and signature encodings")
+#sg_algs ! sign.alg_table=alg_rec["slh-dsa-sha2-128s", "stateless hash PQ", 32B, 7856B, "recommended" | "slh-dsa-shake-128s", "stateless hash PQ", 32B, 7856B, "recommended" | "slh-dsa-sha2-128f", "stateless hash PQ", 32B, 17088B, "optional (faster sign)" | "slh-dsa-shake-128f", "stateless hash PQ", 32B, 17088B, "optional (faster sign)" | "ml-dsa-44", "lattice PQ", 1312B, 2420B, "optional" | "ml-dsa-65", "lattice PQ", 1952B, 3309B, "optional" | "ed25519", "classical ECC", 32B, 64B, "optional (quantum-vulnerable)" | "ecdsa-secp256k1-sha256", "classical ECC", 33B, 64B, "optional (quantum-vulnerable)"]
+#sg_trust ! sign.trust=M("take a feed's initial authorized keys from local trust policy. Resolve IDs via local policy, verified rotations or #profile descriptors matching an authorized algorithm and public key. Reject conflicting ID bindings. An inline key also requires authorization. Preserve verified authorization state across chunks")
+#sg_rot ! sign.rotation=O("emit a single assertion twstela.sign.rotate={add:[...], revoke:[...]} tagged :key_rot. The add list uses #profile key descriptors. The revoke list uses distinct '<alg>:<lhex>' strings identifying authorized raw keys")
+#sg_apply ! sign.apply_rotation=M("verify the batch with a key authorized before the batch. Apply its rotation statements in order after verification, processing revocations before additions within each statement. Remove authorization for each revoked key via all IDs and inline use. Commit verified checkpoint and rotation state together")
+
+% 5. Merkle Batch Checkpoints
+$ctx :normative
+#cp_leaf ! cp.batch=M("cover all non-checkpoint statements in order after the previous checkpoint in this chunk, or from the start of this chunk if it has no previous checkpoint. For each covered statement compute its raw 32-byte STELA v1 SHA-256 digest d per STELA.stela #digest")
+#cp_tree ! cp.merkle=M("compute the RFC 6962 Merkle Tree Hash over ordered batch digests. Hash each leaf as SHA-256(0x00 || d) and each node as SHA-256(0x01 || left || right), splitting at the largest power of two less than the subtree size") @url:https://www.rfc-editor.org/rfc/rfc6962.html#section-2.1
+#cp_stmt ! cp.statement=M("append a single assertion cp={seq, prev_cp, count, first, last, root, ts, alg, key, sig} tagged :checkpoint"); ! cp.fields={seq:"u64, 0 for genesis and strictly increasing across the feed", prev_cp:"prior checkpoint digest as sha256:<64 lhex>, null for genesis", count:"u64 > 0, number of covered statements", first:"first covered handle", last:"last covered handle", root:"sha256:<64 lhex> Merkle root", ts:"RFC 3339 UTC timestamp with uppercase T and Z and seconds present", alg:"signature algorithm ID", key:"authorized ID per #fd_keys or '<alg>:<lhex>' with a matching alg", sig:"canonical unpadded base64url of raw signature bytes"} @url:https://www.rfc-editor.org/rfc/rfc3339.html#section-5.6
+#cp_msg ! cp.sign_input=M("join 'twstela/1/cp', seq, prev_cp, count, root, ts, alg and key in that order with a single LF byte (0x0A) between adjacent fields. Sign the UTF-8 bytes, ending at the last byte of key. Represent u64 fields as base-10 integer tokens without leading zeroes, use 'null' for null prev_cp, and use the exact decoded strings for all string fields"); ! cp.digest="'sha256:' followed by the lowercase hex SHA-256 of sign_input"
+#cp_ver ! cp.verify=M(seq("validate the checkpoint fields and the seq and prev_cp chain", "check count, first and last against the entire batch", "compute the Merkle root and check it against root", "verify sig over sign_input with the authorized key for alg", "apply any rotations and record the checkpoint"))
+#cp_scope ! cp.scope="checkpoints authenticate the ordered canonical clauses. Labels, resolution of references and the feed's URL require separate assurance"
+
+% 6. Offline Single-Statement Quote Proofs
+$ctx :normative
+#qp_goal ! qpf.scope="verify membership of a quoted clause sequence in a batch signed by a trusted key, even when the feed is offline"
+#qp_bundle ! qpf.fields={canonical_stmt:"exact UTF-8 clause sequence hashed by STELA.stela #digest after alias, table and context expansion, omitting label and trailing LF", index:"0-based leaf index in the batch", path:"ordered lowercase hex-encoded 32-byte sibling hashes from leaf to root per RFC 6962, up to ceil(log2(count)) siblings", cp:"checkpoint header {seq, prev_cp, count, root, ts, alg, key}", sig:"checkpoint signature, optional when this exact header was previously verified and cached for the same trusted key under the applicable policy"}
+#qp_ver ! qpf.verify=M(seq("validate the shared checkpoint fields and 0 <= index < cp.count", "check the clause syntax and canonical form without resolving document-local references", "compute d=SHA-256(UTF-8(canonical_stmt)) and leaf=SHA-256(0x00 || d)", "consume exactly the RFC 6962 path for (index, cp.count) and compare the resulting root with cp.root", "verify sig over cp.sign_input with a trusted public key for cp.alg, checking any inline key matches, or use the previously verified cached header when sig is omitted")) @url:https://www.rfc-editor.org/rfc/rfc6962.html#section-2.1.1
+#qp_lim ! qpf.limit="the proof authenticates the signer's commitment to the quoted clauses. The timestamp expresses the signer's claimed time. Actual publication time, authorship and later changes require separate evidence"
+
+% 7. Security & Local Policy
+$ctx :normative :security
+#sec_data ! sec.inert=M("treat all feed statements and quoted proofs as untrusted inert data per STELA.stela #sec_sep")
+#sec_pol ! sec.policy=M("enforce local policy on accepted tiers, origins and algorithms. Once a feed is accepted as Tier 1, require its verified chain for updates")
+#sec_dos ! sec.bounds=M("enforce local limits on max line length, batch count, proof path depth, and signature verification rate before allocating or verifying")
+
+% 8. Examples (Tier 1 served at https://bob.example/feed.stela)
+% Tier 1 uses the public Ed25519 test key from RFC 8032 section 7.1.
+$ctx :ex
+#ex_t0 ! tw.ex.tier0=["@stela/1", "#profile ! feed.nick=\"alice\" ^2026-12-11T16:00Z", "#1 ! cache.hit=0.97 ^2026-12-11T16:05Z :ops", "#2 + ~0ebac0574cd4 @url:https://bob.example/feed.stela#1 ^2026-12-11T16:06Z"]
+#ex_t1 ! tw.ex.tier1=["@stela/1", "#profile ! feed.nick=\"bob\"; ! feed.keys=[{id:\"k0\", alg:\"ed25519\", pub:\"hex:d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a\"}] ^2026-12-11T16:00Z", "#1 ! cache.hit=0.94 ^2026-12-11T16:05Z :ops", "#2 > cache.ttl->600s ^2026-12-11T16:06Z :ops", "#cp0 ! cp={seq:0, prev_cp:null, count:3, first:#profile, last:#2, root:\"sha256:698a369181adb7a9b5ddead2f8ada2337ddaca81aff409d05fc373c47c89b28f\", ts:\"2026-12-11T16:07:00Z\", alg:\"ed25519\", key:\"k0\", sig:\"cencJAeSMJxhQaKJTMEpcwftL7cALDtUDF0Qv4-ORRbFuE7rJZIQ_xpuVNIn2VEK30mNV2tmVqTfHIKYvQjHCA\"} :checkpoint"]
+#ex_qp ! tw.ex.quote_proof={canonical_stmt:"! cache.hit=0.94 ^2026-12-11T16:05Z :ops", index:1, path:["58a10b8068b80af4a4106fd0dcd834eac328e8cb3fa66fd621a506ef45629e21", "27318b05bfcf95aa6750d643105dec80d22685447cc4a0e3648441a1104561c2"], cp:{seq:0, prev_cp:null, count:3, root:"sha256:698a369181adb7a9b5ddead2f8ada2337ddaca81aff409d05fc373c47c89b28f", ts:"2026-12-11T16:07:00Z", alg:"ed25519", key:"k0"}, sig:"cencJAeSMJxhQaKJTMEpcwftL7cALDtUDF0Qv4-ORRbFuE7rJZIQ_xpuVNIn2VEK30mNV2tmVqTfHIKYvQjHCA"}
