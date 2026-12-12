@@ -1,0 +1,17 @@
+name = "vapela-server"
+main = "src/worker.ts"
+compatibility_date = "2026-01-01"
+
+[durable_objects]
+bindings = [
+  { name = "INBOX", class_name = "VapelaInboxDO" }
+]
+
+[[migrations]]
+tag = "v1"
+new_classes = ["VapelaInboxDO"]
+
+# Optional: uncomment to serve /feed.stela from R2 on the same origin.
+# [[r2_buckets]]
+# binding = "FEED_BUCKET"
+# bucket_name = "vapela-feed"

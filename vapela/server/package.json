@@ -1,0 +1,23 @@
+{
+  "name": "vapela-server",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "bun test",
+    "typecheck": "tsc --noEmit",
+    "dev:bun": "bun run src/bun.ts",
+    "dev:node": "node --experimental-strip-types src/node.ts",
+    "dev:deno": "deno run --allow-net --allow-env --allow-read --allow-write src/deno.ts"
+  },
+  "dependencies": {
+    "@hono/node-server": "^1.19.0",
+    "hono": "^4.10.0"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^4.20260101.0",
+    "@types/bun": "^1.3.0",
+    "@types/node": "^22.0.0",
+    "typescript": "^5.8.0"
+  }
+}
