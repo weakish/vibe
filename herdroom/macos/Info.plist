@@ -8,6 +8,8 @@
 	<string>Herdroom</string>
 	<key>CFBundleExecutable</key>
 	<string>Herdroom</string>
+	<key>CFBundleIconFile</key>
+	<string>AppIcon</string>
 	<key>CFBundleIdentifier</key>
 	<string>com.herdroom.menubar</string>
 	<key>CFBundleInfoDictionaryVersion</key>

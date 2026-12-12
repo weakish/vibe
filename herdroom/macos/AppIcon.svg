@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#35302a"/>
+      <stop offset="100%" stop-color="#1e1b18"/>
+    </linearGradient>
+    <linearGradient id="rim" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#f3eadc" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#f3eadc" stop-opacity="0.03"/>
+    </linearGradient>
+    <linearGradient id="track" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#f3eadc" stop-opacity="0.11"/>
+      <stop offset="100%" stop-color="#f3eadc" stop-opacity="0.16"/>
+    </linearGradient>
+    <linearGradient id="cool" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#9dc2f5"/>
+      <stop offset="100%" stop-color="#6094e3"/>
+    </linearGradient>
+    <linearGradient id="amber" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#f6c37f"/>
+      <stop offset="100%" stop-color="#e39642"/>
+    </linearGradient>
+    <linearGradient id="warm" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#ee867f"/>
+      <stop offset="100%" stop-color="#d6544b"/>
+    </linearGradient>
+    <filter id="shadow" x="-10%" y="-8%" width="120%" height="122%">
+      <feDropShadow dx="0" dy="18" stdDeviation="24" flood-color="#000000" flood-opacity="0.34"/>
+    </filter>
+    <filter id="barGlow" x="-15%" y="-8%" width="130%" height="116%">
+      <feDropShadow dx="0" dy="6" stdDeviation="8" flood-color="#000000" flood-opacity="0.28"/>
+    </filter>
+  </defs>
+
+  <!-- Apple macOS HIG icon grid: 824x824 squircle centered in 1024x1024 canvas -->
+  <g filter="url(#shadow)">
+    <rect x="100" y="100" width="824" height="824" rx="185" fill="url(#bg)"/>
+    <rect x="102" y="102" width="820" height="820" rx="183" fill="none" stroke="url(#rim)" stroke-width="4"/>
+  </g>
+
+  <!-- Three vertical quota meter tracks (matches menu bar icon) -->
+  <!-- Track geometry: width 116, height 500, y=262..762, gap 72, x = 266, 454, 642 -->
+  <rect x="266" y="262" width="116" height="500" rx="34" fill="url(#track)"/>
+  <rect x="454" y="262" width="116" height="500" rx="34" fill="url(#track)"/>
+  <rect x="642" y="262" width="116" height="500" rx="34" fill="url(#track)"/>
+
+  <!-- Bottom-aligned fills: height = weekly used, color = 5-hour remaining -->
+  <g filter="url(#barGlow)">
+    <!-- Left meter: cool blue, 40% used -->
+    <rect x="266" y="562" width="116" height="200" rx="34" fill="url(#cool)"/>
+    <!-- Middle meter: amber, 66% used -->
+    <rect x="454" y="432" width="116" height="330" rx="34" fill="url(#amber)"/>
+    <!-- Right meter: warm red, 88% used -->
+    <rect x="642" y="322" width="116" height="440" rx="34" fill="url(#warm)"/>
+  </g>
+</svg>

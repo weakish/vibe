@@ -17,6 +17,7 @@ app:
 	mkdir -p "${APP}/Contents/MacOS" "${APP}/Contents/Resources" && \
 	cp "$${bin_dir}/Herdroom" "${APP}/Contents/MacOS/Herdroom" && \
 	install -m 755 quota.py "${APP}/Contents/Resources/quota.py" && \
+	cp macos/AppIcon.icns "${APP}/Contents/Resources/AppIcon.icns" && \
 	cp macos/Info.plist "${APP}/Contents/Info.plist" && \
 	if command -v codesign >/dev/null 2>&1; then \
 		codesign --force --sign - "${APP}"; \
