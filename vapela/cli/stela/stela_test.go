@@ -7,15 +7,16 @@ import (
 	"testing"
 )
 
-func TestParseRepoSpecs(t *testing.T) {
-	specs := []string{
+func TestParseRepoDocuments(t *testing.T) {
+	documents := []string{
 		"README.stela",
 		"STELA.stela",
 		"TWSTELA.stela",
 		"DM.stela",
 		"VAPOR.stela",
+		"news/feed.stela",
 	}
-	for _, name := range specs {
+	for _, name := range documents {
 		t.Run(name, func(t *testing.T) {
 			raw, err := os.ReadFile(filepath.Join("..", "..", name))
 			if err != nil {
