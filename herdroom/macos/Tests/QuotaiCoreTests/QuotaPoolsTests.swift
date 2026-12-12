@@ -87,6 +87,94 @@ final class QuotaPoolsTests: XCTestCase {
         }
     }
 
+    func testStoredCustomPoolsAreSortedIntoCanonicalOrder() throws {
+        try withDefaults { defaults in
+            defaults.set([
+                ["agent": "codex", "pool": "extra"],
+                ["agent": "agy", "pool": "Other Models"],
+                ["agent": "grok", "pool": ""],
+            ], forKey: "menuBarPools")
+            var selection = MenuBarPoolSelection(defaults: defaults)
+            let extraCodex = QuotaPoolID(agent: "codex", pool: "extra")
+            let meters = [extraCodex, other, grok, gemini, codex].map { QuotaMeter(id: $0, weekly: 0.5) }
+            selection.update(meters: meters, installedAgents: ["grok", "agy", "codex"])
+            XCTAssertEqual(selection.meters.map(\.id), [grok, other, extraCodex])
+            XCTAssertEqual(
+                selection.meters.map(\.summary),
+                [
+                    "Grok: weekly 50% used",
+                    "Antigravity · Other Models: weekly 50% used, 5-hour unavailable",
+                    "Codex · extra: weekly 50% used, 5-hour unavailable",
+                ]
+            )
+            guard case let .submenu(_, entries) = selection.submenu else {
+                return XCTFail("expected pool options")
+            }
+            let submenuPoolIDs = entries.compactMap { entry -> QuotaPoolID? in
+                guard case let .option(_, .toggleMenuBarPool(id), _, _) = entry else { return nil }
+                return id
+            }
+            XCTAssertEqual(submenuPoolIDs, [grok, gemini, other, codex, extraCodex])
+        }
+    }
+
+    func testDetailsMenuMetersTooltipAndSubmenuSharePoolOrder() throws {
+        try withDefaults { defaults in
+            let stdout = """
+            [
+              {"agent":"codex","pool":"extra","window":"weekly","remaining":0.4,"resets":null,"detail":"extra plus"},
+              {"agent":"codex","window":"","remaining":null,"resets":null,"detail":"ordinary usage blocked"},
+              {"agent":"agy","window":"weekly","remaining":0.2,"resets":null,"detail":"Other Models"},
+              {"agent":"codex","pool":"codex","window":"5h","remaining":0.8,"resets":null,"detail":"codex plus"},
+              {"agent":"codex","pool":"codex","window":"weekly","remaining":0.6,"resets":null,"detail":"codex plus"},
+              {"agent":"agy","window":"5h","remaining":0.9,"resets":null,"detail":"Gemini Models"},
+              {"agent":"agy","window":"weekly","remaining":0.7,"resets":null,"detail":"Gemini Models"},
+              {"agent":"grok","window":"weekly","remaining":0.5,"resets":null,"detail":"SuperGrok"}
+            ]
+            """
+            let presentation = presentationAfterQuotaRun(
+                previous: .idle,
+                stdout: stdout,
+                stderr: "",
+                exitCode: 0,
+                failure: nil
+            )
+            var selection = MenuBarPoolSelection(defaults: defaults)
+            selection.update(meters: presentation.meters, installedAgents: ["grok", "agy", "codex"])
+
+            let extraCodex = QuotaPoolID(agent: "codex", pool: "extra")
+            XCTAssertEqual(presentation.meters.map(\.id), [grok, gemini, other, codex, extraCodex])
+            XCTAssertEqual(selection.meters.map(\.id), [grok, gemini, codex])
+
+            let entries = menuEntries(
+                presentation: presentation,
+                refreshing: false,
+                poolSubmenu: selection.submenu
+            )
+            XCTAssertEqual(
+                Array(entries.prefix(8)),
+                [
+                    .label("grok  weekly  50%  —  SuperGrok"),
+                    .label("agy  5h  90%  —  Gemini Models"),
+                    .label("agy  weekly  70%  —  Gemini Models"),
+                    .label("agy  weekly  20%  —  Other Models"),
+                    .label("codex  5h  80%  —  codex plus"),
+                    .label("codex  weekly  60%  —  codex plus"),
+                    .label("codex  weekly  40%  —  extra plus"),
+                    .label("codex  —  —  ordinary usage blocked"),
+                ]
+            )
+            guard case let .submenu(_, submenuEntries) = selection.submenu else {
+                return XCTFail("expected pool options")
+            }
+            let submenuPoolIDs = submenuEntries.compactMap { entry -> QuotaPoolID? in
+                guard case let .option(_, .toggleMenuBarPool(id), _, _) = entry else { return nil }
+                return id
+            }
+            XCTAssertEqual(submenuPoolIDs, [grok, gemini, other, codex, extraCodex])
+        }
+    }
+
     private func withDefaults(_ test: (UserDefaults) -> Void) throws {
         let name = "herdroom-menu-bar-tests-\(UUID().uuidString)"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: name))

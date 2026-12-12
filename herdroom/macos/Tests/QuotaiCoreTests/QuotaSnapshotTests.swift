@@ -31,11 +31,11 @@ final class QuotaSnapshotTests: XCTestCase {
         XCTAssertEqual(
             Array(entries.prefix(5)),
             [
+                .label("grok  —  —  Usage limits are managed by your team."),
                 .label("agy  weekly  88.9%  2h15m  Gemini Models"),
                 .label("agy  5h  100%  —  Gemini Models"),
                 .label("codex  5h  92%  due  plus"),
                 .label("codex  weekly  68%  due  plus"),
-                .label("grok  —  —  Usage limits are managed by your team."),
             ]
         )
         let reopened = menuEntries(
@@ -44,12 +44,12 @@ final class QuotaSnapshotTests: XCTestCase {
             now: now.addingTimeInterval(2 * 3600 + 14 * 60 + 30)
         )
         XCTAssertEqual(
-            reopened.first,
+            reopened[1],
             .label("agy  weekly  88.9%  <1m  Gemini Models")
         )
         let earlier = try Date.ISO8601FormatStyle().parse("2026-12-07T00:00:00Z")
         let earlierEntries = menuEntries(presentation: presentation, refreshing: false, now: earlier)
-        XCTAssertEqual(earlierEntries.first, .label("agy  weekly  88.9%  2d8h  Gemini Models"))
+        XCTAssertEqual(earlierEntries[1], .label("agy  weekly  88.9%  2d8h  Gemini Models"))
     }
 
     func testPartialFailureShowsRowsAndTheAgentError() {
@@ -87,8 +87,14 @@ final class QuotaSnapshotTests: XCTestCase {
             installedAgents: ["codex", "agy"], now: nextUpdate
         )
         let entries = menuEntries(presentation: partial, refreshing: false, now: nextUpdate)
-        XCTAssertTrue(entries.contains(.label("codex  weekly  75%  —  plus")))
-        XCTAssertTrue(entries.contains(.label("agy  5h  100%  —  Gemini Models  stale · updated 8m ago")))
+        XCTAssertEqual(
+            Array(entries.prefix(3)),
+            [
+                .label("agy  weekly  88.9%  20784d18h  Gemini Models  stale · updated 8m ago"),
+                .label("agy  5h  100%  —  Gemini Models  stale · updated 8m ago"),
+                .label("codex  weekly  75%  —  plus"),
+            ]
+        )
         XCTAssertTrue(entries.contains(.label("Updated just now")))
         XCTAssertEqual(partial.staleAgents, ["agy"])
         XCTAssertEqual(partial.updatedByAgent, ["codex": nextUpdate, "agy": firstUpdate])

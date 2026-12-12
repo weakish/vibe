@@ -45,23 +45,32 @@ public struct QuotaMeter: Equatable, Sendable {
     }
 }
 
+func quotaPoolID(for record: QuotaRecord) -> QuotaPoolID? {
+    guard QuotaPoolID.agents.contains(record.agent) else { return nil }
+    // An account-level Codex status row has no quota pool.
+    if record.agent == "codex" && record.window.isEmpty && record.remaining == nil {
+        return nil
+    }
+    let pool: String
+    switch record.agent {
+    case "agy":
+        pool = menuField(record.detail)
+    case "codex":
+        pool = record.pool.flatMap { $0.isEmpty ? nil : menuField($0) } ?? "codex"
+    default:
+        pool = ""
+    }
+    return QuotaPoolID(agent: record.agent, pool: pool)
+}
+
+func orderedQuotaRecords(_ records: [QuotaRecord]) -> [QuotaRecord] {
+    records.sorted(by: quotaRecordOrder)
+}
+
 func quotaMeters(from records: [QuotaRecord]) -> [QuotaMeter] {
     var meters: [QuotaPoolID: QuotaMeter] = [:]
-    for record in records where QuotaPoolID.agents.contains(record.agent) {
-        // An account-level Codex status row has no quota pool.
-        if record.agent == "codex" && record.window.isEmpty && record.remaining == nil {
-            continue
-        }
-        let pool: String
-        switch record.agent {
-        case "agy":
-            pool = menuField(record.detail)
-        case "codex":
-            pool = record.pool.flatMap { $0.isEmpty ? nil : menuField($0) } ?? "codex"
-        default:
-            pool = ""
-        }
-        let id = QuotaPoolID(agent: record.agent, pool: pool)
+    for record in records {
+        guard let id = quotaPoolID(for: record) else { continue }
         var meter = meters[id] ?? QuotaMeter(id: id)
         if let remaining = record.remaining, (0...1).contains(remaining) {
             switch record.window.lowercased() {
@@ -94,7 +103,7 @@ public struct MenuBarPoolSelection: Sendable {
                       let pool = item["pool"] else { return nil }
                 let id = QuotaPoolID(agent: agent, pool: pool)
                 return seen.insert(id).inserted ? id : nil
-            }.prefix(Self.limit))
+            }.prefix(Self.limit)).sorted(by: poolOrder)
         }
     }
 
@@ -126,8 +135,8 @@ public struct MenuBarPoolSelection: Sendable {
         } else {
             guard next.count < Self.limit, available.contains(where: { $0.id == id }) else { return }
             next.append(id)
-            next.sort(by: poolOrder)
         }
+        next.sort(by: poolOrder)
         custom = next
         defaults.set(next.map { ["agent": $0.agent, "pool": $0.pool] }, forKey: Self.defaultsKey)
     }
@@ -152,10 +161,33 @@ public struct MenuBarPoolSelection: Sendable {
     }
 }
 
-private func poolOrder(_ lhs: QuotaPoolID, _ rhs: QuotaPoolID) -> Bool {
-    let agents = QuotaPoolID.agents
+private func quotaRecordOrder(_ lhs: QuotaRecord, _ rhs: QuotaRecord) -> Bool {
     if lhs.agent != rhs.agent {
-        return (agents.firstIndex(of: lhs.agent) ?? agents.count) < (agents.firstIndex(of: rhs.agent) ?? agents.count)
+        return agentOrder(lhs.agent, rhs.agent)
+    }
+    switch (quotaPoolID(for: lhs), quotaPoolID(for: rhs)) {
+    case let (lhsPool?, rhsPool?):
+        return poolOrder(lhsPool, rhsPool)
+    case (.some, .none):
+        return true
+    case (.none, .some), (.none, .none):
+        return false
+    }
+}
+
+private func agentOrder(_ lhs: String, _ rhs: String) -> Bool {
+    let agents = QuotaPoolID.agents
+    let lhsIndex = agents.firstIndex(of: lhs) ?? agents.count
+    let rhsIndex = agents.firstIndex(of: rhs) ?? agents.count
+    if lhsIndex != rhsIndex {
+        return lhsIndex < rhsIndex
+    }
+    return lhs < rhs
+}
+
+private func poolOrder(_ lhs: QuotaPoolID, _ rhs: QuotaPoolID) -> Bool {
+    if lhs.agent != rhs.agent {
+        return agentOrder(lhs.agent, rhs.agent)
     }
     if lhs.agent == "codex", (lhs.pool == "codex") != (rhs.pool == "codex") {
         return lhs.pool == "codex"

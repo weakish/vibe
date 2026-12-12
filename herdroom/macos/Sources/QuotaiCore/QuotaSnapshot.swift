@@ -107,7 +107,7 @@ public func menuEntries(
     if presentation.records.isEmpty && notes.isEmpty {
         entries.append(.label(refreshing ? "Refreshing…" : "No quotas"))
     }
-    entries.append(contentsOf: presentation.records.map { record in
+    entries.append(contentsOf: orderedQuotaRecords(presentation.records).map { record in
         let text = recordLine(record, now: now)
         guard presentation.staleAgents.contains(record.agent) else { return .label(text) }
         let age = presentation.updatedByAgent[record.agent].map { updateAge(since: $0, now: now) }
@@ -233,7 +233,7 @@ public func presentationAfterQuotaRun(
     }
     return QuotaPresentation(
         meters: quotaMeters(from: freshRecords),
-        records: freshRecords + cachedRecords,
+        records: orderedQuotaRecords(freshRecords + cachedRecords),
         skipLines: split.skips,
         errorLines: errors,
         updatedByAgent: updatedByAgent,
