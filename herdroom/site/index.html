@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Herdroom — Grok, Antigravity, and Codex in the menu bar</title>
+  <meta name="description" content="Herdroom is a macOS menu bar app that shows remaining Grok, Antigravity, and Codex quota without cookies or private APIs. Compared with Headroom, CodexBar, and QuotaBar.">
+  <link rel="canonical" href="https://herdroom.mmap.page/">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="site.css">
+</head>
+<body>
+  <div class="menu-bar" role="region" aria-label="Interactive Herdroom menu bar demo">
+    <a
+      class="menu-bar-link"
+      href="https://github.com/weakish/vibe/tree/master/herdroom"
+      aria-labelledby="herdroom-source-title"
+    >
+      <svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true">
+        <title id="herdroom-source-title">Herdroom source on GitHub</title>
+        <path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/>
+      </svg>
+    </a>
+
+    <div class="menu-bar-anchor" id="herdroom-anchor">
+      <button
+        type="button"
+        class="status-trigger"
+        id="herdroom-trigger"
+        aria-haspopup="menu"
+        aria-expanded="false"
+        aria-controls="herdroom-menu"
+        aria-label="Herdroom menu bar demo"
+      >
+        <span class="quota-icon" id="herdroom-icon" aria-hidden="true">
+          <span style="--used: 54%; --fill: var(--meter-neutral)"></span>
+          <span style="--used: 11.1%; --fill: var(--meter-cool)"></span>
+          <span style="--used: 32%; --fill: var(--meter-amber)"></span>
+        </span>
+      </button>
+
+      <div class="mac-menu" id="herdroom-menu" role="menu" aria-label="Herdroom" hidden></div>
+    </div>
+
+    <span class="dim menu-clock" id="menu-clock">Mon 9:41 AM</span>
+  </div>
+
+  <div class="wrap">
+    <header class="intro">
+      <div>
+        <h1 class="word">Herdroom</h1>
+        <p class="lede">Remaining quota for Grok, Antigravity, and Codex, in one macOS menu bar item.</p>
+      </div>
+      <p class="aside">
+        <strong>Up to three quota meters in one icon.</strong>
+        Fill height shows weekly quota used. Color shows 5-hour quota remaining. Blue means above 50%, amber means 20% to 50%, red means below 20%, and gray means unavailable. Hover over or select the quota icon above to try the demo with sample data.
+      </p>
+    </header>
+
+    <main>
+      <h2>Where the numbers come from</h2>
+      <p>Herdroom reads quota through the official CLIs you’re already signed into, avoiding browser cookies, dashboard scraping, and direct calls to private vendor APIs.</p>
+      <ul class="sources">
+        <li>
+          <h3>Grok</h3>
+          <p>A throwaway tmux session, or a private Herdr session when tmux is not installed, opens the Grok TUI and reads <code>/usage</code>. The shell command <code>grok usage</code> does not return the plan.</p>
+        </li>
+        <li>
+          <h3>Antigravity</h3>
+          <p><code>agy -p "/usage" --output-format json</code>. Each bucket’s remaining fraction and reset time become a row. The group name is the detail.</p>
+        </li>
+        <li>
+          <h3>Codex</h3>
+          <p>A local <code>codex app-server</code> answers <code>account/rateLimits/read</code>. Herdroom does not open <code>~/.codex/auth.json</code>. Codex keeps the session.</p>
+        </li>
+      </ul>
+      <p>Herdroom silently skips agents it cannot find on <code>PATH</code>. There is no notification, pace estimate, or usage history.</p>
+
+      <h2>Beside the other menu bar apps</h2>
+      <div class="table-scroll">
+        <table>
+          <caption>QuotaBar’s figures are from quota.bar in December 2026, version 0.6.8.</caption>
+          <thead>
+            <tr>
+              <th></th>
+              <th>Herdroom</th>
+              <th><a href="https://github.com/aisk/headroom-macos">Headroom</a></th>
+              <th><a href="https://github.com/steipete/CodexBar">CodexBar</a></th>
+              <th><a href="https://quota.bar/">QuotaBar</a></th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <th>Providers</th>
+              <td>Grok, Antigravity, Codex</td>
+              <td>Antigravity, Claude Code, Codex, Grok</td>
+              <td>116+ providers, including Codex, Claude, Grok, Antigravity, and Cursor.</td>
+              <td>34 services, including Grok, Antigravity, Codex, Claude, and Cursor.</td>
+            </tr>
+            <tr>
+              <th>Grok fetch</th>
+              <td>Official Grok TUI (<code>/usage</code>) in a throwaway tmux or private Herdr session. No cookies or private APIs.</td>
+              <td><code>grok agent stdio</code> (<code>_x.ai/billing</code> JSON-RPC). No cookies or credentials read.</td>
+              <td><code>grok agent stdio</code>, <code>~/.grok/auth.json</code> CLI-proxy REST API, or <code>grok.com</code> browser cookies / gRPC-web fallback.</td>
+              <td>Billing API using the Grok CLI’s saved token or a pasted token. Local Grok Bot or Cursor sessions for linked plans.</td>
+            </tr>
+            <tr>
+              <th>Codex fetch</th>
+              <td><code>codex app-server</code> (<code>account/rateLimits/read</code>). Does not read <code>auth.json</code> or cookies.</td>
+              <td><code>codex app-server</code> (<code>account/rateLimits/read</code>). Does not read <code>auth.json</code> or cookies.</td>
+              <td>PAT, OAuth via <code>~/.codex/auth.json</code>, <code>codex app-server</code> RPC, or optional OpenAI browser cookies.</td>
+              <td>Reuses local Codex CLI sign-in / <code>auth.json</code> tokens against ChatGPT backend usage API.</td>
+            </tr>
+            <tr>
+              <th>Antigravity fetch</th>
+              <td><code>agy -p "/usage" --output-format json</code>. No cookies or private APIs.</td>
+              <td><code>agy -p /usage --output-format json</code>. No cookies or private APIs.</td>
+              <td><code>agy -p /usage --output-format json</code>, a CLI <code>statusLine</code> snapshot, local language server probing, or Google OAuth.</td>
+              <td>Local language server, <code>agy</code> CLI quota report, or saved Google OAuth for Cloud Code quota.</td>
+            </tr>
+            <tr>
+              <th>Menu bar</th>
+              <td>Up to three selectable meters. Height shows weekly quota used, and fill color shows 5-hour quota remaining.</td>
+              <td>Up to three horizontal bars (one per enabled tool), filled by remaining quota for the most constrained window.</td>
+              <td>Tiny usage meter per provider (or merged icon switcher) with incident badges.</td>
+              <td>Several icon styles, including rings and a percent.</td>
+            </tr>
+            <tr>
+              <th>Also on screen</th>
+              <td>The dropdown menu.</td>
+              <td>Usage popover, right-click menu, and Settings (launch at login, tool selection, account email visibility).</td>
+              <td>Menu popover with provider cards, reset countdowns, cost/spend views, and Settings. Also Linux desktop app.</td>
+              <td>Notch, screen edge, desktop cards, and the Dock.</td>
+            </tr>
+            <tr>
+              <th>Refresh</th>
+              <td>5, 15, 30, or 60 minutes, or off. Default 15. Optional refresh on open when the last check is at least a minute old.</td>
+              <td>1, 2, 5, 10, 15, 30, or 60 minutes (default 5), or off. Optional refresh on open (default on, 2m cooldown).</td>
+              <td>Configurable automatic polling and manual refresh.</td>
+              <td>Reads on this Mac and can notify. The public page does not state one fixed interval.</td>
+            </tr>
+            <tr>
+              <th>When it gets tight</th>
+              <td>The percent is the warning. Nothing else fires.</td>
+              <td>Red fill when more than 0% and at most 10% remains. Empty bar at 0%. No notifications.</td>
+              <td>Dimmed/colored indicators, incident badges, and notifications.</td>
+              <td>Notifications, pace warnings, and spend budgets.</td>
+            </tr>
+            <tr>
+              <th>Platforms</th>
+              <td>macOS 12 or later (menu bar app); standalone CLI on macOS and Linux.</td>
+              <td>macOS 13 or later (Apple silicon or Intel). <a href="https://github.com/aisk/headroom">Headroom for Windows</a> requires Windows 10 version 2004 or later.</td>
+              <td>macOS 14 or later (Sonoma); also Linux desktop app and CLI.</td>
+              <td>macOS 14 or later (Apple silicon or Intel). macOS only.</td>
+            </tr>
+            <tr>
+              <th>Install</th>
+              <td><a href="https://github.com/weakish/vibe/tree/master/herdroom">Build from source</a>. The script ad-hoc signs the app. No Homebrew cask.</td>
+              <td>Universal DMG from GitHub Releases (not notarized), or build with Xcode 16.</td>
+              <td><code>brew install --cask codexbar</code> or GitHub Releases.</td>
+              <td>Notarized DMG, or <code>brew install --cask quotabar</code> from <code>gentpan/tap</code>.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h2>Build</h2>
+      <p><code>build-app.sh</code> produces a self-contained <code>Herdroom.app</code> you can move to <code>/Applications</code>. Herdroom looks for <code>grok</code>, <code>agy</code>, and <code>codex</code> in your login shell <code>PATH</code> as well as <code>/opt/homebrew/bin</code>, <code>/usr/local/bin</code>, <code>~/.local/bin</code>, and <code>~/bin</code>.</p>
+      <p>There is no prebuilt binary release — vibe beats shipping.</p>
+      <pre class="build"><span># on a Mac</span>
+git clone https://github.com/weakish/vibe.git
+cd vibe/herdroom/macos
+./build-app.sh
+open Herdroom.app</pre>
+
+      <h2>CLI</h2>
+      <p><code>herdroom/quota.py</code> also runs standalone on macOS and Linux using Python 3 with no third-party packages. It prints a table to a terminal and JSON when piped.</p>
+      <pre class="build"><span># run directly, or install as `herdroom` (default PREFIX=/usr/local)</span>
+cd herdroom
+./quota.py
+make install
+herdroom | jq '.'</pre>
+    </main>
+
+    <footer>
+      <p class="warning"><strong>Warning:</strong> 100% vibe coding, 0% human review.</p>
+      <p>Herdroom is independently developed without referencing Headroom’s code or documentation during development, though it is heavily inspired by Headroom’s “never reads your credentials” idea. Herdroom is not affiliated with Headroom, xAI, Google, OpenAI, or Herdr.</p>
+    </footer>
+  </div>
+
+  <script src="site.js"></script>
+</body>
+</html>

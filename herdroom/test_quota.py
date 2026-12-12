@@ -88,6 +88,7 @@ class QuotaParsers(unittest.TestCase):
         result = {"rateLimitsByLimitId": {"codex": weekly, "other": weekly}}
         rows = quota.rows_from_codex_rate_limits(result)
         self.assertEqual([row.detail for row in rows], ["codex plus", "other plus"])
+        self.assertEqual([record["pool"] for record in quota.quota_summary_records(rows)], ["codex", "other"])
 
     def test_codex_reports_blocked_ordinary_usage_and_rpc_errors(self):
         result = codex_result()
@@ -246,21 +247,17 @@ class QuotaParsers(unittest.TestCase):
         self.assertEqual(quota.window_label_from_minutes(90), "90m")
         self.assertEqual(quota.window_label_from_minutes(None), "")
 
-    def test_skip_reasons_omit_only_missing_agents(self):
-        self.assertEqual(
-            quota.quota_skip_reasons({"agy", "codex"}, None),
-            ["skip grok: not on PATH"],
-        )
-        self.assertEqual(
-            quota.quota_skip_reasons({"grok", "agy", "codex"}, None),
-            ["skip grok: herdr or tmux is required"],
-        )
-        self.assertEqual(quota.quota_skip_reasons({"grok", "herdr", "agy", "codex"}, "herdr"), [])
-        self.assertEqual(quota.quota_skip_reasons({"grok", "tmux", "agy", "codex"}, "tmux"), [])
-        self.assertEqual(
-            quota.quota_skip_reasons(set(), None),
-            ["skip agy: not on PATH", "skip codex: not on PATH", "skip grok: not on PATH"],
-        )
+    def test_main_reports_missing_host_for_installed_grok(self):
+        row = quota.QuotaRow("codex", "weekly", 1.0, None, "")
+        stdout = io.StringIO()
+        stderr = io.StringIO()
+        with patch.object(quota, "installed_commands", return_value={"grok", "codex"}), \
+             patch.object(quota, "query_codex_quota", return_value=[row]), \
+             patch.object(quota.sys, "stdout", stdout), \
+             patch.object(quota.sys, "stderr", stderr):
+            self.assertEqual(quota.main(), 0)
+        self.assertEqual(json.loads(stdout.getvalue())[0]["agent"], "codex")
+        self.assertEqual(stderr.getvalue(), "skip grok: herdr or tmux is required\n")
 
     def test_grok_host_prefers_tmux_when_it_is_installed(self):
         def fail_probe():
@@ -311,18 +308,20 @@ class QuotaParsers(unittest.TestCase):
             with self.assertRaises(quota.QuotaError):
                 quota.herdr_server_is_running()
 
-    def test_main_skips_missing_grok_when_a_host_exists(self):
+    def test_main_silently_skips_missing_agents_when_a_host_exists(self):
         row = quota.QuotaRow("agy", "weekly", 1.0, None, "")
         for host in ("tmux", "herdr"):
+            stderr = io.StringIO()
             with self.subTest(host=host), \
                  patch.object(quota, "installed_commands", return_value={"agy", host}), \
                  patch.object(quota, "herdr_server_is_running", return_value=True), \
                  patch.object(quota, "query_agy_quota", return_value=[row]), \
                  patch.object(quota, "query_grok_quota") as grok_query, \
                  patch.object(quota.sys, "stdout", io.StringIO()), \
-                 patch.object(quota.sys, "stderr", io.StringIO()):
+                 patch.object(quota.sys, "stderr", stderr):
                 self.assertEqual(quota.main(), 0)
-            grok_query.assert_not_called()
+                grok_query.assert_not_called()
+                self.assertEqual(stderr.getvalue(), "")
 
     def test_private_herdr_client_size_is_read_from_the_server_log(self):
         with tempfile.TemporaryDirectory() as config_dir, \

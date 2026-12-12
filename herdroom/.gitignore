@@ -1,0 +1,4 @@
+macos/.build/
+macos/.swiftpm/
+macos/Quotai.app/
+macos/Herdroom.app/

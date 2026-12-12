@@ -1,0 +1,96 @@
+import Foundation
+import XCTest
+@testable import QuotaiCore
+
+final class QuotaPoolsTests: XCTestCase {
+    private let grok = QuotaPoolID(agent: "grok", pool: "")
+    private let gemini = QuotaPoolID(agent: "agy", pool: "Gemini Models")
+    private let other = QuotaPoolID(agent: "agy", pool: "Other Models")
+    private let codex = QuotaPoolID(agent: "codex", pool: "codex")
+
+    func testEachPoolUsesItsOwnWeeklyAndFiveHourWindows() throws {
+        let records = try parseQuotaStdout("""
+        [
+          {"agent":"agy","detail":"Other Models","window":"weekly","remaining":0,"resets":null},
+          {"agent":"agy","detail":"Other Models","window":"5h","remaining":0.5,"resets":null},
+          {"agent":"agy","detail":"Gemini Models","window":"weekly","remaining":0.8,"resets":null},
+          {"agent":"agy","detail":"Gemini Models","window":"weekly","remaining":0.7,"resets":null},
+          {"agent":"agy","detail":"Gemini Models","window":"5h","remaining":0.19,"resets":null},
+          {"agent":"agy","detail":"Gemini Models","window":"24h","remaining":0.01,"resets":null},
+          {"agent":"codex","detail":"plus","window":"5h","remaining":0.51,"resets":null},
+          {"agent":"codex","pool":"extra","detail":"extra plus","window":"weekly","remaining":0.22,"resets":null},
+          {"agent":"grok","detail":"","window":"weekly","remaining":0.3,"resets":null}
+        ]
+        """)
+        let meters = quotaMeters(from: records)
+        XCTAssertEqual(meters.map(\.id), [grok, gemini, other, codex, QuotaPoolID(agent: "codex", pool: "extra")])
+        XCTAssertEqual(meters.map(\.weekly), [0.3, 0.7, 0, nil, 0.22])
+        XCTAssertEqual(meters.map(\.fiveHour), [nil, 0.19, 0.5, 0.51, nil])
+        XCTAssertEqual(meters.map(\.shortWindowColor), [.neutral, .warm, .amber, .cool, .neutral])
+        XCTAssertEqual(meters[1].summary, "Antigravity · Gemini Models: weekly 30% used, 5-hour 19% remaining")
+        XCTAssertEqual(meters[2].weeklyUsed, 1)
+        XCTAssertNil(meters[3].weeklyUsed)
+    }
+
+    func testWeeklyResetLeavesAnEmptyBarAndReadableFiveHourQuota() {
+        let meter = QuotaMeter(id: codex, weekly: 1, fiveHour: 0.05)
+        XCTAssertEqual(meter.weeklyUsed, 0)
+        XCTAssertEqual(meter.shortWindowColor, .warm)
+        XCTAssertEqual(meter.summary, "Codex: weekly 0% used, 5-hour 5% remaining")
+    }
+
+    func testAutomaticSlotsPreferOnePoolPerInstalledAgent() throws {
+        try withDefaults { defaults in
+            var selection = MenuBarPoolSelection(defaults: defaults)
+            let meters = [other, codex, grok, gemini].map { QuotaMeter(id: $0, weekly: 0.5) }
+            selection.update(meters: meters.filter { $0.id != grok }, installedAgents: ["agy", "codex"])
+            XCTAssertEqual(selection.meters.map(\.id), [gemini, other, codex])
+            selection.update(meters: meters, installedAgents: ["grok", "agy", "codex"])
+            XCTAssertEqual(selection.meters.map(\.id), [grok, gemini, codex])
+            guard case let .submenu(_, entries) = selection.submenu else {
+                return XCTFail("expected pool options")
+            }
+            XCTAssertTrue(entries.contains(.option(
+                title: "Antigravity · Other Models",
+                action: .toggleMenuBarPool(other),
+                checked: false,
+                enabled: false
+            )))
+        }
+    }
+
+    func testCustomSelectionSurvivesFailuresAndPersistsAcrossLaunches() throws {
+        try withDefaults { defaults in
+            var selection = MenuBarPoolSelection(defaults: defaults)
+            let agents: Set<String> = ["grok", "agy", "codex"]
+            let meters = [grok, gemini, other, codex].map { QuotaMeter(id: $0, weekly: 0.5) }
+            selection.update(meters: meters, installedAgents: agents)
+            selection.toggle(other, defaults: defaults)
+            XCTAssertEqual(selection.meters.map(\.id), [grok, gemini, codex])
+            selection.toggle(grok, defaults: defaults)
+            selection.toggle(other, defaults: defaults)
+
+            var restored = MenuBarPoolSelection(defaults: defaults)
+            restored.update(meters: meters.filter { $0.id.agent != "agy" }, installedAgents: agents)
+            XCTAssertEqual(restored.meters.map(\.id), [gemini, other, codex])
+            XCTAssertEqual(restored.meters.map(\.weekly), [nil, nil, 0.5])
+            restored.update(meters: meters.filter { $0.id.agent != "agy" }, installedAgents: ["grok", "codex"])
+            XCTAssertEqual(restored.meters.map(\.id), [codex])
+            restored.update(meters: meters, installedAgents: agents)
+            XCTAssertEqual(restored.meters.map(\.id), [gemini, other, codex])
+            for id in [gemini, other, codex] {
+                restored.toggle(id, defaults: defaults)
+            }
+            var empty = MenuBarPoolSelection(defaults: defaults)
+            empty.update(meters: meters, installedAgents: agents)
+            XCTAssertTrue(empty.meters.isEmpty)
+        }
+    }
+
+    private func withDefaults(_ test: (UserDefaults) -> Void) throws {
+        let name = "herdroom-menu-bar-tests-\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: name))
+        defer { defaults.removePersistentDomain(forName: name) }
+        test(defaults)
+    }
+}

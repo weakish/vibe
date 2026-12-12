@@ -62,6 +62,7 @@ class QuotaRow:
     remaining: float | None
     resets_at: datetime | None
     detail: str
+    pool: str = ""
 
 
 def command_is_installed(name: str) -> bool:
@@ -92,19 +93,6 @@ def grok_host(installed: set[str]) -> str | None:
     if "herdr" in installed:
         return "herdr"
     return None
-
-
-def quota_skip_reasons(installed: set[str], host: str | None) -> list[str]:
-    reasons = []
-    if "agy" not in installed:
-        reasons.append("skip agy: not on PATH")
-    if "codex" not in installed:
-        reasons.append("skip codex: not on PATH")
-    if "grok" not in installed:
-        reasons.append("skip grok: not on PATH")
-    elif host is None:
-        reasons.append("skip grok: herdr or tmux is required")
-    return reasons
 
 
 def installed_commands() -> set[str]:
@@ -192,7 +180,7 @@ def codex_result_or_error(message: dict) -> dict:
     return result
 
 
-def rows_from_codex_snapshot(snapshot: dict, detail: str) -> list[QuotaRow]:
+def rows_from_codex_snapshot(snapshot: dict, limit_id: str, detail: str) -> list[QuotaRow]:
     rows: list[QuotaRow] = []
     for key in ("primary", "secondary"):
         window = snapshot.get(key)
@@ -210,6 +198,7 @@ def rows_from_codex_snapshot(snapshot: dict, detail: str) -> list[QuotaRow]:
                 remaining=(100 - float(used)) / 100,
                 resets_at=parse_unix_seconds(window.get("resetsAt")),
                 detail=detail,
+                pool=limit_id or "codex",
             )
         )
     return rows
@@ -240,7 +229,7 @@ def rows_from_codex_rate_limits(result: dict) -> list[QuotaRow]:
     rows: list[QuotaRow] = []
     for limit_id, snapshot in snapshots:
         detail = codex_snapshot_detail(limit_id, snapshot, several_limits)
-        rows.extend(rows_from_codex_snapshot(snapshot, detail))
+        rows.extend(rows_from_codex_snapshot(snapshot, limit_id, detail))
     if result.get("ordinaryUsageAllowed") is False:
         rows.append(
             QuotaRow(
@@ -475,15 +464,16 @@ def quota_summary_records(rows: list[QuotaRow]) -> list[dict]:
     records = []
     for row in rows:
         reset = format_reset(row.resets_at)
-        records.append(
-            {
-                "agent": row.agent,
-                "window": row.window,
-                "remaining": row.remaining,
-                "resets": None if reset == "—" else reset,
-                "detail": row.detail,
-            }
-        )
+        record = {
+            "agent": row.agent,
+            "window": row.window,
+            "remaining": row.remaining,
+            "resets": None if reset == "—" else reset,
+            "detail": row.detail,
+        }
+        if row.pool:
+            record["pool"] = row.pool
+        records.append(record)
     return records
 
 
@@ -977,7 +967,7 @@ def query_grok_quota(host: str) -> list[QuotaRow]:
 
 
 def query_agy_quota() -> list[QuotaRow]:
-    result = run_command(["agy", "usage", "--json"], timeout=60)
+    result = run_command(["agy", "-p", "/usage", "--output-format", "json"], timeout=60)
     if result.returncode != 0:
         detail = (result.stderr or result.stdout or "").strip()
         raise QuotaError(detail or f"agy usage exited {result.returncode}")
@@ -1083,7 +1073,7 @@ def query_codex_quota() -> list[QuotaRow]:
         deadline = time.monotonic() + CODEX_TIMEOUT_SECONDS
         write_codex_message(
             proc,
-            {"id": 1, "method": "initialize", "params": {"clientInfo": {"name": "quotai", "version": "0"}}},
+            {"id": 1, "method": "initialize", "params": {"clientInfo": {"name": "herdroom", "version": "0"}}},
         )
         codex_result_or_error(read_codex_response(lines, 1, deadline, stderr_parts))
         write_codex_message(proc, {"method": "initialized"})
@@ -1102,15 +1092,15 @@ def main() -> int:
     installed = installed_commands()
     host = grok_host(installed) if "grok" in installed else None
     errors: list[str] = []
-    for reason in quota_skip_reasons(installed, host):
-        print(reason, file=sys.stderr)
     queries = []
     if "agy" in installed:
         queries.append(("agy", query_agy_quota))
     if "codex" in installed:
         queries.append(("codex", query_codex_quota))
-    if "grok" in installed and host is not None:
+    if host is not None:
         queries.append(("grok", lambda: query_grok_quota(host)))
+    elif "grok" in installed:
+        print("skip grok: herdr or tmux is required", file=sys.stderr)
     rows: list[QuotaRow] = []
     for agent, query in queries:
         try:
