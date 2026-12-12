@@ -155,7 +155,7 @@
             </tr>
             <tr>
               <th>Install</th>
-              <td><a href="https://github.com/weakish/vibe/tree/master/herdroom">Build from source</a>. The script ad-hoc signs the app. No Homebrew cask.</td>
+              <td><a href="https://github.com/weakish/vibe/tree/master/herdroom">Build from source</a>. <code>make app</code> ad-hoc signs the app. No Homebrew cask.</td>
               <td>Universal DMG from GitHub Releases (not notarized), or build with Xcode 16.</td>
               <td><code>brew install --cask codexbar</code> or GitHub Releases.</td>
               <td>Notarized DMG, or <code>brew install --cask quotabar</code> from <code>gentpan/tap</code>.</td>
@@ -165,13 +165,13 @@
       </div>
 
       <h2>Build</h2>
-      <p><code>build-app.sh</code> produces a self-contained <code>Herdroom.app</code> you can move to <code>/Applications</code>. Herdroom looks for <code>grok</code>, <code>agy</code>, and <code>codex</code> in your login shell <code>PATH</code> as well as <code>/opt/homebrew/bin</code>, <code>/usr/local/bin</code>, <code>~/.local/bin</code>, and <code>~/bin</code>.</p>
+      <p><code>make app</code> produces a self-contained <code>macos/Herdroom.app</code> you can move to <code>/Applications</code>. Herdroom looks for <code>grok</code>, <code>agy</code>, and <code>codex</code> in your login shell <code>PATH</code> as well as <code>/opt/homebrew/bin</code>, <code>/usr/local/bin</code>, <code>~/.local/bin</code>, and <code>~/bin</code>.</p>
       <p>There is no prebuilt binary release — vibe beats shipping.</p>
       <pre class="build"><span># on a Mac</span>
 git clone https://github.com/weakish/vibe.git
-cd vibe/herdroom/macos
-./build-app.sh
-open Herdroom.app</pre>
+cd vibe/herdroom
+make app
+open macos/Herdroom.app</pre>
 
       <h2>CLI</h2>
       <p><code>herdroom/quota.py</code> also runs standalone on macOS and Linux using Python 3 with no third-party packages. It prints a table to a terminal and JSON when piped.</p>
