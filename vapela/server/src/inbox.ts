@@ -1,4 +1,5 @@
 export const DM_PROTO_VERSION = "vapela-dm/1";
+export const DM_AES_256_GCM = "aes-256-gcm";
 
 export const KEM_CIPHERTEXT_SIZES: Readonly<Record<string, number>> = {
   "ml-kem-768": 1088,
@@ -8,7 +9,7 @@ export const KEM_CIPHERTEXT_SIZES: Readonly<Record<string, number>> = {
 };
 
 export const SUPPORTED_AEADS: ReadonlySet<string> = new Set([
-  "aes-256-gcm",
+  DM_AES_256_GCM,
   "chacha20-poly1305",
 ]);
 
@@ -36,14 +37,38 @@ export interface InboxConfig {
   now?: () => number;
 }
 
-export interface AdmitResult {
-  status: 202 | 400 | 409 | 410 | 429 | 503;
-  error?: string;
+export interface ImmediateReply {
+  reply: Envelope;
+  deadlineMs: number;
 }
+
+export type AdmitResult =
+  | ({ status: 200 } & ImmediateReply)
+  | { status: 202; envelope?: Envelope }
+  | { status: 400 | 409 | 410 | 429 | 503; error?: string };
 
 export interface InboxBackend {
   admit(raw: Uint8Array, source: string): Promise<AdmitResult> | AdmitResult;
   pop(): Promise<Envelope | null> | Envelope | null;
+  removeQueued?(envelope: Envelope, deadlineMs: number): Promise<boolean> | boolean;
+}
+
+export async function replyToAdmission(
+  result: AdmitResult,
+  inbox: InboxBackend,
+  replyToEnvelope?: (env: Envelope) => Promise<ImmediateReply | null>,
+): Promise<AdmitResult> {
+  if (
+    result.status !== 202 || !result.envelope || !inbox.removeQueued ||
+    !replyToEnvelope
+  ) {
+    return result;
+  }
+  const reply = await replyToEnvelope(result.envelope);
+  if (reply && await inbox.removeQueued(result.envelope, reply.deadlineMs)) {
+    return { status: 200, ...reply };
+  }
+  return result;
 }
 
 interface QueuedEnvelope {
@@ -68,7 +93,7 @@ const REQUIRED_FIELDS = [
   "ct",
 ] as const;
 
-const KEY_ID_RE = /^[A-Za-z0-9_-]+$/;
+export const KEY_ID_RE = /^[A-Za-z0-9_-]+$/;
 const B64URL_RE = /^[A-Za-z0-9_-]+$/;
 const RFC3339_UTC_RE =
   /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.(\d{1,9}))?Z$/;
@@ -182,16 +207,15 @@ export class MemoryInbox implements InboxBackend {
     this.replay.set(env.id, expMs + this.skewAllowanceMs);
     this.queue.push({ env, expiresAtMs: expMs });
     if (expMs < this.nextExpiryMs) this.setExpiryTimer(expMs, nowMs);
-    return { status: 202 };
+    return { status: 202, envelope: env };
   }
 
   pop(): Envelope | null {
-    if (this.closed) {
-      return null;
-    }
-    this.evictExpired(this.now());
-    const item = this.queue.shift();
-    return item ? item.env : null;
+    return this.popMatching(() => true);
+  }
+
+  removeQueued(envelope: Envelope, deadlineMs: number): boolean {
+    return this.popMatching((env) => env === envelope, deadlineMs) !== null;
   }
 
   close(): void {
@@ -200,6 +224,23 @@ export class MemoryInbox implements InboxBackend {
     this.queue.length = 0;
     this.replay.clear();
     this.rates.clear();
+  }
+
+  private popMatching(matches: (env: Envelope) => boolean, deadlineMs = Infinity): Envelope | null {
+    if (this.closed) {
+      return null;
+    }
+    const nowMs = this.now();
+    this.evictExpired(nowMs);
+    if (nowMs >= deadlineMs) {
+      return null;
+    }
+    const index = this.queue.findIndex((item) => matches(item.env));
+    if (index < 0) {
+      return null;
+    }
+    const [item] = this.queue.splice(index, 1);
+    return item.env;
   }
 
   private evictExpired(nowMs: number): void {
@@ -454,7 +495,7 @@ export function parseStrictRFC3339UTC(s: string): number | null {
   return d.getTime() + (/[1-9]/.test(fraction.slice(3)) ? 1 : 0);
 }
 
-function skipWS(s: string, i: number): number {
+export function skipWS(s: string, i: number): number {
   while (i < s.length) {
     const c = s.charCodeAt(i);
     if (c === 0x20 || c === 0x09 || c === 0x0a || c === 0x0d) {
@@ -466,7 +507,7 @@ function skipWS(s: string, i: number): number {
   return i;
 }
 
-function readJSONString(
+export function readJSONString(
   s: string,
   start: number,
 ): { ok: true; value: string; next: number } | { ok: false; error: string } {

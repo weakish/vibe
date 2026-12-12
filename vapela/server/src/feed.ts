@@ -1,3 +1,50 @@
+export const DEFAULT_MAX_FEED_UPLOAD_BYTES = 4 * 1024 * 1024; // 4 MiB
+export const STELA_V1_HEADER_RE =
+  /^[ \t]*@stela\/0*1(?:[ \t]+\$dom:[A-Za-z_][A-Za-z0-9_-]*@\d+)*[ \t]*$/;
+
+export function trimStelaLine(line: string): string {
+  let start = 0;
+  let end = line.length;
+  while (line[start] === " " || line[start] === "\t") start++;
+  while (end > start && (line[end - 1] === " " || line[end - 1] === "\t")) end--;
+  return line.slice(start, end);
+}
+
+/** Collapse runs of space/tab outside JSON strings to a single 0x20 space per STELA v1. */
+export function collapseHorizontalWSOutsideStrings(line: string): string {
+  let out = "";
+  let inStr = false;
+  let escaped = false;
+  let prevSpace = false;
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i];
+    if (inStr) {
+      out += ch;
+      if (escaped) {
+        escaped = false;
+      } else if (ch === "\\") {
+        escaped = true;
+      } else if (ch === '"') {
+        inStr = false;
+      }
+      continue;
+    }
+    if (ch === " " || ch === "\t") {
+      if (!prevSpace) {
+        out += " ";
+        prevSpace = true;
+      }
+      continue;
+    }
+    prevSpace = false;
+    if (ch === '"') {
+      inStr = true;
+    }
+    out += ch;
+  }
+  return out;
+}
+
 export interface FeedSnapshot {
   bytes: Uint8Array;
   etag: string;
@@ -10,6 +57,59 @@ export interface FeedStore {
 }
 
 export class FeedConflictError extends Error {}
+
+export class BodyTooLargeError extends Error {}
+
+/** Reads a Request or Response body into memory, enforcing a maximum byte limit. */
+export async function readBodyBytesLimited(
+  msg: Request | Response,
+  limit: number,
+  tooLargeMessage = "body exceeds size limit",
+): Promise<Uint8Array> {
+  const cl = msg.headers.get("Content-Length");
+  if (cl !== null && /^\d+$/.test(cl) && Number(cl) > limit) {
+    rejectOversizedBody(msg.body, tooLargeMessage);
+  }
+  if (!msg.body) {
+    return new Uint8Array(0);
+  }
+  const reader = msg.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (!value) continue;
+      total += value.byteLength;
+      if (total > limit) {
+        rejectOversizedBody(reader, tooLargeMessage);
+      }
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  const out = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    out.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return out;
+}
+
+function rejectOversizedBody(
+  body: { cancel(): Promise<void> } | null,
+  message: string,
+): never {
+  const error = new BodyTooLargeError(message);
+  // Cancellation of a cloned stream can wait for the other branch to finish.
+  void body?.cancel().catch((cause) => {
+    error.cause = cause;
+  });
+  throw error;
+}
 
 export function requireAppendOnly(
   previous: Uint8Array | undefined,
@@ -83,12 +183,11 @@ export function validateFeedUpload(bytes: Uint8Array): string | null {
   if (!text.endsWith("\n")) {
     return "feed must end with LF";
   }
-  const header = /^[ \t]*@stela\/0*1(?:[ \t]+\$dom:[A-Za-z_][A-Za-z0-9_-]*@\d+)*[ \t]*$/;
   for (let start = 0; start < text.length; ) {
     const end = text.indexOf("\n", start);
     const line = text.slice(start, end);
     if (!/^[ \t]*(?:%|$)/.test(line)) {
-      if (header.test(line)) return null;
+      if (STELA_V1_HEADER_RE.test(line)) return null;
       break;
     }
     start = end + 1;

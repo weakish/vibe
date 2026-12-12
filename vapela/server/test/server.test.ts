@@ -192,6 +192,67 @@ describe("feed serving & range polling", () => {
 });
 
 describe("keyless volatile RAM inbox", () => {
+  test("returns 413 for oversized bodies before cancellation settles", async () => {
+    const inbox = new MemoryInbox({ acceptedKeys: {} });
+    const app = createApp({ inbox, authToken: "secret", maxInboxBodyBytes: 4 });
+
+    for (const contentLength of [undefined, "5"]) {
+      const headers = new Headers({ "Content-Type": "application/json" });
+      if (contentLength !== undefined) headers.set("Content-Length", contentLength);
+      let rejectCancellation: ((cause: Error) => void) | undefined;
+      const body = new ReadableStream<Uint8Array>({
+        start(controller) {
+          controller.enqueue(new Uint8Array(5));
+        },
+        cancel() {
+          return new Promise<void>((_resolve, reject) => {
+            rejectCancellation = reject;
+          });
+        },
+      });
+      try {
+        const response = await app.request("/inbox", { method: "POST", headers, body });
+        expect(response.status).toBe(413);
+        expect(rejectCancellation).toBeDefined();
+      } finally {
+        rejectCancellation?.(new Error("stream disconnected"));
+      }
+    }
+  });
+
+  test("keeps a request queued when its immediate reply expires before removal", async () => {
+    let nowMs = Date.UTC(2026, 11, 11, 19, 0, 0);
+    const inbox = new MemoryInbox({
+      acceptedKeys: { ek0: "x25519-ml-kem-768" },
+      now: () => nowMs,
+    });
+    const app = createApp({
+      inbox,
+      authToken: "secret",
+      agent: {
+        async replyToEnvelope(envelope) {
+          const deadlineMs = nowMs + 500;
+          nowMs = deadlineMs;
+          return { reply: envelope, deadlineMs };
+        },
+      },
+    });
+
+    try {
+      const envelope = makeEnvelope();
+      const response = await app.request("/inbox", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(envelope),
+      });
+      expect(response.status).toBe(202);
+      expect(await response.text()).toBe("");
+      expect(inbox.pop()).toEqual(envelope);
+    } finally {
+      inbox.close();
+    }
+  });
+
   test("status codes, strict JSON validation, replay, TTL eviction, and pop-once", async () => {
     let nowMs = Date.UTC(2026, 11, 11, 19, 0, 0);
     const inbox = new MemoryInbox({

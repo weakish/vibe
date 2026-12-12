@@ -9,9 +9,16 @@ bindings = [
 
 [[migrations]]
 tag = "v1"
-new_classes = ["VapelaInboxDO"]
+new_sqlite_classes = ["VapelaInboxDO"]
 
 # Optional: uncomment to serve /feed.stela from R2 on the same origin.
 # [[r2_buckets]]
 # binding = "FEED_BUCKET"
 # bucket_name = "vapela-feed"
+
+# Optional: uncomment to enable the edge-hosted agent using Cloudflare Workers AI.
+# [ai]
+# binding = "AI"
+#
+# [triggers]
+# crons = ["0 */6 * * *"]
