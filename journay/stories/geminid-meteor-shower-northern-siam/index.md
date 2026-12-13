@@ -109,6 +109,17 @@ Choosing where to watch a meteor shower comes down to two complementary measures
 
 **Why this matters for the Geminids:** Most meteors are relatively faint. Moving from a valley site around **SQM 20.5 (Bortle 4–5)** to a high mountain ridge around **SQM 21.7+ (Bortle 2–3)** lets the naked eye spot meteors 1–1.5 magnitudes fainter—often **doubling** the hourly count you actually see.
 
+### Global SQM and Bortle maps
+
+Several interactive global maps work like PM2.5 pollution maps, letting you click any point to inspect estimated SQM and Bortle class:
+
+- **[Light Pollution Map](https://www.lightpollutionmap.info):** The most widely used interactive map. Click any location for modelled zenith SQM, Bortle class, elevation, and radiance, and toggle between World Atlas 2015, annual VIIRS satellite layers, and user-submitted ground SQM readings.
+- **[David Lorenz’s Light Pollution Atlas](https://djlorenz.github.io/astronomy/lp/):** Uses the same modelling method as World Atlas 2015 but is updated annually, reflecting recent urban growth more accurately than the 2015 baseline.
+- **[LightPollutionMap.app](https://www.lightpollutionmap.app):** A mobile-friendly interface combining modelled SQM and Bortle readings with cloud and weather overlays.
+- **[Globe at Night](https://globeatnight.org):** Ground-truth citizen-science observations and physical SQM-LE sensor data worldwide.
+
+Unlike live PM2.5 sensor maps, satellite light-pollution maps are **annual clear-sky composites**: they show baseline artificial skyglow, not tonight’s clouds, fog, humidity, or smoke. Pair them with a cloud and transparency forecast such as [Clear Outside](https://clearoutside.com) before heading out. Note also that NASA’s VIIRS sensor is insensitive to blue light below 500 nm, so areas converted to cool-white LED streetlights can appear slightly darker on satellite maps than they are to the naked eye.
+
 ## Darker & 24-hour public viewing spots in Northern Siam
 
 By comparison, **Chiang Dao Farmstay** sits on the valley floor near Chiang Dao town and Highway 107 at roughly **SQM ~20.5–21.1 (Bortle 4)**—comfortably above NARIT’s ≥ 19.0 threshold for private Dark Sky Properties, though still affected by valley glow. **Phu Hin Rong Kla National Park** is darker at **~21.0–21.6 (upper Bortle 4)**.
