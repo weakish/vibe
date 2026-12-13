@@ -70,6 +70,7 @@ Phra Ponklao Rd., Si Phum, Muang · [Google Maps](https://www.google.com/maps/se
 117 Ratchadamnoen Rd., Phra Sing, Muang · [Google Maps](https://www.google.com/maps/search/?api=1&query=18.7879232,98.98830029999999)
 
 - **[Burmese Teak Farmhouses](https://www.chiangmaidesignweek.com/en/cmdw2026/program/180696)** *(09:00–16:00)* — Organized by the Faculty of Architecture, Chiang Mai University and World Monuments Fund, this exhibition documents traditional wooden farmhouses in Myanmar—embodying generations of building knowledge, local ways of life, and community memory now facing social, economic, and environmental pressures.
+- **[Chiang Mai University Faculty of Architecture Art Market](https://www.chiangmaidesignweek.com/en/cmdw2026/program/180709)** *(09:00–21:00)* — Art Market by Students of the Faculty of Architecture, Chiang Mai University. *(Venue field left blank on the official listing; courtyard photos show the lawn of Khum Chao Burirat.)*
 
 #### Vista Hotel Chiangmai
 
@@ -86,7 +87,6 @@ Phra Ponklao Rd., Si Phum, Muang · [Google Maps](https://www.google.com/maps/se
 #### Exact venue unconfirmed
 
 - **[8 Lanna Cultural Heritage Monuments – 730 Years](https://www.chiangmaidesignweek.com/en/cmdw2026/program/180698)** *(09:00–16:00)* — Exhibition: 8 Lanna Cultural Heritage Monuments – 730 Years of Chiang Mai: Towards World Heritage Status Organized by the Chiang Mai City Council, Chiang Mai University Alumni Association, Chiang Mai Provincial Administrative Organization, and the Faculty of Architecture, Chiang Mai University.
-- **[Chiang Mai University Faculty of Architecture Art Market](https://www.chiangmaidesignweek.com/en/cmdw2026/program/180709)** *(09:00–21:00)* — Art Market by Students of the Faculty of Architecture, Chiang Mai University.
 
 ### Wat Ket – San Pa Khoi
 
