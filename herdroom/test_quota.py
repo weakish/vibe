@@ -331,8 +331,17 @@ class QuotaParsers(unittest.TestCase):
             log.parent.mkdir(parents=True)
             log.write_text("client connected client_id=2 cols=80 rows=24\n")
             self.assertFalse(quota.private_herdr_client_is_sized("quotai-usage-test"))
-            log.write_text("client connected client_id=2 cols=160 rows=480\n")
+            log.write_text(
+                "updated geometry with no attached clients cols=160 rows=48\n"
+                "herdr::server::headless: terminal attach client connected client_id=2 cols=160 rows=48\n"
+                "herdr::server::headless: client connected client_id=3 cols=122 rows=48\n"
+                "herdr::server::headless: client connected client_id=4 cols=160 rows=41\n"
+            )
             self.assertFalse(quota.private_herdr_client_is_sized("quotai-usage-test"))
+            log.write_text(
+                "herdr::server::headless: client connected client_id=2 cols=123 rows=42 cell_width_px=8\n"
+            )
+            self.assertTrue(quota.private_herdr_client_is_sized("quotai-usage-test"))
             log.write_text("client connected client_id=2 cols=160 rows=48\n")
             self.assertTrue(quota.private_herdr_client_is_sized("quotai-usage-test"))
 
@@ -365,6 +374,33 @@ class QuotaParsers(unittest.TestCase):
              patch.object(quota.time, "sleep"):
             quota.wait_for_private_herdr_server("quotai-usage-test", 4321, timeout=20)
         self.assertEqual(len(calls), 2)
+
+    def test_herdr_agent_start_retries_a_busy_shell(self):
+        busy = quota.subprocess.CompletedProcess([], 1, "", '{"error":{"code":"agent_pane_busy"}}')
+        started = quota.subprocess.CompletedProcess([], 0, "started", "")
+        with patch.object(quota, "run_command", side_effect=[busy, started]) as run, \
+             patch.object(quota.time, "monotonic", return_value=0), \
+             patch.object(quota.time, "sleep"):
+            result = quota.run_herdr(["agent", "start"], timeout=200, shell_ready_timeout=15)
+        self.assertEqual(result, "started")
+        self.assertEqual(run.call_count, 2)
+
+    def test_herdr_agent_start_propagates_busy_timeout_and_other_failures(self):
+        for detail, elapsed in (
+            ('{"error":{"code":"agent_pane_busy"}}', 15),
+            ('{"error":{"code":"agent_not_ready"}}', 0),
+            ("transport closed", 0),
+        ):
+            failed = quota.subprocess.CompletedProcess([], 1, "", detail)
+            with self.subTest(detail=detail), \
+                 patch.object(quota, "run_command", return_value=failed) as run, \
+                 patch.object(quota.time, "monotonic", side_effect=[0, elapsed]), \
+                 patch.object(quota.time, "sleep") as sleep:
+                with self.assertRaises(quota.QuotaError) as error:
+                    quota.run_herdr(["agent", "start"], timeout=200, shell_ready_timeout=15)
+                self.assertIn(detail, str(error.exception))
+                run.assert_called_once()
+                sleep.assert_not_called()
 
     def test_private_herdr_cleanup_joins_the_pty_drain_before_delete(self):
         class Drain(threading.Thread):
@@ -514,10 +550,12 @@ class QuotaParsers(unittest.TestCase):
         herdr_calls = []
         commands = []
 
-        def fake_herdr(args, timeout, session=""):
+        def fake_herdr(args, timeout, session="", *, shell_ready_timeout=0):
             herdr_calls.append((session, args))
             if args[:2] == ["tab", "create"]:
                 return '{"result":{"tab":{"tab_id":"w9:t1"},"root_pane":{"pane_id":"w9:p1"}}}'
+            if args[:2] == ["agent", "start"]:
+                self.assertEqual(shell_ready_timeout, 15)
             if args[:2] == ["pane", "read"]:
                 return modal
             return ""
@@ -544,6 +582,7 @@ class QuotaParsers(unittest.TestCase):
         self.assertEqual(rows[0].window, "weekly")
         start.assert_called_once_with("quotai-usage-test")
         wait.assert_called_once_with("quotai-usage-test", 4321)
+        self.assertEqual([args[:2] for _, args in herdr_calls[:2]], [["tab", "create"], ["agent", "start"]])
         self.assertTrue(all(session == "quotai-usage-test" for session, args in herdr_calls if args[0] != "session"))
         self.assertIn(
             ["herdr", "--session", "quotai-usage-test", "pane", "wait-output", "w9:p1",
@@ -560,7 +599,7 @@ class QuotaParsers(unittest.TestCase):
         herdr_calls = []
         commands = []
 
-        def fake_herdr(args, timeout, session=""):
+        def fake_herdr(args, timeout, session="", *, shell_ready_timeout=0):
             herdr_calls.append((session, args))
             if args[:2] == ["tab", "create"]:
                 return '{"result":{"tab":{"tab_id":"w1:t9"},"root_pane":{"pane_id":"w1:p9"}}}'

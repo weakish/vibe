@@ -19,6 +19,7 @@ import json
 import os
 import pty
 import queue
+import re
 import shutil
 import signal
 import struct
@@ -36,18 +37,17 @@ from pathlib import Path
 SCRIPT_DIR = Path(__file__).resolve().parent
 AGENT_ORDER = ("grok", "agy", "codex")
 CODEX_TIMEOUT_SECONDS = 30
-# herdr --match is a literal substring. The shell prompt ends with "quotai$".
-GROK_PROMPT_MATCH = "quotai$"
 # Welcome screen draws ❯ once the composer can take keys. Inside tmux the
 # shortcuts bar is absent there, and when it does show it advertises Ctrl+X
 # or ? rather than Ctrl+., so the chord text is not a readiness signal.
 GROK_READY_MATCH = "❯"
-TMUX_PANE_COLUMNS = 120
-TMUX_PANE_ROWS = 40
-# The Herdr client window includes the sidebar and tab row. A 120x40 window
-# left the pane at 94x39, which wraps the usage modal. 160x48 keeps the pane
-# at least 120 columns wide.
-HERDR_CLIENT_COLUMNS = 160
+GROK_PANE_COLUMNS = 120
+GROK_PANE_ROWS = 40
+# Outer borders use up to two cells on each axis, and the scrollbar uses a column.
+HERDR_MIN_SURFACE_COLUMNS = GROK_PANE_COLUMNS + 3
+HERDR_MIN_SURFACE_ROWS = GROK_PANE_ROWS + 2
+# The client window also includes the sidebar and tab row.
+HERDR_CLIENT_COLUMNS = HERDR_MIN_SURFACE_COLUMNS + 39
 HERDR_CLIENT_ROWS = 48
 
 
@@ -506,13 +506,30 @@ def herdr_argv(session: str, args: list[str]) -> list[str]:
     return ["herdr", *args]
 
 
-def run_herdr(args: list[str], timeout: float, session: str = "") -> str:
+def herdr_reports_pane_busy(detail: str) -> bool:
+    try:
+        return json_value_at_path(detail, "error.code") == "agent_pane_busy"
+    except QuotaError:
+        return False
+
+
+def run_herdr(
+    args: list[str], timeout: float, session: str = "", *, shell_ready_timeout: float = 0
+) -> str:
     argv = herdr_argv(session, args)
-    result = run_command(argv, timeout)
-    if result.returncode != 0:
+    deadline = time.monotonic() + shell_ready_timeout
+    while True:
+        result = run_command(argv, timeout)
+        if result.returncode == 0:
+            return result.stdout
         detail = (result.stderr or result.stdout or "").strip()
+        remaining = deadline - time.monotonic()
+        # Herdr reports a busy pane before submitting the launch command.
+        if remaining > 0 and herdr_reports_pane_busy(detail):
+            time.sleep(min(0.2, remaining))
+            if time.monotonic() < deadline:
+                continue
         raise QuotaError(f"{' '.join(argv)} exited {result.returncode}: {detail}")
-    return result.stdout
 
 
 def json_value_at_path(raw: str, path: str):
@@ -592,16 +609,13 @@ def private_herdr_client_is_sized(session: str) -> bool:
         text = log.read_text(errors="replace")
     except OSError:
         return False
-    needle = f"cols={HERDR_CLIENT_COLUMNS} rows={HERDR_CLIENT_ROWS}"
-    start = 0
-    while True:
-        index = text.find(needle, start)
-        if index < 0:
-            return False
-        after = index + len(needle)
-        if after >= len(text) or not text[after].isdigit():
+    # Herdr 0.9.5 reports the area inside its sidebar and tab row.
+    for columns, rows in re.findall(
+        r"(?:^|: )client connected client_id=\d+ cols=(\d+) rows=(\d+)\b", text, re.MULTILINE
+    ):
+        if int(columns) >= HERDR_MIN_SURFACE_COLUMNS and int(rows) >= HERDR_MIN_SURFACE_ROWS:
             return True
-        start = after
+    return False
 
 
 def drain_pty_master(fd: int, stop: threading.Event) -> None:
@@ -801,21 +815,6 @@ def query_grok_quota_via_herdr() -> list[QuotaRow]:
         pane_id = str(json_value_at_path(created, "result.root_pane.pane_id"))
         run_herdr(
             [
-                "pane",
-                "wait-output",
-                pane_id,
-                "--source",
-                "visible",
-                "--match",
-                GROK_PROMPT_MATCH,
-                "--timeout",
-                "15000",
-            ],
-            timeout=30,
-            session=session,
-        )
-        run_herdr(
-            [
                 "agent",
                 "start",
                 f"quotai-usage-{os.getpid()}",
@@ -830,6 +829,7 @@ def query_grok_quota_via_herdr() -> list[QuotaRow]:
             ],
             timeout=200,
             session=session,
+            shell_ready_timeout=15,
         )
         run_herdr(["pane", "run", pane_id, "/usage"], timeout=30, session=session)
         waited = run_command(
@@ -926,9 +926,9 @@ def query_grok_quota_via_tmux() -> list[QuotaRow]:
                 "-c",
                 str(SCRIPT_DIR),
                 "-x",
-                str(TMUX_PANE_COLUMNS),
+                str(GROK_PANE_COLUMNS),
                 "-y",
-                str(TMUX_PANE_ROWS),
+                str(GROK_PANE_ROWS),
                 "--",
                 grok_bin,
                 *grok_tui_args(socket_path),
