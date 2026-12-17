@@ -249,18 +249,19 @@ class QuotaParsers(unittest.TestCase):
         self.assertEqual(quota.window_label_from_minutes(90), "90m")
         self.assertEqual(quota.window_label_from_minutes(None), "")
 
-    def test_main_reports_missing_host_for_installed_grok(self):
-        row = quota.QuotaRow("codex", "weekly", 1.0, None, "")
+    def test_main_queries_grok_without_a_multiplexer(self):
+        row = quota.QuotaRow("grok", "weekly", 0.7, None, "Plus")
         stdout = io.StringIO()
         stderr = io.StringIO()
-        with patch.object(quota, "installed_commands", return_value={"grok", "codex"}), \
+        with patch.object(quota, "installed_commands", return_value={"grok"}), \
              patch.object(quota, "opencode_go_api_key", return_value=None), \
-             patch.object(quota, "query_codex_quota", return_value=[row]), \
+             patch.object(quota, "query_grok_quota", return_value=[row]) as grok_query, \
              patch.object(quota.sys, "stdout", stdout), \
              patch.object(quota.sys, "stderr", stderr):
             self.assertEqual(quota.main(), 0)
-        self.assertEqual(json.loads(stdout.getvalue())[0]["agent"], "codex")
-        self.assertEqual(stderr.getvalue(), "skip grok: herdr or tmux is required\n")
+        grok_query.assert_called_once_with()
+        self.assertEqual(json.loads(stdout.getvalue())[0]["detail"], "Plus")
+        self.assertEqual(stderr.getvalue(), "")
 
     def test_grok_host_prefers_tmux_when_it_is_installed(self):
         def fail_probe():
@@ -292,17 +293,17 @@ class QuotaParsers(unittest.TestCase):
             with self.assertRaisesRegex(quota.QuotaError, "connection reset"):
                 quota.herdr_server_is_running()
 
-    def test_server_probe_failure_is_reported_instead_of_skipping_grok(self):
+    def test_grok_usage_failure_is_reported(self):
         row = quota.QuotaRow("agy", "weekly", 1.0, None, "")
         stderr = io.StringIO()
-        with patch.object(quota, "installed_commands", return_value={"agy", "grok", "herdr"}), \
+        with patch.object(quota, "installed_commands", return_value={"agy", "grok"}), \
              patch.object(quota, "opencode_go_api_key", return_value=None), \
-             patch.object(quota, "herdr_server_is_running", side_effect=quota.QuotaError("status timed out")), \
              patch.object(quota, "query_agy_quota", return_value=[row]), \
+             patch.object(quota, "query_grok_quota", side_effect=quota.QuotaError("not signed in")), \
              patch.object(quota.sys, "stdout", io.StringIO()), \
              patch.object(quota.sys, "stderr", stderr):
             self.assertEqual(quota.main(), 1)
-        self.assertIn("grok: status timed out", stderr.getvalue())
+        self.assertIn("grok: not signed in", stderr.getvalue())
         self.assertNotIn("skip grok", stderr.getvalue())
 
     def test_invalid_server_status_is_an_error(self):
@@ -531,6 +532,7 @@ class QuotaParsers(unittest.TestCase):
             order.append(("reap", pid))
 
         with patch.object(quota, "herdr_server_is_running", return_value=False), \
+             patch.object(quota, "grok_working_dir", return_value=Path("/trusted/work")), \
              patch.object(quota.tempfile, "mkdtemp", return_value="/tmp/quotai-grok-test"), \
              patch.object(quota.pty, "fork", return_value=(4321, 7)), \
              patch.object(quota.fcntl, "ioctl", side_effect=OSError("size failed")), \
@@ -552,6 +554,7 @@ class QuotaParsers(unittest.TestCase):
             f"│ {bar} │",
             "│ Resets: December 6, 08:53 │",
         )
+        screens = iter(["❯", modal])
         herdr_calls = []
         commands = []
 
@@ -562,7 +565,7 @@ class QuotaParsers(unittest.TestCase):
             if args[:2] == ["agent", "start"]:
                 self.assertEqual(shell_ready_timeout, 15)
             if args[:2] == ["pane", "read"]:
-                return modal
+                return next(screens)
             return ""
 
         def fake_command(argv, timeout):
@@ -574,6 +577,7 @@ class QuotaParsers(unittest.TestCase):
             return quota.subprocess.CompletedProcess(argv, 0, "", "")
 
         with patch.object(quota, "herdr_server_is_running", return_value=False), \
+             patch.object(quota, "grok_working_dir", return_value=Path("/trusted/work")), \
              patch.object(quota.tempfile, "mkdtemp", return_value="/tmp/quotai-grok-test"), \
              patch.object(quota, "start_private_herdr_server", return_value=(4321, 7, None, None)) as start, \
              patch.object(quota, "wait_for_private_herdr_server") as wait, \
@@ -609,7 +613,7 @@ class QuotaParsers(unittest.TestCase):
             if args[:2] == ["tab", "create"]:
                 return '{"result":{"tab":{"tab_id":"w1:t9"},"root_pane":{"pane_id":"w1:p9"}}}'
             if args[:2] == ["pane", "read"]:
-                raise AssertionError("running server test should fail before the read")
+                return "❯"
             return ""
 
         def fake_command(argv, timeout):
@@ -621,6 +625,7 @@ class QuotaParsers(unittest.TestCase):
             return quota.subprocess.CompletedProcess(argv, 0, "", "")
 
         with patch.object(quota, "herdr_server_is_running", return_value=True), \
+             patch.object(quota, "grok_working_dir", return_value=Path("/trusted/work")), \
              patch.object(quota.tempfile, "mkdtemp", return_value="/tmp/quotai-grok-test"), \
              patch.object(quota, "start_private_herdr_server") as start, \
              patch.object(quota, "run_herdr", side_effect=fake_herdr), \
@@ -634,17 +639,99 @@ class QuotaParsers(unittest.TestCase):
         self.assertIn(["herdr", "tab", "close", "w1:t9"], commands)
         self.assertFalse(any(cmd[1:3] == ["session", "stop"] for cmd in commands if cmd[0] == "herdr"))
 
-    def test_query_uses_selected_host(self):
-        with patch.object(quota, "query_grok_quota_via_herdr", return_value=[]) as herdr_query, \
-             patch.object(quota, "query_grok_quota_via_tmux", return_value=[]) as tmux_query:
-            self.assertEqual(quota.query_grok_quota("herdr"), [])
-        herdr_query.assert_called_once()
-        tmux_query.assert_not_called()
-        with patch.object(quota, "query_grok_quota_via_herdr", return_value=[]) as herdr_query, \
-             patch.object(quota, "query_grok_quota_via_tmux", return_value=[]) as tmux_query:
-            self.assertEqual(quota.query_grok_quota("tmux"), [])
-        tmux_query.assert_called_once()
-        herdr_query.assert_not_called()
+    def test_query_grok_quota_reads_plan_json(self):
+        payload = json.dumps(
+            {
+                "status": "ok",
+                "plan": "Plus",
+                "period": "weekly",
+                "usedPercent": 29.9,
+                "resetsAt": "2026-12-20T08:53:12Z",
+                "payAsYouGo": {"mode": "unlimited", "usedCents": 0},
+                "partialFailure": None,
+            }
+        )
+        completed = quota.subprocess.CompletedProcess(["grok", "usage", "--json"], 0, payload + "\n", "")
+        with patch.object(quota, "run_command", return_value=completed) as run:
+            rows = quota.query_grok_quota()
+        self.assertEqual(run.call_args.args[0], ["grok", "usage", "--json"])
+        self.assertEqual(rows[0].window, "weekly")
+        self.assertEqual(rows[0].detail, "Plus")
+        self.assertEqual(rows[0].remaining, 0.701)
+        self.assertEqual(rows[0].resets_at, datetime(2026, 12, 20, 8, 53, 12, tzinfo=timezone.utc))
+
+    def test_grok_plan_json_handles_null_used_percent(self):
+        team_rows = quota.rows_from_grok_usage_payload(
+            {"status": "ok", "usedPercent": None, "message": quota.GROK_TEAM_LIMIT}
+        )
+        self.assertEqual(team_rows, [quota.grok_team_limit_row()])
+        with self.assertRaisesRegex(quota.QuotaError, "upstream failed"):
+            quota.rows_from_grok_usage_payload(
+                {"status": "ok", "usedPercent": None, "partialFailure": "upstream failed"}
+            )
+
+    def test_grok_team_notice_does_not_mask_failures(self):
+        failed = quota.subprocess.CompletedProcess([], 1, quota.GROK_TEAM_LIMIT, "not signed in")
+        with patch.object(quota, "run_command", return_value=failed), \
+             patch.object(quota, "query_grok_quota_from_tui") as tui:
+            with self.assertRaisesRegex(quota.QuotaError, "not signed in"):
+                quota.query_grok_quota()
+        tui.assert_not_called()
+        with self.assertRaisesRegex(quota.QuotaError, "upstream failed"):
+            quota.rows_from_grok_usage_payload(
+                {"status": "ok", "message": quota.GROK_TEAM_LIMIT, "partialFailure": "upstream failed"}
+            )
+
+    def test_grok_plan_json_rejects_a_percent_outside_0_100(self):
+        with self.assertRaisesRegex(quota.QuotaError, "outside 0-100"):
+            quota.rows_from_grok_usage_payload(
+                {"status": "ok", "plan": "Plus", "period": "weekly", "usedPercent": 101}
+            )
+
+    def test_grok_usage_text_reports_a_team_metered_deployment(self):
+        completed = quota.subprocess.CompletedProcess(
+            ["grok", "usage", "--json"],
+            0,
+            "Usage limits are managed by your team.\n",
+            "",
+        )
+        with patch.object(quota, "run_command", return_value=completed):
+            rows = quota.query_grok_quota()
+        self.assertEqual(rows[0].detail, "Usage limits are managed by your team.")
+        self.assertIsNone(rows[0].remaining)
+
+    def test_classic_grok_usage_refusal_and_unsupported_flags_fall_back_to_the_tui(self):
+        cases = (
+            "Error: `grok usage` can't show your plan's usage here yet. Run /usage inside grok instead.",
+            "error: unexpected argument '--json' found\n\nUsage: grok usage <SESSION_ID> [TURN]",
+            "error: Found argument '--json' which wasn't expected, or isn't valid in this context",
+            "error: the following required arguments were not provided:\n  <SESSION_ID>",
+            "error: unrecognized subcommand 'usage'",
+        )
+        for message in cases:
+            with self.subTest(message=message), \
+                 patch.object(quota, "query_grok_plan_json", side_effect=quota.QuotaError(message)), \
+                 patch.object(quota, "query_grok_quota_from_tui", return_value=[quota.grok_team_limit_row()]) as tui:
+                rows = quota.query_grok_quota()
+            tui.assert_called_once_with()
+            self.assertEqual(rows, [quota.grok_team_limit_row()])
+
+    def test_grok_plan_json_real_errors_do_not_fall_back_to_the_tui(self):
+        for message in ("not signed in", "grok timed out after 30s", "upstream failed"):
+            with self.subTest(message=message), \
+                 patch.object(quota, "query_grok_plan_json", side_effect=quota.QuotaError(message)), \
+                 patch.object(quota, "query_grok_quota_from_tui") as tui:
+                with self.assertRaisesRegex(quota.QuotaError, message):
+                    quota.query_grok_quota()
+            tui.assert_not_called()
+
+    def test_tui_fallback_prefers_tmux(self):
+        with patch.object(quota, "installed_commands", return_value={"grok", "tmux", "herdr"}), \
+             patch.object(quota, "query_grok_quota_via_tmux", return_value=[]) as tmux, \
+             patch.object(quota, "query_grok_quota_via_herdr") as herdr:
+            quota.query_grok_quota_from_tui()
+        tmux.assert_called_once_with()
+        herdr.assert_not_called()
 
     def test_tmux_query_reads_the_usage_modal(self):
         bar = "█" * 27 + "░" * 3 + "  89%"
@@ -665,6 +752,7 @@ class QuotaParsers(unittest.TestCase):
             return ""
 
         with patch.object(quota, "run_tmux", side_effect=fake_tmux), \
+             patch.object(quota, "grok_working_dir", return_value=Path("/trusted/work")), \
              patch.object(quota.time, "monotonic", return_value=0), \
              patch.object(quota.tempfile, "mkdtemp", return_value="/tmp/quotai-grok-test"), \
              patch.object(quota.shutil, "which", return_value="/usr/bin/grok"), \
@@ -682,7 +770,7 @@ class QuotaParsers(unittest.TestCase):
                 "-s",
                 "quotai-usage-test",
                 "-c",
-                str(quota.SCRIPT_DIR),
+                "/trusted/work",
                 "-x",
                 "120",
                 "-y",
@@ -1048,6 +1136,7 @@ class QuotaParsers(unittest.TestCase):
 
         stderr = io.StringIO()
         with patch.object(quota, "run_tmux", side_effect=fake_tmux), \
+             patch.object(quota, "grok_working_dir", return_value=Path("/trusted/work")), \
              patch.object(quota.time, "monotonic", side_effect=[0, 1000]), \
              patch.object(quota.time, "sleep"), \
              patch.object(quota.tempfile, "mkdtemp", return_value="/tmp/quotai-grok-test"), \
@@ -1061,6 +1150,230 @@ class QuotaParsers(unittest.TestCase):
         self.assertTrue(any(args[0] == "new-session" for args in calls))
         commands = [call.args[0] for call in run.call_args_list]
         self.assertIn(["tmux", "kill-session", "-t", "quotai-usage-test"], commands)
+
+    def test_tmux_query_aborts_immediately_on_grok_trust_prompt(self):
+        prompt = "Do you trust the contents of this directory?\n/usr/local/bin\n❯\n"
+        stderr = io.StringIO()
+        with patch.object(quota, "run_tmux", side_effect=["", prompt]), \
+             patch.object(quota, "grok_working_dir", return_value=Path("/usr/local/bin")), \
+             patch.object(quota.time, "monotonic", return_value=0), \
+             patch.object(quota.time, "sleep") as sleep, \
+             patch.object(quota.tempfile, "mkdtemp", return_value="/tmp/quotai-grok-test"), \
+             patch.object(quota.shutil, "which", return_value="/usr/bin/grok"), \
+             patch.object(quota.shutil, "rmtree"), \
+             patch.object(quota.subprocess, "run") as run, \
+             patch.object(quota.sys, "stderr", stderr):
+            with self.assertRaisesRegex(quota.QuotaError, r"grok requires trusting /usr/local/bin"):
+                quota.query_grok_quota_via_tmux()
+        sleep.assert_not_called()
+        self.assertIn("Do you trust the contents of this directory?", stderr.getvalue())
+        commands = [call.args[0] for call in run.call_args_list]
+        self.assertIn(["tmux", "kill-session", "-t", "quotai-usage-test"], commands)
+
+    def test_tmux_query_reports_grok_trust_prompt_when_modal_fails(self):
+        prompt = "Do you trust the contents of this directory?\n/usr/local/bin\n❯\n"
+        stderr = io.StringIO()
+        with patch.object(quota, "run_tmux", side_effect=["", "❯", "", "", prompt]), \
+             patch.object(quota, "grok_working_dir", return_value=Path("/usr/local/bin")), \
+             patch.object(quota.time, "monotonic", return_value=0), \
+             patch.object(quota.time, "sleep") as sleep, \
+             patch.object(quota.tempfile, "mkdtemp", return_value="/tmp/quotai-grok-test"), \
+             patch.object(quota.shutil, "which", return_value="/usr/bin/grok"), \
+             patch.object(quota.shutil, "rmtree"), \
+             patch.object(quota.subprocess, "run") as run, \
+             patch.object(quota.sys, "stderr", stderr):
+            with self.assertRaisesRegex(quota.QuotaError, r"grok requires trusting /usr/local/bin"):
+                quota.query_grok_quota_via_tmux()
+        sleep.assert_not_called()
+        self.assertIn("Do you trust the contents of this directory?", stderr.getvalue())
+        commands = [call.args[0] for call in run.call_args_list]
+        self.assertIn(["tmux", "kill-session", "-t", "quotai-usage-test"], commands)
+
+    def test_grok_working_dir_skips_an_overlong_trusted_path(self):
+        with tempfile.TemporaryDirectory() as root:
+            base = Path(root).resolve()
+            entries = [(base / ("x" * 5000), True), (base, True)]
+            with patch.object(quota, "grok_trusted_folder_entries", return_value=entries), \
+                 patch.object(quota.Path, "cwd", return_value=base.parent), \
+                 patch.object(quota.Path, "home", return_value=base / "home"):
+                self.assertEqual(quota.grok_working_dir(), base)
+
+    def test_grok_working_dir_prefers_trusted_folders(self):
+        with tempfile.TemporaryDirectory() as root:
+            base = Path(root).resolve()
+            grok_home = base / "grok-home"
+            grok_home.mkdir()
+            home_dir = base / "home"
+            home_child = home_dir / "project"
+            trusted_root = base / "trusted"
+            trusted_child = trusted_root / "project"
+            untrusted_child = trusted_root / "untrusted-sub"
+            other_dir = base / "elsewhere"
+            missing_dir = base / "missing"
+            for directory in (home_child, trusted_child, untrusted_child, other_dir):
+                directory.mkdir(parents=True)
+            # Folder trust covers subdirectories only inside the same repository.
+            (trusted_root / ".git").mkdir()
+
+            (grok_home / "trusted_folders.toml").write_text(
+                '[folders."/bad\\u0000path"]\n'
+                "trusted = true\n\n"
+                f'[folders."{missing_dir}"]\n'
+                "trusted = true\n\n"
+                f'[folders."{trusted_root}"]\n'
+                "trusted = true\n\n"
+                f'[folders."{untrusted_child}"]\n'
+                "trusted = false\n",
+                encoding="utf-8",
+            )
+
+            with patch.dict(quota.os.environ, {"GROK_HOME": str(grok_home)}), \
+                 patch.object(quota.Path, "home", return_value=home_dir):
+                with patch.object(quota.Path, "cwd", return_value=trusted_child):
+                    self.assertEqual(quota.grok_working_dir(), trusted_child)
+                with patch.object(quota.Path, "cwd", return_value=other_dir):
+                    self.assertEqual(quota.grok_working_dir(), trusted_root)
+                with patch.object(quota.Path, "cwd", return_value=untrusted_child):
+                    self.assertEqual(quota.grok_working_dir(), trusted_root)
+
+            (grok_home / "trusted_folders.toml").unlink()
+            with patch.dict(quota.os.environ, {"GROK_HOME": str(grok_home)}), \
+                 patch.object(quota.Path, "home", return_value=home_dir), \
+                 patch.object(quota.Path, "cwd", return_value=other_dir):
+                self.assertEqual(quota.grok_working_dir(), home_dir)
+            with patch.dict(quota.os.environ, {"GROK_HOME": str(grok_home)}), \
+                 patch.object(quota.Path, "home", return_value=home_dir), \
+                 patch.object(quota.Path, "cwd", return_value=home_child):
+                self.assertEqual(quota.grok_working_dir(), home_dir)
+            with patch.dict(quota.os.environ, {"GROK_HOME": str(grok_home)}), \
+                 patch.object(quota.Path, "home", return_value=home_dir), \
+                 patch.object(quota.Path, "cwd", side_effect=FileNotFoundError):
+                self.assertEqual(quota.grok_working_dir(), home_dir)
+
+            # Empty keys are ignored; later duplicate entries override earlier ones;
+            # an explicitly untrusted home is not treated as implicitly trusted.
+            (grok_home / "trusted_folders.toml").write_text(
+                "[folders.'']\n"
+                "trusted = true\n\n"
+                '[folders.""]\n'
+                "trusted = true\n\n"
+                f"[folders.'{trusted_root}']\n"
+                "trusted = true\n\n"
+                f'[folders."{trusted_root}"]\n'
+                "trusted = false\n\n"
+                f'[folders."{home_dir}"]\n'
+                "trusted = false\n",
+                encoding="utf-8",
+            )
+            with patch.dict(quota.os.environ, {"GROK_HOME": str(grok_home)}), \
+                 patch.object(quota.Path, "home", return_value=home_dir), \
+                 patch.object(quota.Path, "cwd", return_value=other_dir):
+                self.assertEqual(quota.grok_working_dir(), other_dir)
+
+            # Without HOME or GROK_HOME, grok_working_dir falls back cleanly.
+            with patch.dict(quota.os.environ, {}, clear=True), \
+                 patch.object(quota.Path, "home", side_effect=RuntimeError("no home")), \
+                 patch.object(quota.Path, "cwd", return_value=other_dir):
+                self.assertEqual(quota.grok_working_dir(), other_dir)
+
+    def test_parse_grok_trusted_folders_handles_comments_and_hashes(self):
+        parsed = quota.parse_grok_trusted_folders(
+            '[folders."/tmp/dir#1"] # inline comment\n'
+            "trusted = true # trailing comment\n"
+            "[folders.'/tmp/dir#2'] # single-quoted\n"
+            "trusted = false\n"
+            "[folders.'/a'.'/b']\n"
+            "trusted = true\n"
+        )
+        self.assertEqual(
+            parsed,
+            [(Path("/tmp/dir#1"), True), (Path("/tmp/dir#2"), False)],
+        )
+
+    def test_grok_trusted_folder_covers_only_the_same_repository(self):
+        with tempfile.TemporaryDirectory() as root:
+            base = Path(root).resolve()
+            grok_home = base / "grok-home"
+            grok_home.mkdir()
+            plain = base / "plain"
+            plain_child = plain / "child"
+            repo = base / "repo"
+            repo_child = repo / "child"
+            nested = repo / "nested"
+            nested_child = nested / "child"
+            worktree = repo / ".git" / "pingpong-worktrees" / "w1"
+            worktree_child = worktree / "child"
+            bare_repo = base / "bare.git"
+            bare_worktree = base / "bare-worktree"
+            for directory in (plain_child, repo_child, nested_child, bare_repo / "worktrees" / "bw1", bare_worktree):
+                directory.mkdir(parents=True)
+            (repo / ".git").mkdir()
+            (nested / ".git").mkdir()
+            worktree_child.mkdir(parents=True)
+            (worktree / ".git").write_text(
+                f"gitdir: {repo}/.git/worktrees/w1\n", encoding="utf-8"
+            )
+            (bare_worktree / ".git").write_text(
+                f"gitdir: {bare_repo}/worktrees/bw1\n", encoding="utf-8"
+            )
+            entries = {plain: True, repo: True, base: True}
+            with patch.dict(quota.os.environ, {"GROK_HOME": str(grok_home)}), \
+                 patch.object(quota.Path, "home", return_value=base / "home"):
+                self.assertTrue(quota.is_grok_trusted_path(plain, entries))
+                self.assertFalse(quota.is_grok_trusted_path(plain_child, entries))
+                self.assertTrue(quota.is_grok_trusted_path(repo_child, entries))
+                self.assertFalse(quota.is_grok_trusted_path(nested_child, entries))
+                self.assertTrue(quota.is_grok_trusted_path(worktree_child, entries))
+                self.assertEqual(quota.git_workspace_root(bare_worktree), bare_worktree)
+                self.assertFalse(quota.is_grok_trusted_path(bare_worktree, entries))
+
+    def test_herdr_query_never_submits_usage_at_a_trust_prompt(self):
+        created = '{"result":{"tab":{"tab_id":"t1"},"root_pane":{"pane_id":"p1"}}}'
+        prompt = quota.GROK_TRUST_PROMPT + "\n❯ Yes"
+        with patch.object(quota, "herdr_server_is_running", return_value=True), \
+             patch.object(quota, "grok_working_dir", return_value=Path("/usr/local/bin")), \
+             patch.object(quota, "run_herdr", side_effect=[created, "", prompt]) as run, \
+             patch.object(quota.subprocess, "run"), \
+             patch.object(quota.sys, "stderr", io.StringIO()):
+            with self.assertRaisesRegex(quota.QuotaError, "grok requires trusting"):
+                quota.query_grok_quota_via_herdr()
+        self.assertEqual(run.call_args.args[0][:2], ["pane", "read"])
+
+    def test_herdr_query_reports_grok_trust_prompt_when_modal_fails(self):
+        prompt = "Do you trust the contents of this directory?\n/usr/local/bin\n❯\n"
+        stderr = io.StringIO()
+        herdr_calls = []
+
+        def fake_herdr(args, timeout, session="", *, shell_ready_timeout=0):
+            herdr_calls.append(args)
+            if args[:2] == ["tab", "create"]:
+                return '{"result":{"tab":{"tab_id":"w1:t9"},"root_pane":{"pane_id":"w1:p9"}}}'
+            if args[:2] == ["pane", "read"]:
+                return "❯"
+            return ""
+
+        def fake_command(argv, timeout):
+            if "wait-output" in argv:
+                return quota.subprocess.CompletedProcess(argv, 1, "", "timeout")
+            if "read" in argv:
+                return quota.subprocess.CompletedProcess(argv, 0, prompt, "")
+            return quota.subprocess.CompletedProcess(argv, 0, "", "")
+
+        with patch.object(quota, "herdr_server_is_running", return_value=True), \
+             patch.object(quota, "grok_working_dir", return_value=Path("/usr/local/bin")), \
+             patch.object(quota.tempfile, "mkdtemp", return_value="/tmp/quotai-grok-test"), \
+             patch.object(quota, "run_herdr", side_effect=fake_herdr), \
+             patch.object(quota, "run_command", side_effect=fake_command), \
+             patch.object(quota.subprocess, "run"), \
+             patch.object(quota.shutil, "rmtree"), \
+             patch.object(quota.sys, "stderr", stderr):
+            with self.assertRaisesRegex(quota.QuotaError, r"grok requires trusting /usr/local/bin"):
+                quota.query_grok_quota_via_herdr()
+        self.assertIn("Do you trust the contents of this directory?", stderr.getvalue())
+        self.assertIn(
+            ["tab", "create", "--no-focus", "--cwd", "/usr/local/bin", "--label", "quotai-usage"],
+            herdr_calls,
+        )
 
 
 if __name__ == "__main__":

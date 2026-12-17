@@ -63,7 +63,7 @@
       <ul class="sources">
         <li>
           <h3>Grok</h3>
-          <p>A throwaway tmux session, or a private Herdr session when tmux is not installed, opens the Grok TUI and reads <code>/usage</code>. The shell command <code>grok usage</code> does not return the plan.</p>
+          <p><code>grok usage --json</code> on the unified Grok CLI (which runs Grok’s background service). On the classic Grok CLI, where <code>grok usage --json</code> is unsupported or requires the background service and tells you to run <code>/usage</code> in the TUI, Herdroom falls back to a throwaway tmux session. Without tmux, Herdroom opens a temporary tab on a running Herdr server or starts a private Herdr session.</p>
         </li>
         <li>
           <h3>Antigravity</h3>
@@ -103,7 +103,7 @@
             </tr>
             <tr>
               <th>Grok fetch</th>
-              <td>Official Grok TUI (<code>/usage</code>) in a throwaway tmux or private Herdr session. No cookies or private APIs.</td>
+              <td><code>grok usage --json</code> on unified Grok CLI, falling back to the official Grok TUI (<code>/usage</code>) in a temporary tmux or Herdr pane on classic Grok CLI. No cookies or private APIs.</td>
               <td><code>grok agent stdio</code> (<code>_x.ai/billing</code> JSON-RPC). No cookies or credentials read.</td>
               <td><code>grok agent stdio</code>, <code>~/.grok/auth.json</code> CLI-proxy REST API, or <code>grok.com</code> browser cookies / gRPC-web fallback.</td>
               <td>Billing API using the Grok CLI’s saved token or a pasted token. Local Grok Bot or Cursor sessions for linked plans.</td>

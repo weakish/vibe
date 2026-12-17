@@ -3,9 +3,7 @@ import Foundation
 import QuotaiCore
 import SQLite3
 
-// quota.py waits up to 180s for the grok TUI, then the usage modal, then agy
-// and codex. Eight minutes covers a slow success. After SIGTERM, herdr or
-// tmux cleanup needs longer than a couple of seconds, so the kill grace is 20s.
+// Allow time for sequential quota queries and child process shutdown.
 let quotaProcessTimeout: TimeInterval = 480
 let quotaTerminateGrace: TimeInterval = 20
 private let loginShellTimeout: TimeInterval = 5

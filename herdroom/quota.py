@@ -1,15 +1,25 @@
 #!/usr/bin/env python3
 """Summarize plan quotas from grok, agy, codex, and opencode-go.
 
-Grok on the shell route refuses `grok usage` without reading the account and
-tells you to run /usage in the TUI. That modal is read from a throwaway pane.
-A detached tmux session is used when tmux is installed; tmux starts its own
-server. Otherwise Herdr is used. A running Herdr server gets only a tab,
-which is closed afterwards. A stopped server gets a private named session
-whose pane is at least 120x40, which is stopped and deleted after the read.
-Neither host requires this process to already be inside that multiplexer.
-Grok is started with --no-leader and a private leader socket so this run
-does not join or leave ~/.grok/leader.sock.
+Grok's plan limit is queried with `grok usage --json` first, which works on
+the unified Grok CLI (where Grok's background service answers). On the
+unified CLI, a leaderless TUI started with --no-leader prints "Usage limits
+are managed by your team." for a personal plan, so real errors from
+`grok usage --json` are propagated rather than falling back to the TUI.
+
+Classic Grok CLI does not run that background service: builds from 1.0.75
+onward accept `grok usage --json` in the CLI parser but refuse plan usage
+and tell you to run /usage inside grok, while older classic builds only
+support `grok usage <session-id>` for persisted session cost. When
+`grok usage --json` reports that plan usage is unavailable or unsupported,
+the plan is read from /usage in a throwaway pane. A detached tmux session is
+used when tmux is installed; tmux starts its own server. Otherwise Herdr is
+used. A running Herdr server gets only a tab, which is closed afterwards. A
+stopped server gets a private named session whose pane is at least 120x40,
+which is stopped and deleted after the read. Neither host requires this
+process to already be inside that multiplexer. Grok is started with
+--no-leader and a private leader socket so this run does not join or leave
+~/.grok/leader.sock.
 """
 
 from __future__ import annotations
@@ -48,6 +58,17 @@ OPENCODE_GO_TIMEOUT_SECONDS = 30
 # shortcuts bar is absent there, and when it does show it advertises Ctrl+X
 # or ? rather than Ctrl+., so the chord text is not a readiness signal.
 GROK_READY_MATCH = "❯"
+GROK_TRUST_PROMPT = "Do you trust the contents of this directory?"
+GROK_TEAM_LIMIT = "Usage limits are managed by your team."
+# Classic Grok CLI lacks the background service required by `grok usage --json`
+# (1.0.75+ refuses plan usage and directs users to /usage in the TUI; older
+# classic builds reject `--json` or require `<SESSION_ID>`).
+GROK_USAGE_UNAVAILABLE_MARKERS = (
+    "can't show your plan's usage here yet",
+    "unexpected argument '--json'",
+    "found argument '--json' which wasn't expected",
+    "unrecognized subcommand 'usage'",
+)
 GROK_PANE_COLUMNS = 120
 GROK_PANE_ROWS = 40
 # Outer borders use up to two cells on each axis, and the scrollbar uses a column.
@@ -393,7 +414,7 @@ def rows_from_grok_usage_screen(screen: str, now: datetime | None = None) -> lis
         if line in ("Couldn't load usage", "No billing data available."):
             failure = line
             continue
-        if line == "Usage limits are managed by your team.":
+        if line == GROK_TEAM_LIMIT:
             team_managed = True
             continue
         limit = grok_limit_fields(line)
@@ -411,15 +432,7 @@ def rows_from_grok_usage_screen(screen: str, now: datetime | None = None) -> lis
         if failure:
             raise QuotaError(failure)
         if team_managed:
-            return [
-                QuotaRow(
-                    agent="grok",
-                    window="",
-                    remaining=None,
-                    resets_at=None,
-                    detail="Usage limits are managed by your team.",
-                )
-            ]
+            return [grok_team_limit_row()]
         raise QuotaError("grok usage limit not found")
     used = float(used_text)
     if used < 0 or used > 100:
@@ -823,8 +836,176 @@ def read_herdr_pane(pane_id: str, session: str = "") -> str:
     )
 
 
+def grok_home_dir() -> Path:
+    grok_home = os.environ.get("GROK_HOME")
+    if grok_home:
+        return Path(grok_home)
+    return Path.home() / ".grok"
+
+
+def strip_toml_comment(line: str) -> str:
+    quote: str | None = None
+    escaped = False
+    for index, ch in enumerate(line):
+        if quote == '"':
+            if escaped:
+                escaped = False
+            elif ch == "\\":
+                escaped = True
+            elif ch == '"':
+                quote = None
+        elif quote == "'":
+            if ch == "'":
+                quote = None
+        elif ch in ('"', "'"):
+            quote = ch
+        elif ch == "#":
+            return line[:index].rstrip()
+    return line
+
+
+def parse_grok_trusted_folders(text: str) -> list[tuple[Path, bool]]:
+    entries: list[tuple[Path, bool]] = []
+    current_path: Path | None = None
+    for raw_line in text.splitlines():
+        line = strip_toml_comment(raw_line.strip())
+        if not line:
+            continue
+        if line.startswith("[") and line.endswith("]"):
+            header = line[1:-1].strip()
+            current_path = None
+            if header.startswith("folders."):
+                key = header.removeprefix("folders.").strip()
+                if key.startswith('"') and key.endswith('"'):
+                    try:
+                        parsed = json.loads(key)
+                    except json.JSONDecodeError:
+                        parsed = None
+                    if isinstance(parsed, str) and parsed:
+                        current_path = Path(parsed)
+                elif key.startswith("'") and key.endswith("'") and len(key) > 2 and "'" not in key[1:-1]:
+                    current_path = Path(key[1:-1])
+            continue
+        if current_path is not None and "=" in line:
+            name, value = line.split("=", 1)
+            if name.strip() == "trusted":
+                val = value.strip()
+                if val == "true":
+                    entries.append((current_path, True))
+                    current_path = None
+                elif val == "false":
+                    entries.append((current_path, False))
+                    current_path = None
+    return entries
+
+
+def grok_trusted_folder_entries() -> list[tuple[Path, bool]]:
+    try:
+        path = grok_home_dir() / "trusted_folders.toml"
+        text = path.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError, RuntimeError):
+        return []
+    return parse_grok_trusted_folders(text)
+
+
+def resolve_path(path: Path) -> Path | None:
+    try:
+        return path.resolve()
+    except (OSError, ValueError, RuntimeError):
+        return None
+
+
+def git_workspace_root(path: Path) -> Path | None:
+    for candidate in (path, *path.parents):
+        dot_git = candidate / ".git"
+        if dot_git.is_dir():
+            return candidate
+        if dot_git.is_file():
+            try:
+                pointer = dot_git.read_text(encoding="utf-8").strip()
+            except (OSError, UnicodeDecodeError):
+                return candidate
+            if not pointer.startswith("gitdir:"):
+                return candidate
+            gitdir = Path(pointer.removeprefix("gitdir:").strip())
+            if not gitdir.is_absolute():
+                gitdir = candidate / gitdir
+            resolved = resolve_path(gitdir)
+            # A linked worktree's .git file points into the main checkout's
+            # .git/worktrees/<name>; trust follows the main checkout.
+            if (
+                resolved is not None
+                and resolved.parent.name == "worktrees"
+                and resolved.parent.parent.name == ".git"
+            ):
+                return resolved.parent.parent.parent
+            return candidate
+    return None
+
+
+def resolved_home_dir() -> Path | None:
+    try:
+        return resolve_path(Path.home())
+    except RuntimeError:
+        return None
+
+
+def grok_implicitly_trusted(path: Path) -> bool:
+    home = resolved_home_dir()
+    if home is not None and path == home:
+        return True
+    return path == Path(path.anchor)
+
+
+def grok_folder_covers_path(folder: Path, path: Path) -> bool:
+    if path == folder:
+        return True
+    if not path.is_relative_to(folder):
+        return False
+    folder_root = git_workspace_root(folder)
+    return folder_root is not None and folder_root == git_workspace_root(path)
+
+
+def is_grok_trusted_path(path: Path, resolved_entries: dict[Path, bool]) -> bool:
+    matching = [
+        (folder, trusted)
+        for folder, trusted in resolved_entries.items()
+        if grok_folder_covers_path(folder, path)
+    ]
+    if matching:
+        _best_folder, best_trusted = max(matching, key=lambda item: len(item[0].parts))
+        return best_trusted
+    return grok_implicitly_trusted(path)
+
+
+def can_enter_directory(path: Path) -> bool:
+    return os.path.isdir(path) and os.access(path, os.X_OK)
+
+
+def grok_working_dir() -> Path:
+    resolved_entries: dict[Path, bool] = {}
+    for folder, trusted in grok_trusted_folder_entries():
+        resolved = resolve_path(folder)
+        if resolved is not None:
+            resolved_entries[resolved] = trusted
+    try:
+        cwd = resolve_path(Path.cwd())
+    except OSError:
+        cwd = None
+    if cwd is not None and is_grok_trusted_path(cwd, resolved_entries):
+        return cwd
+    for folder, trusted in resolved_entries.items():
+        if trusted and can_enter_directory(folder):
+            return folder
+    home = resolved_home_dir()
+    if home is not None and can_enter_directory(home) and is_grok_trusted_path(home, resolved_entries):
+        return home
+    return cwd if cwd is not None else SCRIPT_DIR
+
+
 def query_grok_quota_via_herdr() -> list[QuotaRow]:
     private = not herdr_server_is_running()
+    cwd = grok_working_dir()
     socket_dir = tempfile.mkdtemp(prefix="quotai-grok-", dir="/tmp")
     socket_path = str(Path(socket_dir) / "leader.sock")
     session = herdr_session_name(socket_dir) if private else ""
@@ -838,7 +1019,7 @@ def query_grok_quota_via_herdr() -> list[QuotaRow]:
             client_pid, client_fd, client_drain, stop_drain = start_private_herdr_server(session)
             wait_for_private_herdr_server(session, client_pid)
         created = run_herdr(
-            ["tab", "create", "--no-focus", "--cwd", str(SCRIPT_DIR), "--label", "quotai-usage"],
+            ["tab", "create", "--no-focus", "--cwd", str(cwd), "--label", "quotai-usage"],
             timeout=30,
             session=session,
         )
@@ -862,6 +1043,7 @@ def query_grok_quota_via_herdr() -> list[QuotaRow]:
             session=session,
             shell_ready_timeout=15,
         )
+        wait_for_grok_composer(lambda: read_herdr_pane(pane_id, session), cwd)
         run_herdr(["pane", "run", pane_id, "/usage"], timeout=30, session=session)
         waited = run_command(
             herdr_argv(
@@ -889,6 +1071,8 @@ def query_grok_quota_via_herdr() -> list[QuotaRow]:
                 timeout=15,
             )
             write_terminal_screen(screen.stdout)
+            if GROK_TRUST_PROMPT in screen.stdout:
+                raise QuotaError(f"grok requires trusting {cwd}")
             raise QuotaError("the usage modal did not appear")
         return read_grok_quota_when_ready(lambda: read_herdr_pane(pane_id, session), timeout=30)
     finally:
@@ -926,11 +1110,23 @@ def send_tmux_line(session: str, line: str) -> None:
     run_tmux(["send-keys", "-t", session, "Enter"], timeout=15)
 
 
-def wait_for_screen_text(read_screen: Callable[[], str], match: str, timeout: float, failure: str) -> None:
+def wait_for_screen_text(
+    read_screen: Callable[[], str],
+    match: str,
+    timeout: float,
+    failure: str,
+    *,
+    abort_matches: dict[str, str] | None = None,
+) -> None:
     deadline = time.monotonic() + timeout
     screen = ""
     while True:
         screen = read_screen()
+        if abort_matches:
+            for needle, error in abort_matches.items():
+                if needle in screen:
+                    write_terminal_screen(screen)
+                    raise QuotaError(error)
         if match in screen:
             return
         if time.monotonic() >= deadline:
@@ -939,10 +1135,21 @@ def wait_for_screen_text(read_screen: Callable[[], str], match: str, timeout: fl
         time.sleep(min(0.2, max(0, deadline - time.monotonic())))
 
 
+def wait_for_grok_composer(read_screen: Callable[[], str], cwd: Path) -> None:
+    wait_for_screen_text(
+        read_screen,
+        GROK_READY_MATCH,
+        timeout=180,
+        failure="grok did not become ready",
+        abort_matches={GROK_TRUST_PROMPT: f"grok requires trusting {cwd}"},
+    )
+
+
 def query_grok_quota_via_tmux() -> list[QuotaRow]:
     grok_bin = shutil.which("grok")
     if not grok_bin:
         raise QuotaError("grok is not on PATH")
+    cwd = grok_working_dir()
     socket_dir = tempfile.mkdtemp(prefix="quotai-grok-", dir="/tmp")
     socket_path = str(Path(socket_dir) / "leader.sock")
     session = tmux_session_name(socket_dir)
@@ -955,7 +1162,7 @@ def query_grok_quota_via_tmux() -> list[QuotaRow]:
                 "-s",
                 session,
                 "-c",
-                str(SCRIPT_DIR),
+                str(cwd),
                 "-x",
                 str(GROK_PANE_COLUMNS),
                 "-y",
@@ -967,18 +1174,14 @@ def query_grok_quota_via_tmux() -> list[QuotaRow]:
             timeout=30,
         )
         started = True
-        wait_for_screen_text(
-            lambda: read_tmux_pane(session),
-            GROK_READY_MATCH,
-            timeout=180,
-            failure="grok did not become ready",
-        )
+        wait_for_grok_composer(lambda: read_tmux_pane(session), cwd)
         send_tmux_line(session, "/usage")
         wait_for_screen_text(
             lambda: read_tmux_pane(session),
             "Usage limit",
             timeout=30,
             failure="the usage modal did not appear",
+            abort_matches={GROK_TRUST_PROMPT: f"grok requires trusting {cwd}"},
         )
         return read_grok_quota_when_ready(lambda: read_tmux_pane(session), timeout=30)
     finally:
@@ -989,12 +1192,118 @@ def query_grok_quota_via_tmux() -> list[QuotaRow]:
         )
 
 
-def query_grok_quota(host: str) -> list[QuotaRow]:
+def grok_window_from_period(period: object) -> str:
+    if not isinstance(period, str) or not period.strip():
+        raise QuotaError("grok usage period is missing")
+    label = period.strip().lower()
+    if label in ("week", "weekly"):
+        return "weekly"
+    if label in ("month", "monthly"):
+        return "monthly"
+    if label in ("5h", "5-hour"):
+        return "5h"
+    raise QuotaError(f"unrecognized grok usage period {period}")
+
+
+def remaining_fraction_from_used_percent(used: object) -> float:
+    if isinstance(used, bool) or not isinstance(used, (int, float)):
+        raise QuotaError("grok usage percent is missing")
+    if isinstance(used, float) and used != used:
+        raise QuotaError("grok usage percent is missing")
+    if used < 0 or used > 100:
+        raise QuotaError(f"grok usage percent {used} is outside 0-100")
+    return round((100 - float(used)) / 100, 6)
+
+
+def grok_team_limit_row() -> QuotaRow:
+    return QuotaRow(
+        agent="grok",
+        window="",
+        remaining=None,
+        resets_at=None,
+        detail=GROK_TEAM_LIMIT,
+    )
+
+
+def rows_from_grok_usage_payload(payload: dict) -> list[QuotaRow]:
+    status = payload.get("status")
+    if status not in (None, "ok") or payload.get("usedPercent") is None:
+        failure = payload.get("partialFailure")
+        if isinstance(failure, str) and failure.strip():
+            raise QuotaError(failure.strip())
+        if status not in (None, "ok"):
+            raise QuotaError(f"grok usage status {status}")
+        message = payload.get("message")
+        if isinstance(message, str) and message.strip() == GROK_TEAM_LIMIT:
+            return [grok_team_limit_row()]
+        raise QuotaError("grok usage percent is missing")
+    plan = payload.get("plan")
+    detail = plan.strip() if isinstance(plan, str) else ""
+    reset = payload.get("resetsAt")
+    if reset is None or reset == "":
+        resets_at = None
+    else:
+        resets_at = parse_iso_timestamp(reset)
+        if resets_at is None:
+            raise QuotaError(f"unrecognized grok reset {reset}")
+    return [
+        QuotaRow(
+            agent="grok",
+            window=grok_window_from_period(payload.get("period")),
+            remaining=remaining_fraction_from_used_percent(payload.get("usedPercent")),
+            resets_at=resets_at,
+            detail=detail,
+        )
+    ]
+
+
+def grok_usage_json_unavailable(detail: str) -> bool:
+    lower = detail.lower()
+    if any(marker in lower for marker in GROK_USAGE_UNAVAILABLE_MARKERS):
+        return True
+    return (
+        "the following required arguments were not provided" in lower
+        and "<session_id>" in lower
+    )
+
+
+def query_grok_quota_from_tui() -> list[QuotaRow]:
+    host = grok_host(installed_commands())
     if host == "tmux":
         return query_grok_quota_via_tmux()
     if host == "herdr":
         return query_grok_quota_via_herdr()
     raise QuotaError("herdr or tmux is required")
+
+
+def query_grok_plan_json() -> list[QuotaRow]:
+    result = run_command(["grok", "usage", "--json"], timeout=30)
+    stdout = (result.stdout or "").strip()
+    stderr = (result.stderr or "").strip()
+    if result.returncode != 0:
+        detail = stderr or stdout
+        raise QuotaError(detail or f"grok usage exited {result.returncode}")
+    if (stdout or stderr) == GROK_TEAM_LIMIT:
+        return [grok_team_limit_row()]
+    start = stdout.find("{")
+    if start < 0:
+        raise QuotaError(stderr or stdout or "grok usage returned no JSON object")
+    try:
+        payload = json.loads(stdout[start:])
+    except json.JSONDecodeError as exc:
+        raise QuotaError("grok usage returned invalid JSON") from exc
+    if not isinstance(payload, dict):
+        raise QuotaError("grok usage JSON was not an object")
+    return rows_from_grok_usage_payload(payload)
+
+
+def query_grok_quota() -> list[QuotaRow]:
+    try:
+        return query_grok_plan_json()
+    except QuotaError as exc:
+        if not grok_usage_json_unavailable(str(exc)):
+            raise
+    return query_grok_quota_from_tui()
 
 
 def query_agy_quota() -> list[QuotaRow]:
@@ -1355,17 +1664,14 @@ def ordered_rows(rows: list[QuotaRow]) -> list[QuotaRow]:
 
 def main() -> int:
     installed = installed_commands()
-    host = grok_host(installed) if "grok" in installed else None
     errors: list[str] = []
     queries = []
     if "agy" in installed:
         queries.append(("agy", query_agy_quota))
     if "codex" in installed:
         queries.append(("codex", query_codex_quota))
-    if host is not None:
-        queries.append(("grok", lambda: query_grok_quota(host)))
-    elif "grok" in installed:
-        print("skip grok: herdr or tmux is required", file=sys.stderr)
+    if "grok" in installed:
+        queries.append(("grok", query_grok_quota))
     go_key = opencode_go_api_key()
     if go_key is not None:
         queries.append(("opencode-go", lambda key=go_key: query_opencode_go_quota(key)))
