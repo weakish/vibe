@@ -25,6 +25,9 @@
       { agent: "agy", window: "weekly", remaining: 0.96, resets: "6d2h", detail: "Claude Models" },
       { agent: "codex", window: "5h", remaining: 0.41, resets: "2h19m", detail: "Plus" },
       { agent: "codex", window: "weekly", remaining: 0.68, resets: "4d14h", detail: "Plus" },
+      { agent: "opencode-go", window: "5h", remaining: 0.72, resets: "3h45m", detail: "" },
+      { agent: "opencode-go", window: "weekly", remaining: 0.58, resets: "4d6h", detail: "" },
+      { agent: "opencode-go", window: "monthly", remaining: 0.5, resets: "15d5h", detail: "" },
     ],
     [
       { agent: "grok", window: "weekly", remaining: 0.44, resets: "3d3h", detail: "SuperGrok" },
@@ -34,6 +37,9 @@
       { agent: "agy", window: "weekly", remaining: 0.96, resets: "6d2h", detail: "Claude Models" },
       { agent: "codex", window: "5h", remaining: 0.36, resets: "2h12m", detail: "Plus" },
       { agent: "codex", window: "weekly", remaining: 0.66, resets: "4d14h", detail: "Plus" },
+      { agent: "opencode-go", window: "5h", remaining: 0.64, resets: "3h38m", detail: "" },
+      { agent: "opencode-go", window: "weekly", remaining: 0.55, resets: "4d6h", detail: "" },
+      { agent: "opencode-go", window: "monthly", remaining: 0.48, resets: "15d5h", detail: "" },
     ],
   ];
 
@@ -52,6 +58,7 @@
   let closeTimer = null;
   let refreshTimer;
   let updatedLabel;
+  let lastPeakHour = null;
   const clockFormatter = new Intl.DateTimeFormat(undefined, {
     weekday: "short",
     month: "short",
@@ -69,6 +76,7 @@
   function poolKey(record) {
     if (record.agent === "agy") return `agy:${record.detail}`;
     if (record.agent === "codex") return "codex:codex";
+    if (record.agent === "opencode-go") return "opencode-go:";
     return "grok:";
   }
 
@@ -76,6 +84,7 @@
     const [agent, pool] = key.split(":");
     if (agent === "grok") return "Grok";
     if (agent === "agy") return pool ? `Antigravity · ${pool}` : "Antigravity";
+    if (agent === "opencode-go") return "OpenCode Go";
     return "Codex";
   }
 
@@ -83,12 +92,33 @@
     const map = new Map();
     for (const r of records) {
       const key = poolKey(r);
-      const entry = map.get(key) || { key, agent: r.agent, title: poolTitle(key), weekly: null, fiveHour: null };
+      const entry = map.get(key) || {
+        key,
+        agent: r.agent,
+        title: poolTitle(key),
+        weekly: null,
+        fiveHour: null,
+        monthly: null,
+      };
       if (r.window === "weekly") entry.weekly = r.remaining;
       if (r.window === "5h" && r.agent !== "grok") entry.fiveHour = r.remaining;
+      if (r.window === "monthly") entry.monthly = r.remaining;
       map.set(key, entry);
     }
     return Array.from(map.values());
+  }
+
+  function isOpenCodeGoPeakHour(date = new Date()) {
+    const day = date.getUTCDay();
+    if (day < 1 || day > 5) return false;
+    const hour = date.getUTCHours();
+    return (hour >= 1 && hour < 4) || (hour >= 6 && hour < 10);
+  }
+
+  function meterBarWidth(meter) {
+    if (meter.monthly == null) return 4;
+    const clamped = Math.min(Math.max(meter.monthly, 0), 1);
+    return Math.round((1 + 3 * clamped) * 2) / 2;
   }
 
   function meterColorVar(meter) {
@@ -100,10 +130,19 @@
 
   function meterSummary(meter) {
     const weeklyUsed = meter.weekly == null ? "unavailable" : `${formatPercent(1 - meter.weekly)} used`;
-    const base = `${meter.title}: weekly ${weeklyUsed}`;
-    if (meter.agent === "grok") return base;
-    const shortRem = meter.fiveHour == null ? "unavailable" : `${formatPercent(meter.fiveHour)} remaining`;
-    return `${base}, 5-hour ${shortRem}`;
+    const parts = [`weekly ${weeklyUsed}`];
+    if (meter.agent !== "grok") {
+      const shortRem = meter.fiveHour == null ? "unavailable" : `${formatPercent(meter.fiveHour)} remaining`;
+      parts.push(`5-hour ${shortRem}`);
+    }
+    if (meter.agent === "opencode-go" || meter.monthly != null) {
+      const monthlyRem = meter.monthly == null ? "unavailable" : `${formatPercent(meter.monthly)} remaining`;
+      parts.push(`monthly ${monthlyRem}`);
+    }
+    if (meter.agent === "opencode-go" && isOpenCodeGoPeakHour()) {
+      parts.push("peak hours");
+    }
+    return `${meter.title}: ${parts.join(", ")}`;
   }
 
   function updateRefreshAge(now) {
@@ -118,6 +157,11 @@
     const time = clockFormatter.format(now).replace(/,\s*/g, " ");
     if (clockEl.textContent !== time) clockEl.textContent = time;
     if (state.menuOpen) updateRefreshAge(now);
+    const peak = isOpenCodeGoPeakHour(new Date(now));
+    if (lastPeakHour !== null && peak !== lastPeakHour) {
+      render();
+    }
+    lastPeakHour = peak;
   }
 
   function renderIcon(allMeters) {
@@ -139,6 +183,10 @@
         const usedPct = meter.weekly == null ? 0 : Math.round((1 - meter.weekly) * 1000) / 10;
         bar.style.setProperty("--used", `${usedPct}%`);
         bar.style.setProperty("--fill", meterColorVar(meter));
+        bar.style.setProperty("--width", `${meterBarWidth(meter)}px`);
+        if (meter.agent === "opencode-go" && isOpenCodeGoPeakHour()) {
+          bar.classList.add("peak");
+        }
         iconEl.appendChild(bar);
       }
     }

@@ -395,6 +395,31 @@ final class QuotaSnapshotTests: XCTestCase {
         ), now: Date())
         XCTAssertEqual(line, "agy  weekly  100%  —  Gemini Models")
     }
+
+    func testOpenCodeGoErrorLineIsRecognized() {
+        let presentation = presentationAfterQuotaRun(
+            previous: .idle,
+            stdout: "",
+            stderr: "opencode-go: HTTP 401: Unauthorized\n",
+            exitCode: 1,
+            failure: nil
+        )
+        XCTAssertEqual(presentation.errorLines, ["opencode-go: HTTP 401: Unauthorized"])
+    }
+
+    func testMenuIncludesOpenCodeGoKeyEntryWhenProvided() {
+        let entry = QuotaMenuEntry.button(
+            title: "Set OpenCode Go API Key…",
+            action: .configureOpenCodeGoKey,
+            enabled: true
+        )
+        let entries = menuEntries(
+            presentation: .idle,
+            refreshing: false,
+            openCodeGoKeyEntry: entry
+        )
+        XCTAssertTrue(entries.contains(entry))
+    }
 }
 
 final class RefreshScheduleTests: XCTestCase {
@@ -709,6 +734,70 @@ final class QuotaPathTests: XCTestCase {
     func testParentDirectoryHandlesRepeatedSlashes() {
         XCTAssertEqual(parentDirectory("///"), "/")
         XCTAssertEqual(parentDirectory("/a/b///"), "/a")
+    }
+
+    func testEnvironmentWithOpenCodeGoKeyRespectsExistingEnvVars() {
+        XCTAssertEqual(
+            environmentWithOpenCodeGoKey(["OPENCODE_GO_API_KEY": "env-go"], keychainKey: "kc"),
+            ["OPENCODE_GO_API_KEY": "env-go"]
+        )
+        XCTAssertEqual(
+            environmentWithOpenCodeGoKey(["OPENCODE_API_KEY": "env-oc"], keychainKey: "kc"),
+            ["OPENCODE_API_KEY": "env-oc"]
+        )
+        XCTAssertEqual(
+            environmentWithOpenCodeGoKey(["OPENCODE_GO_API_KEY": "  "], keychainKey: " kc "),
+            ["OPENCODE_GO_API_KEY": "kc"]
+        )
+        XCTAssertEqual(
+            environmentWithOpenCodeGoKey([:], keychainKey: nil),
+            [:]
+        )
+    }
+
+    func testHasOpenCodeGoKeyChecksEnvKeychainAndAuthFiles() {
+        let empty: (String) -> String? = { _ in nil }
+        XCTAssertFalse(hasOpenCodeGoKey(environment: [:], hasKeychainKey: false, home: "/h", fileText: empty))
+        XCTAssertTrue(hasOpenCodeGoKey(environment: ["OPENCODE_GO_API_KEY": "k"], hasKeychainKey: false, home: "/h", fileText: empty))
+        XCTAssertTrue(hasOpenCodeGoKey(environment: ["OPENCODE_API_KEY": "k"], hasKeychainKey: false, home: "/h", fileText: empty))
+        XCTAssertTrue(hasOpenCodeGoKey(environment: [:], hasKeychainKey: true, home: "/h", fileText: empty))
+        XCTAssertTrue(hasOpenCodeGoKey(
+            environment: ["XDG_CONFIG_HOME": "/cfg"],
+            hasKeychainKey: false,
+            home: "/h",
+            fileText: { $0 == "/cfg/herdroom/opencode-go.key" ? "stored\n" : nil }
+        ))
+        XCTAssertTrue(hasOpenCodeGoKey(
+            environment: ["XDG_DATA_HOME": "/data"],
+            hasKeychainKey: false,
+            home: "/h",
+            fileText: { $0 == "/data/opencode/auth.json" ? #"{"opencode":{"key":"k"}}"# : nil }
+        ))
+        XCTAssertTrue(hasOpenCodeGoKey(
+            environment: ["XDG_DATA_HOME": "/data"],
+            hasKeychainKey: false,
+            home: "/h",
+            fileText: { $0 == "/data/opencode/auth.json" ? #"{"opencode":{"access":"tok"}}"# : nil }
+        ))
+        XCTAssertTrue(hasOpenCodeGoKey(
+            environment: ["XDG_DATA_HOME": "/data"],
+            hasKeychainKey: false,
+            home: "/h",
+            fileText: empty,
+            hasOpenCodeDatabaseCredential: { $0 == "/data/opencode/opencode.db" }
+        ))
+        XCTAssertTrue(hasOpenCodeGoKey(
+            environment: ["XDG_DATA_HOME": "/data"],
+            hasKeychainKey: false,
+            home: "/h",
+            fileText: { $0 == "/data/opencode-console/credential.json" ? #"{"type":"oauth","access":"tok"}"# : nil }
+        ))
+        XCTAssertTrue(hasOpenCodeGoKey(
+            environment: [:],
+            hasKeychainKey: false,
+            home: "/h",
+            fileText: { $0 == "/h/.pi/agent/auth.json" ? #"{"opencode-go":{"key":"k"}}"# : nil }
+        ))
     }
 }
 

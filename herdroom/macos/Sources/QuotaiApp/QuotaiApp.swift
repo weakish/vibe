@@ -19,8 +19,10 @@ enum QuotaiMain {
 final class QuotaiDelegate: NSObject, NSApplicationDelegate {
     private let model = QuotaModel()
     private var menu: StatusMenuController?
+    private var hasStoredOpenCodeGoKey = false
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        hasStoredOpenCodeGoKey = OpenCodeGoKeychain.read() != nil
         let menu = StatusMenuController(
             onRefresh: { [weak self] in self?.model.refresh() },
             onQuit: { NSApp.terminate(nil) },
@@ -32,6 +34,9 @@ final class QuotaiDelegate: NSObject, NSApplicationDelegate {
             },
             onTogglePool: { [weak self] id in
                 self?.model.togglePool(id)
+            },
+            onConfigureOpenCodeGoKey: { [weak self] in
+                self?.configureOpenCodeGoKey()
             },
             onMenuUpdate: { [weak self] in
                 self?.render()
@@ -52,8 +57,66 @@ final class QuotaiDelegate: NSObject, NSApplicationDelegate {
         model.stop()
     }
 
+    private func configureOpenCodeGoKey() {
+        NSApp.activate(ignoringOtherApps: true)
+        let hasStoredKey = OpenCodeGoKeychain.read() != nil
+        hasStoredOpenCodeGoKey = hasStoredKey
+        let alert = NSAlert()
+        alert.messageText = "OpenCode Go API Key"
+        alert.informativeText = hasStoredKey
+            ? "Enter a new OpenCode Go API key to replace the key stored in Keychain, or remove it."
+            : "Enter your OpenCode Go API key. It will be stored in macOS Keychain."
+        let input = KeyEntryField(frame: NSRect(x: 0, y: 0, width: 300, height: 24))
+        input.placeholderString = "sk-…"
+        alert.accessoryView = input
+        alert.addButton(withTitle: "Save")
+        alert.addButton(withTitle: "Cancel")
+        if hasStoredKey {
+            alert.addButton(withTitle: "Remove")
+        }
+        alert.window.initialFirstResponder = input
+        let response = alert.runModal()
+        switch response {
+        case .alertFirstButtonReturn:
+            let key = input.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !key.isEmpty else {
+                showKeychainError("Enter an OpenCode Go API key.")
+                return
+            }
+            if OpenCodeGoKeychain.save(key) {
+                hasStoredOpenCodeGoKey = true
+                render()
+                model.refresh()
+            } else {
+                showKeychainError("Could not save the OpenCode Go API key to macOS Keychain.")
+            }
+        case .alertThirdButtonReturn where hasStoredKey:
+            if OpenCodeGoKeychain.delete() {
+                hasStoredOpenCodeGoKey = false
+                render()
+                model.refresh()
+            } else {
+                showKeychainError("Could not remove the OpenCode Go API key from macOS Keychain.")
+            }
+        default:
+            break
+        }
+    }
+
+    private func showKeychainError(_ message: String) {
+        let alert = NSAlert()
+        alert.alertStyle = .warning
+        alert.messageText = "OpenCode Go API Key"
+        alert.informativeText = message
+        alert.addButton(withTitle: "OK")
+        alert.runModal()
+    }
+
     private func render() {
         guard let menu else { return }
+        let keyTitle = hasStoredOpenCodeGoKey
+            ? "OpenCode Go API Key…"
+            : "Set OpenCode Go API Key…"
         menu.render(
             meters: model.poolSelection.meters,
             refreshing: model.refreshing,
@@ -63,7 +126,8 @@ final class QuotaiDelegate: NSObject, NSApplicationDelegate {
                 scheduleNote: model.scheduleNote,
                 refreshSelection: model.refreshSelection,
                 refreshOnOpen: model.refreshOnOpen,
-                poolSubmenu: model.poolSelection.submenu
+                poolSubmenu: model.poolSelection.submenu,
+                openCodeGoKeyEntry: .button(title: keyTitle, action: .configureOpenCodeGoKey, enabled: true)
             )
         )
     }
@@ -81,8 +145,10 @@ final class QuotaModel {
     private let runner = QuotaRunner()
     private let defaults: UserDefaults
     private var timer: Timer?
+    private var peakTimer: Timer?
     private var started = false
     private var lastCheck: Date?
+    private var refreshRequested = false
 
     var scheduleNote: String? { scheduleState.note }
     var refreshSelection: RefreshSchedule? { scheduleState.selection }
@@ -128,6 +194,7 @@ final class QuotaModel {
         }
         started = true
         armTimer()
+        armPeakTimer()
         refresh()
     }
 
@@ -143,14 +210,36 @@ final class QuotaModel {
         self.timer = timer
     }
 
+    private func armPeakTimer() {
+        peakTimer?.invalidate()
+        peakTimer = nil
+        guard started else { return }
+        let next = nextOpenCodeGoPeakTransition(after: Date())
+        let timer = Timer(fire: next, interval: 0, repeats: false) { [weak self] _ in
+            Task { @MainActor in
+                guard let self else { return }
+                self.onChange?()
+                self.armPeakTimer()
+            }
+        }
+        timer.tolerance = 5
+        RunLoop.main.add(timer, forMode: .common)
+        peakTimer = timer
+    }
+
     func stop() {
         timer?.invalidate()
         timer = nil
+        peakTimer?.invalidate()
+        peakTimer = nil
         runner.stop()
     }
 
     func refresh() {
-        guard !refreshing else { return }
+        guard !refreshing else {
+            refreshRequested = true
+            return
+        }
         refreshing = true
         onChange?()
         let previous = presentation
@@ -177,6 +266,10 @@ final class QuotaModel {
                     self.lastCheck = now
                     self.refreshing = false
                     self.onChange?()
+                    if self.refreshRequested {
+                        self.refreshRequested = false
+                        self.refresh()
+                    }
                 }
             }
         }
@@ -202,6 +295,7 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
     private let onRefreshSchedule: (RefreshSchedule) -> Void
     private let onToggleRefreshOnOpen: () -> Void
     private let onTogglePool: (QuotaPoolID) -> Void
+    private let onConfigureOpenCodeGoKey: () -> Void
     private let onMenuUpdate: () -> Void
     private let onMenuOpen: () -> Void
 
@@ -211,6 +305,7 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
         onRefreshSchedule: @escaping (RefreshSchedule) -> Void,
         onToggleRefreshOnOpen: @escaping () -> Void,
         onTogglePool: @escaping (QuotaPoolID) -> Void,
+        onConfigureOpenCodeGoKey: @escaping () -> Void,
         onMenuUpdate: @escaping () -> Void,
         onMenuOpen: @escaping () -> Void
     ) {
@@ -219,6 +314,7 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
         self.onRefreshSchedule = onRefreshSchedule
         self.onToggleRefreshOnOpen = onToggleRefreshOnOpen
         self.onTogglePool = onTogglePool
+        self.onConfigureOpenCodeGoKey = onConfigureOpenCodeGoKey
         self.onMenuUpdate = onMenuUpdate
         self.onMenuOpen = onMenuOpen
         super.init()
@@ -243,10 +339,10 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
         (refreshItem.view as? RefreshMenuRow)?.highlighted = item === refreshItem
     }
 
-    func render(meters: [QuotaMeter], refreshing: Bool, entries: [QuotaMenuEntry]) {
+    func render(meters: [QuotaMeter], refreshing: Bool, entries: [QuotaMenuEntry], now: Date = Date()) {
         if let button = statusItem.button {
-            button.image = quotaMeterIcon(meters)
-            let summary = meters.map(\.summary).joined(separator: "\n")
+            button.image = quotaMeterIcon(meters, now: now)
+            let summary = meters.map { $0.summary(at: now) }.joined(separator: "\n")
             let status = refreshing ? "Herdroom, refreshing" : "Herdroom"
             let description = summary.isEmpty ? status : "\(status)\n\(summary)"
             button.toolTip = description
@@ -298,6 +394,10 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
     @objc func togglePoolMenuItem(_ sender: NSMenuItem) {
         guard let id = sender.representedObject as? QuotaPoolID else { return }
         onTogglePool(id)
+    }
+
+    @objc func configureOpenCodeGoKeyMenuItem() {
+        onConfigureOpenCodeGoKey()
     }
 
     private func menuItem(for entry: QuotaMenuEntry) -> NSMenuItem {
@@ -354,6 +454,8 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
             return #selector(toggleRefreshOnOpenMenuItem)
         case .toggleMenuBarPool:
             return #selector(togglePoolMenuItem(_:))
+        case .configureOpenCodeGoKey:
+            return #selector(configureOpenCodeGoKeyMenuItem)
         }
     }
 
@@ -363,7 +465,7 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
             return "r"
         case .quit:
             return "q"
-        case .setRefreshSchedule, .toggleRefreshOnOpen, .toggleMenuBarPool:
+        case .setRefreshSchedule, .toggleRefreshOnOpen, .toggleMenuBarPool, .configureOpenCodeGoKey:
             return ""
         }
     }
@@ -464,4 +566,34 @@ private func paddedMenuRow(_ content: NSView) -> NSView {
     let row = NSView(frame: NSRect(origin: .zero, size: size))
     row.addSubview(content)
     return row
+}
+
+// Accessory apps have no Edit menu, so forward standard editing key
+// equivalents to the field editor in modal key prompts.
+@MainActor
+private final class KeyEntryField: NSSecureTextField {
+    override func performKeyEquivalent(with event: NSEvent) -> Bool {
+        guard event.type == .keyDown else {
+            return super.performKeyEquivalent(with: event)
+        }
+        let flags = event.modifierFlags.intersection([.command, .shift, .option, .control])
+        guard let chars = event.charactersIgnoringModifiers?.lowercased() else {
+            return super.performKeyEquivalent(with: event)
+        }
+        if flags == .command {
+            switch chars {
+            case "v":
+                return NSApp.sendAction(#selector(NSText.paste(_:)), to: nil, from: self)
+            case "a":
+                return NSApp.sendAction(#selector(NSText.selectAll(_:)), to: nil, from: self)
+            case "z":
+                return NSApp.sendAction(Selector(("undo:")), to: nil, from: self)
+            default:
+                break
+            }
+        } else if flags == [.command, .shift], chars == "z" {
+            return NSApp.sendAction(Selector(("redo:")), to: nil, from: self)
+        }
+        return super.performKeyEquivalent(with: event)
+    }
 }

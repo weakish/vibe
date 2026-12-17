@@ -1,7 +1,7 @@
 import Foundation
 
 public struct QuotaPoolID: Hashable, Sendable {
-    public static let agents = ["grok", "agy", "codex"]
+    public static let agents = ["grok", "agy", "codex", "opencode-go"]
 
     public let agent: String
     public let pool: String
@@ -11,6 +11,7 @@ public struct QuotaPoolID: Hashable, Sendable {
         case "grok": return "Grok"
         case "agy": return pool.isEmpty ? "Antigravity" : "Antigravity · \(pool)"
         case "codex": return pool == "codex" ? "Codex" : "Codex · \(pool)"
+        case "opencode-go": return "OpenCode Go"
         default: return agent
         }
     }
@@ -21,12 +22,23 @@ public struct QuotaMeter: Equatable, Sendable {
         case neutral, cool, amber, warm
     }
 
+    public static let maxBarWidth: Double = 4
+    public static let minBarWidth: Double = 1
+
     public let id: QuotaPoolID
     public var weekly: Double?
     public var fiveHour: Double?
+    public var monthly: Double?
 
     public var weeklyUsed: Double? {
         weekly.map { 1 - $0 }
+    }
+
+    public var barWidth: Double {
+        guard let monthly else { return Self.maxBarWidth }
+        let clamped = min(max(monthly, 0), 1)
+        let raw = Self.minBarWidth + (Self.maxBarWidth - Self.minBarWidth) * clamped
+        return (raw * 2).rounded() / 2
     }
 
     public var shortWindowColor: ShortWindowColor {
@@ -36,13 +48,71 @@ public struct QuotaMeter: Equatable, Sendable {
         return .cool
     }
 
-    public var summary: String {
-        let weeklyText = weeklyUsed.map { "\(formatRemaining($0)) used" } ?? "unavailable"
-        let weeklySummary = "\(id.title): weekly \(weeklyText)"
-        guard id.agent != "grok" else { return weeklySummary }
-        let shortText = fiveHour.map { "\(formatRemaining($0)) remaining" } ?? "unavailable"
-        return "\(weeklySummary), 5-hour \(shortText)"
+    public func isPeak(at date: Date = Date()) -> Bool {
+        id.agent == "opencode-go" && isOpenCodeGoPeakHour(date)
     }
+
+    public var summary: String {
+        summaryText(peak: false)
+    }
+
+    public func summary(at date: Date) -> String {
+        summaryText(peak: isPeak(at: date))
+    }
+
+    private func summaryText(peak: Bool) -> String {
+        let weeklyText = weeklyUsed.map { "\(formatRemaining($0)) used" } ?? "unavailable"
+        var parts = ["weekly \(weeklyText)"]
+        if id.agent != "grok" {
+            let shortText = fiveHour.map { "\(formatRemaining($0)) remaining" } ?? "unavailable"
+            parts.append("5-hour \(shortText)")
+        }
+        if id.agent == "opencode-go" || monthly != nil {
+            let monthlyText = monthly.map { "\(formatRemaining($0)) remaining" } ?? "unavailable"
+            parts.append("monthly \(monthlyText)")
+        }
+        if peak {
+            parts.append("peak hours")
+        }
+        return "\(id.title): \(parts.joined(separator: ", "))"
+    }
+}
+
+private let openCodeGoPeakBoundaryHours = [1, 4, 6, 10]
+
+private func utcCalendar() -> Calendar {
+    var calendar = Calendar(identifier: .gregorian)
+    calendar.timeZone = TimeZone(secondsFromGMT: 0)!
+    return calendar
+}
+
+// DeepSeek models on OpenCode Go apply 2x peak pricing on weekdays
+// 01:00-04:00 UTC and 06:00-10:00 UTC.
+public func isOpenCodeGoPeakHour(_ date: Date = Date()) -> Bool {
+    let components = utcCalendar().dateComponents([.weekday, .hour], from: date)
+    guard let weekday = components.weekday, (2...6).contains(weekday),
+          let hour = components.hour else {
+        return false
+    }
+    return (1..<4).contains(hour) || (6..<10).contains(hour)
+}
+
+public func nextOpenCodeGoPeakTransition(after date: Date) -> Date {
+    let calendar = utcCalendar()
+    let startOfDay = calendar.startOfDay(for: date)
+    for dayOffset in 0...7 {
+        guard let day = calendar.date(byAdding: .day, value: dayOffset, to: startOfDay) else {
+            continue
+        }
+        let weekday = calendar.component(.weekday, from: day)
+        guard (2...6).contains(weekday) else { continue }
+        for hour in openCodeGoPeakBoundaryHours {
+            if let candidate = calendar.date(byAdding: .hour, value: hour, to: day), candidate > date {
+                return candidate
+            }
+        }
+    }
+    return date.addingTimeInterval(3600)
 }
 
 func quotaPoolID(for record: QuotaRecord) -> QuotaPoolID? {
@@ -78,6 +148,8 @@ func quotaMeters(from records: [QuotaRecord]) -> [QuotaMeter] {
                 meter.weekly = min(meter.weekly ?? remaining, remaining)
             case "5h" where record.agent != "grok":
                 meter.fiveHour = min(meter.fiveHour ?? remaining, remaining)
+            case "monthly":
+                meter.monthly = min(meter.monthly ?? remaining, remaining)
             default:
                 break
             }

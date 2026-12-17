@@ -114,10 +114,15 @@ a:hover { color: var(--ink); }
 }
 
 .quota-icon > span {
-  width: 4px;
+  width: var(--width, 4px);
   height: 16px;
   border-radius: 1px;
   background: linear-gradient(to top, var(--fill) var(--used), #5c534b var(--used));
+}
+
+.quota-icon > span.peak {
+  border-radius: 0;
+  clip-path: polygon(50% 0%, 100% 100%, 0% 100%);
 }
 
 .quota-icon > span.placeholder {
@@ -297,7 +302,7 @@ p { max-width: 42rem; }
 
 .sources {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
   gap: 1rem;
   margin: 1rem 0 0;
   padding: 0;

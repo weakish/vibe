@@ -1,6 +1,7 @@
 import Darwin
 import Foundation
 import QuotaiCore
+import SQLite3
 
 // quota.py waits up to 180s for the grok TUI, then the usage modal, then agy
 // and codex. Eight minutes covers a slow success. After SIGTERM, herdr or
@@ -88,11 +89,22 @@ final class QuotaRunner: @unchecked Sendable {
         environment: [String: String],
         path: String
     ) -> QuotaProcessOutput {
-        var childEnvironment = environment
+        let keychainKey = OpenCodeGoKeychain.read()
+        var childEnvironment = environmentWithOpenCodeGoKey(environment, keychainKey: keychainKey)
         childEnvironment["PATH"] = path
-        let installedAgents = Set(QuotaPoolID.agents.filter {
-            findExecutable(named: $0, path: path, isExecutable: isExecutableFile) != nil
+        var installedAgents = Set(QuotaPoolID.agents.filter {
+            $0 != "opencode-go" && findExecutable(named: $0, path: path, isExecutable: isExecutableFile) != nil
         })
+        let home = environment["HOME"] ?? NSHomeDirectory()
+        if hasOpenCodeGoKey(
+            environment: environment,
+            hasKeychainKey: keychainKey != nil,
+            home: home,
+            fileText: { try? String(contentsOfFile: $0, encoding: .utf8) },
+            hasOpenCodeDatabaseCredential: openCodeDatabaseHasCredential(at:)
+        ) {
+            installedAgents.insert("opencode-go")
+        }
         // Pipes are not a terminal, so quota.py writes the JSON summary.
         let finished = runProcess(
             executable: python,
@@ -373,4 +385,39 @@ private func isExistingFile(_ path: String) -> Bool {
 
 private func isExecutableFile(_ path: String) -> Bool {
     isExistingFile(path) && FileManager.default.isExecutableFile(atPath: path)
+}
+
+private func openCodeDatabaseHasCredential(at path: String) -> Bool {
+    guard isExistingFile(path) else {
+        return false
+    }
+    var database: OpaquePointer?
+    guard sqlite3_open_v2(path, &database, SQLITE_OPEN_READONLY, nil) == SQLITE_OK,
+          let database else {
+        if let database {
+            sqlite3_close(database)
+        }
+        return false
+    }
+    defer { sqlite3_close(database) }
+    sqlite3_busy_timeout(database, 1000)
+    let sql = """
+        SELECT value FROM credential
+        WHERE integration_id IN ('opencode-go', 'opencode') AND active = 1
+        """
+    var statement: OpaquePointer?
+    guard sqlite3_prepare_v2(database, sql, -1, &statement, nil) == SQLITE_OK,
+          let statement else {
+        return false
+    }
+    defer { sqlite3_finalize(statement) }
+    while sqlite3_step(statement) == SQLITE_ROW {
+        guard let raw = sqlite3_column_text(statement, 0) else {
+            continue
+        }
+        if jsonCredentialHasToken(String(cString: raw)) {
+            return true
+        }
+    }
+    return false
 }

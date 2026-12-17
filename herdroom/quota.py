@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Summarize plan quotas from grok, agy, and codex.
+"""Summarize plan quotas from grok, agy, codex, and opencode-go.
 
 Grok on the shell route refuses `grok usage` without reading the account and
 tells you to run /usage in the TUI. That modal is read from a throwaway pane.
@@ -15,6 +15,7 @@ does not join or leave ~/.grok/leader.sock.
 from __future__ import annotations
 
 import fcntl
+import http.client
 import json
 import os
 import pty
@@ -22,6 +23,7 @@ import queue
 import re
 import shutil
 import signal
+import sqlite3
 import struct
 import subprocess
 import sys
@@ -29,14 +31,19 @@ import tempfile
 import termios
 import threading
 import time
+import urllib.error
+import urllib.request
 from collections.abc import Callable
+from contextlib import closing
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
 
 SCRIPT_DIR = Path(__file__).resolve().parent
-AGENT_ORDER = ("grok", "agy", "codex")
+AGENT_ORDER = ("grok", "agy", "codex", "opencode-go")
 CODEX_TIMEOUT_SECONDS = 30
+OPENCODE_GO_USAGE_URL = "https://opencode.ai/inference/go/v1/usage"
+OPENCODE_GO_TIMEOUT_SECONDS = 30
 # Welcome screen draws ❯ once the composer can take keys. Inside tmux the
 # shortcuts bar is absent there, and when it does show it advertises Ctrl+X
 # or ? rather than Ctrl+., so the chord text is not a readiness signal.
@@ -63,6 +70,7 @@ class QuotaRow:
     resets_at: datetime | None
     detail: str
     pool: str = ""
+    peak: bool | None = None
 
 
 def command_is_installed(name: str) -> bool:
@@ -444,10 +452,31 @@ def format_reset(moment: datetime | None) -> str:
     return moment.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
+def format_peak(peak: bool | None) -> str:
+    if peak is None:
+        return "—"
+    return "yes" if peak else "no"
+
+
 def format_quota_summary(rows: list[QuotaRow]) -> str:
-    headers = ("agent", "window", "remaining", "resets", "detail")
+    show_peak = any(row.peak is not None for row in rows)
+    headers = (
+        "agent",
+        "window",
+        "remaining",
+        "resets",
+        *(("peak",) if show_peak else ()),
+        "detail",
+    )
     rendered = [
-        (row.agent, row.window, format_remaining(row.remaining), format_reset(row.resets_at), row.detail)
+        (
+            row.agent,
+            row.window,
+            format_remaining(row.remaining),
+            format_reset(row.resets_at),
+            *((format_peak(row.peak),) if show_peak else ()),
+            row.detail,
+        )
         for row in rows
     ]
     widths = [len(header) for header in headers]
@@ -473,6 +502,8 @@ def quota_summary_records(rows: list[QuotaRow]) -> list[dict]:
         }
         if row.pool:
             record["pool"] = row.pool
+        if row.peak is not None:
+            record["peak"] = row.peak
         records.append(record)
     return records
 
@@ -1084,6 +1115,240 @@ def query_codex_quota() -> list[QuotaRow]:
         stop_process(proc)
 
 
+def opencode_go_error_message(raw: str) -> str:
+    message = ""
+    try:
+        payload = json.loads(raw)
+    except json.JSONDecodeError:
+        payload = None
+    if isinstance(payload, dict):
+        err = payload.get("error")
+        if isinstance(err, dict) and isinstance(err.get("message"), str) and err["message"].strip():
+            message = err["message"]
+        elif isinstance(payload.get("message"), str) and payload["message"].strip():
+            message = payload["message"]
+    if not message:
+        message = raw
+    compact = " ".join(message.split())
+    return compact if len(compact) <= 200 else compact[:199] + "…"
+
+
+def herdroom_config_dir() -> Path:
+    xdg = os.environ.get("XDG_CONFIG_HOME")
+    if xdg:
+        return Path(xdg) / "herdroom"
+    return Path.home() / ".config" / "herdroom"
+
+
+def xdg_data_dir() -> Path:
+    xdg = os.environ.get("XDG_DATA_HOME")
+    if xdg:
+        return Path(xdg)
+    return Path.home() / ".local" / "share"
+
+
+def opencode_data_dir() -> Path:
+    return xdg_data_dir() / "opencode"
+
+
+def opencode_console_data_dir() -> Path:
+    return xdg_data_dir() / "opencode-console"
+
+
+def read_key_file(path: Path) -> str | None:
+    try:
+        text = path.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError):
+        return None
+    for line in text.splitlines():
+        key = line.strip()
+        if key:
+            return key
+    return None
+
+
+def extract_auth_token(entry: object) -> str | None:
+    if not isinstance(entry, dict):
+        return None
+    for field in ("key", "access"):
+        value = entry.get(field)
+        if isinstance(value, str) and value.strip():
+            return value.strip()
+    return None
+
+
+def auth_entry_is_expired(entry: object, now_ms: int) -> bool:
+    if not isinstance(entry, dict):
+        return False
+    expires = entry.get("expires")
+    if isinstance(expires, bool) or not isinstance(expires, (int, float)):
+        return False
+    return expires <= now_ms
+
+
+def read_json_auth_entries(path: Path, sections: tuple[str, ...]) -> list[dict]:
+    try:
+        payload = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError):
+        return []
+    if not isinstance(payload, dict):
+        return []
+    entries: list[dict] = []
+    for section in sections:
+        entry = payload.get(section)
+        if isinstance(entry, dict):
+            entries.append(entry)
+    return entries
+
+
+def read_json_object(path: Path) -> dict | None:
+    try:
+        payload = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError):
+        return None
+    return payload if isinstance(payload, dict) else None
+
+
+def read_opencode_db_entries(path: Path) -> list[dict]:
+    if not path.is_file():
+        return []
+    try:
+        uri = f"{path.resolve().as_uri()}?mode=ro"
+    except OSError:
+        return []
+    entries: list[dict] = []
+    try:
+        with closing(sqlite3.connect(uri, uri=True, timeout=1.0)) as conn:
+            rows = conn.execute(
+                """
+                SELECT value FROM credential
+                WHERE integration_id IN ('opencode-go', 'opencode') AND active = 1
+                ORDER BY CASE integration_id WHEN 'opencode-go' THEN 0 ELSE 1 END, time_updated DESC
+                """
+            ).fetchall()
+    except sqlite3.Error:
+        return []
+    for (raw,) in rows:
+        if not isinstance(raw, str):
+            continue
+        try:
+            entry = json.loads(raw)
+        except json.JSONDecodeError:
+            continue
+        if isinstance(entry, dict):
+            entries.append(entry)
+    return entries
+
+
+def opencode_go_api_key() -> str | None:
+    for var in ("OPENCODE_GO_API_KEY", "OPENCODE_API_KEY"):
+        value = os.environ.get(var, "").strip()
+        if value:
+            return value
+    stored = read_key_file(herdroom_config_dir() / "opencode-go.key")
+    if stored:
+        return stored
+    candidates: list[dict] = []
+    candidates.extend(read_json_auth_entries(opencode_data_dir() / "auth.json", ("opencode-go", "opencode")))
+    candidates.extend(read_opencode_db_entries(opencode_data_dir() / "opencode.db"))
+    console_entry = read_json_object(opencode_console_data_dir() / "credential.json")
+    if console_entry is not None:
+        candidates.append(console_entry)
+    candidates.extend(read_json_auth_entries(Path.home() / ".pi" / "agent" / "auth.json", ("opencode-go",)))
+    now_ms = int(time.time() * 1000)
+    expired_fallback: str | None = None
+    for entry in candidates:
+        token = extract_auth_token(entry)
+        if not token:
+            continue
+        if not auth_entry_is_expired(entry, now_ms):
+            return token
+        if expired_fallback is None:
+            expired_fallback = token
+    return expired_fallback
+
+
+def is_opencode_go_peak_hour(now: datetime | None = None) -> bool:
+    # DeepSeek models on OpenCode Go apply 2x peak pricing on weekdays
+    # 01:00-04:00 UTC and 06:00-10:00 UTC.
+    moment = datetime.now(timezone.utc) if now is None else now.astimezone(timezone.utc)
+    if moment.weekday() >= 5:
+        return False
+    return 1 <= moment.hour < 4 or 6 <= moment.hour < 10
+
+
+def rows_from_opencode_go_usage(payload: dict, now: datetime | None = None) -> list[QuotaRow]:
+    usage = payload.get("usage")
+    if not isinstance(usage, dict):
+        raise QuotaError("opencode-go usage JSON has no usage object")
+    peak = is_opencode_go_peak_hour(now)
+    rows: list[QuotaRow] = []
+    for key, window in (("rolling", "5h"), ("weekly", "weekly"), ("monthly", "monthly")):
+        meter = usage.get(key)
+        if meter is None:
+            continue
+        if not isinstance(meter, dict):
+            raise QuotaError(f"opencode-go {key} meter was not an object")
+        percent = meter.get("percent")
+        if isinstance(percent, bool) or not isinstance(percent, (int, float)):
+            raise QuotaError(f"opencode-go {key} meter has no percent")
+        if not (0 <= percent <= 100):
+            raise QuotaError(f"opencode-go {key} percent {percent} is outside 0-100")
+        status = meter.get("status")
+        detail = status.strip() if isinstance(status, str) and status.strip() and status.strip() != "ok" else ""
+        rows.append(
+            QuotaRow(
+                agent="opencode-go",
+                window=window,
+                remaining=round((100 - float(percent)) / 100, 6),
+                resets_at=parse_iso_timestamp(meter.get("resetsAt")),
+                detail=detail,
+                peak=peak,
+            )
+        )
+    if not rows:
+        raise QuotaError("opencode-go usage JSON has no windows")
+    return rows
+
+
+def query_opencode_go_quota(api_key: str) -> list[QuotaRow]:
+    request = urllib.request.Request(
+        OPENCODE_GO_USAGE_URL,
+        headers={
+            "Authorization": f"Bearer {api_key}",
+            "Accept": "application/json",
+            "User-Agent": "herdroom",
+        },
+        method="GET",
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=OPENCODE_GO_TIMEOUT_SECONDS) as response:
+            body = response.read().decode("utf-8", errors="replace")
+    except urllib.error.HTTPError as exc:
+        try:
+            body = exc.read().decode("utf-8", errors="replace") if exc.fp is not None else ""
+        except (OSError, http.client.HTTPException):
+            body = ""
+        finally:
+            exc.close()
+        detail = opencode_go_error_message(body)
+        message = f"HTTP {exc.code}: {detail}" if detail else f"HTTP {exc.code}"
+        raise QuotaError(message) from exc
+    except urllib.error.URLError as exc:
+        raise QuotaError(str(exc.reason) or str(exc) or type(exc).__name__) from exc
+    except ValueError as exc:
+        raise QuotaError("opencode-go API key contains invalid HTTP header characters") from exc
+    except (OSError, http.client.HTTPException) as exc:
+        raise QuotaError(str(exc) or type(exc).__name__) from exc
+    try:
+        payload = json.loads(body)
+    except json.JSONDecodeError as exc:
+        raise QuotaError("opencode-go usage returned invalid JSON") from exc
+    if not isinstance(payload, dict):
+        raise QuotaError("opencode-go usage JSON was not an object")
+    return rows_from_opencode_go_usage(payload)
+
+
 def ordered_rows(rows: list[QuotaRow]) -> list[QuotaRow]:
     return sorted(rows, key=lambda row: AGENT_ORDER.index(row.agent))
 
@@ -1101,6 +1366,9 @@ def main() -> int:
         queries.append(("grok", lambda: query_grok_quota(host)))
     elif "grok" in installed:
         print("skip grok: herdr or tmux is required", file=sys.stderr)
+    go_key = opencode_go_api_key()
+    if go_key is not None:
+        queries.append(("opencode-go", lambda key=go_key: query_opencode_go_quota(key)))
     rows: list[QuotaRow] = []
     for agent, query in queries:
         try:

@@ -7,6 +7,71 @@ final class QuotaPoolsTests: XCTestCase {
     private let gemini = QuotaPoolID(agent: "agy", pool: "Gemini Models")
     private let other = QuotaPoolID(agent: "agy", pool: "Other Models")
     private let codex = QuotaPoolID(agent: "codex", pool: "codex")
+    private let opencodeGo = QuotaPoolID(agent: "opencode-go", pool: "")
+
+    func testOpenCodeGoUsesMonthlyRemainingForBarWidth() throws {
+        let records = try parseQuotaStdout("""
+        [
+          {"agent":"opencode-go","detail":"","window":"5h","remaining":0.7,"resets":null},
+          {"agent":"opencode-go","detail":"rate-limited","window":"weekly","remaining":0.2,"resets":null},
+          {"agent":"opencode-go","detail":"","window":"monthly","remaining":0.5,"resets":null}
+        ]
+        """)
+        let meters = quotaMeters(from: records)
+        XCTAssertEqual(meters.map(\.id), [opencodeGo])
+        XCTAssertEqual(meters[0].weekly, 0.2)
+        XCTAssertEqual(meters[0].fiveHour, 0.7)
+        XCTAssertEqual(meters[0].monthly, 0.5)
+        XCTAssertEqual(meters[0].barWidth, 2.5)
+        XCTAssertEqual(meters[0].shortWindowColor, .cool)
+        XCTAssertEqual(
+            meters[0].summary,
+            "OpenCode Go: weekly 80% used, 5-hour 70% remaining, monthly 50% remaining"
+        )
+
+        XCTAssertEqual(QuotaMeter(id: codex, weekly: 0.5).barWidth, 4)
+        XCTAssertEqual(QuotaMeter(id: opencodeGo, weekly: 0.5, monthly: 1).barWidth, 4)
+        XCTAssertEqual(QuotaMeter(id: opencodeGo, weekly: 0.5, monthly: 0.75).barWidth, 3.5)
+        XCTAssertEqual(QuotaMeter(id: opencodeGo, weekly: 0.5, monthly: 0.25).barWidth, 2)
+        XCTAssertEqual(QuotaMeter(id: opencodeGo, weekly: 0.5, monthly: 0).barWidth, 1)
+    }
+
+    func testOpenCodeGoPeakHoursFollowWeekdayUTCWindows() throws {
+        let parse = { (iso: String) throws -> Date in
+            try Date.ISO8601FormatStyle().parse(iso)
+        }
+        // Thursday 2026-12-17
+        XCTAssertFalse(isOpenCodeGoPeakHour(try parse("2026-12-17T00:59:59Z")))
+        XCTAssertTrue(isOpenCodeGoPeakHour(try parse("2026-12-17T01:00:00Z")))
+        XCTAssertTrue(isOpenCodeGoPeakHour(try parse("2026-12-17T03:59:59Z")))
+        XCTAssertFalse(isOpenCodeGoPeakHour(try parse("2026-12-17T04:00:00Z")))
+        XCTAssertFalse(isOpenCodeGoPeakHour(try parse("2026-12-17T05:59:59Z")))
+        XCTAssertTrue(isOpenCodeGoPeakHour(try parse("2026-12-17T06:00:00Z")))
+        XCTAssertTrue(isOpenCodeGoPeakHour(try parse("2026-12-17T09:59:59Z")))
+        XCTAssertFalse(isOpenCodeGoPeakHour(try parse("2026-12-17T10:00:00Z")))
+        // Saturday 2026-12-19 and Sunday 2026-12-20 are always off-peak
+        XCTAssertFalse(isOpenCodeGoPeakHour(try parse("2026-12-19T02:00:00Z")))
+        XCTAssertFalse(isOpenCodeGoPeakHour(try parse("2026-12-20T07:00:00Z")))
+
+        XCTAssertEqual(
+            nextOpenCodeGoPeakTransition(after: try parse("2026-12-17T03:15:00Z")),
+            try parse("2026-12-17T04:00:00Z")
+        )
+        // Friday after 10:00 UTC rolls to Monday 01:00 UTC
+        XCTAssertEqual(
+            nextOpenCodeGoPeakTransition(after: try parse("2026-12-18T10:00:00Z")),
+            try parse("2026-12-21T01:00:00Z")
+        )
+
+        let meter = QuotaMeter(id: opencodeGo, weekly: 0.2, fiveHour: 0.7, monthly: 0.5)
+        XCTAssertTrue(meter.isPeak(at: try parse("2026-12-17T02:00:00Z")))
+        XCTAssertFalse(meter.isPeak(at: try parse("2026-12-17T05:00:00Z")))
+        XCTAssertEqual(
+            meter.summary(at: try parse("2026-12-17T02:00:00Z")),
+            "OpenCode Go: weekly 80% used, 5-hour 70% remaining, monthly 50% remaining, peak hours"
+        )
+        XCTAssertFalse(QuotaMeter(id: codex, weekly: 0.5).isPeak(at: try parse("2026-12-17T02:00:00Z")))
+    }
 
     func testEachPoolUsesItsOwnWeeklyAndFiveHourWindows() throws {
         let records = try parseQuotaStdout("""

@@ -1,7 +1,9 @@
+import http.client
 import importlib.util
 import json
 import os
 import signal
+import sqlite3
 import time
 import sys
 import io
@@ -9,7 +11,7 @@ import threading
 import tempfile
 from unittest.mock import patch
 import unittest
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 MODULE_PATH = Path(__file__).with_name("quota.py")
@@ -252,6 +254,7 @@ class QuotaParsers(unittest.TestCase):
         stdout = io.StringIO()
         stderr = io.StringIO()
         with patch.object(quota, "installed_commands", return_value={"grok", "codex"}), \
+             patch.object(quota, "opencode_go_api_key", return_value=None), \
              patch.object(quota, "query_codex_quota", return_value=[row]), \
              patch.object(quota.sys, "stdout", stdout), \
              patch.object(quota.sys, "stderr", stderr):
@@ -293,6 +296,7 @@ class QuotaParsers(unittest.TestCase):
         row = quota.QuotaRow("agy", "weekly", 1.0, None, "")
         stderr = io.StringIO()
         with patch.object(quota, "installed_commands", return_value={"agy", "grok", "herdr"}), \
+             patch.object(quota, "opencode_go_api_key", return_value=None), \
              patch.object(quota, "herdr_server_is_running", side_effect=quota.QuotaError("status timed out")), \
              patch.object(quota, "query_agy_quota", return_value=[row]), \
              patch.object(quota.sys, "stdout", io.StringIO()), \
@@ -314,6 +318,7 @@ class QuotaParsers(unittest.TestCase):
             stderr = io.StringIO()
             with self.subTest(host=host), \
                  patch.object(quota, "installed_commands", return_value={"agy", host}), \
+                 patch.object(quota, "opencode_go_api_key", return_value=None), \
                  patch.object(quota, "herdr_server_is_running", return_value=True), \
                  patch.object(quota, "query_agy_quota", return_value=[row]), \
                  patch.object(quota, "query_grok_quota") as grok_query, \
@@ -700,6 +705,337 @@ class QuotaParsers(unittest.TestCase):
             commands,
         )
         remove_dir.assert_called_once_with("/tmp/quotai-grok-test", ignore_errors=True)
+
+    def test_opencode_go_rows_parse_all_three_windows(self):
+        payload = {
+            "usage": {
+                "rolling": {"status": "ok", "percent": 30, "resetsAt": "2026-11-21T15:00:00.000Z"},
+                "weekly": {"status": "rate-limited", "percent": 100, "resetsAt": "2026-11-23T00:00:00.000Z"},
+                "monthly": {"status": "ok", "percent": 50, "resetsAt": "2026-12-01T00:00:00.000Z"},
+            }
+        }
+        peak_time = datetime(2026, 12, 17, 2, 0, 0, tzinfo=timezone.utc)
+        rows = quota.rows_from_opencode_go_usage(payload, now=peak_time)
+        self.assertEqual([row.agent for row in rows], ["opencode-go", "opencode-go", "opencode-go"])
+        self.assertEqual([row.window for row in rows], ["5h", "weekly", "monthly"])
+        self.assertEqual([row.remaining for row in rows], [0.7, 0.0, 0.5])
+        self.assertEqual([row.detail for row in rows], ["", "rate-limited", ""])
+        self.assertEqual([row.peak for row in rows], [True, True, True])
+        self.assertEqual(rows[0].resets_at, datetime(2026, 11, 21, 15, 0, 0, tzinfo=timezone.utc))
+
+        off_peak_time = datetime(2026, 12, 17, 4, 0, 0, tzinfo=timezone.utc)
+        off_peak_rows = quota.rows_from_opencode_go_usage(payload, now=off_peak_time)
+        self.assertEqual([row.peak for row in off_peak_rows], [False, False, False])
+
+    def test_opencode_go_peak_hours_follow_weekday_utc_windows(self):
+        # Thursday 2026-12-17
+        self.assertFalse(quota.is_opencode_go_peak_hour(datetime(2026, 12, 17, 0, 59, 59, tzinfo=timezone.utc)))
+        self.assertTrue(quota.is_opencode_go_peak_hour(datetime(2026, 12, 17, 1, 0, 0, tzinfo=timezone.utc)))
+        self.assertTrue(quota.is_opencode_go_peak_hour(datetime(2026, 12, 17, 3, 59, 59, tzinfo=timezone.utc)))
+        self.assertFalse(quota.is_opencode_go_peak_hour(datetime(2026, 12, 17, 4, 0, 0, tzinfo=timezone.utc)))
+        self.assertFalse(quota.is_opencode_go_peak_hour(datetime(2026, 12, 17, 5, 59, 59, tzinfo=timezone.utc)))
+        self.assertTrue(quota.is_opencode_go_peak_hour(datetime(2026, 12, 17, 6, 0, 0, tzinfo=timezone.utc)))
+        self.assertTrue(quota.is_opencode_go_peak_hour(datetime(2026, 12, 17, 9, 59, 59, tzinfo=timezone.utc)))
+        self.assertFalse(quota.is_opencode_go_peak_hour(datetime(2026, 12, 17, 10, 0, 0, tzinfo=timezone.utc)))
+        # Saturday 2026-12-19 and Sunday 2026-12-20 are always off-peak
+        self.assertFalse(quota.is_opencode_go_peak_hour(datetime(2026, 12, 19, 2, 0, 0, tzinfo=timezone.utc)))
+        self.assertFalse(quota.is_opencode_go_peak_hour(datetime(2026, 12, 20, 7, 0, 0, tzinfo=timezone.utc)))
+        # Non-UTC offset converts to UTC before checking windows
+        utc_plus_8 = timezone(timedelta(hours=8))
+        self.assertTrue(quota.is_opencode_go_peak_hour(datetime(2026, 12, 17, 9, 0, 0, tzinfo=utc_plus_8)))
+        self.assertFalse(quota.is_opencode_go_peak_hour(datetime(2026, 12, 17, 12, 0, 0, tzinfo=utc_plus_8)))
+
+    def test_summary_reports_peak_in_table_and_json_only_when_present(self):
+        codex_row = quota.QuotaRow("codex", "weekly", 0.68, None, "plus", pool="codex")
+        without_peak = quota.format_quota_summary([codex_row])
+        self.assertNotIn("peak", without_peak.splitlines()[0])
+        self.assertNotIn("peak", quota.quota_summary_records([codex_row])[0])
+
+        peak_row = quota.QuotaRow("opencode-go", "5h", 0.7, None, "", peak=True)
+        off_peak_row = quota.QuotaRow("opencode-go", "weekly", 0.5, None, "rate-limited", peak=False)
+        rows = [codex_row, peak_row, off_peak_row]
+
+        table_lines = quota.format_quota_summary(rows).splitlines()
+        self.assertEqual(table_lines[0].split(), ["agent", "window", "remaining", "resets", "peak", "detail"])
+        self.assertEqual(table_lines[1].split(), ["codex", "weekly", "68%", "—", "—", "plus"])
+        self.assertEqual(table_lines[2].split(), ["opencode-go", "5h", "70%", "—", "yes"])
+        self.assertEqual(table_lines[3].split(), ["opencode-go", "weekly", "50%", "—", "no", "rate-limited"])
+
+        records = quota.quota_summary_records(rows)
+        self.assertNotIn("peak", records[0])
+        self.assertIs(records[1]["peak"], True)
+        self.assertIs(records[2]["peak"], False)
+
+    def test_opencode_go_rejects_bad_payloads(self):
+        for bad in (
+            {},
+            {"usage": {}},
+            {"usage": {"rolling": {"percent": True}}},
+            {"usage": {"rolling": {"percent": 101}}},
+            {"usage": {"rolling": {"percent": float("nan")}}},
+        ):
+            with self.subTest(bad=bad), self.assertRaises(quota.QuotaError):
+                quota.rows_from_opencode_go_usage(bad)
+
+    def test_opencode_go_api_key_lookup_order(self):
+        with tempfile.TemporaryDirectory() as root:
+            home = Path(root) / "home"
+            xdg_config = Path(root) / "xdg-config"
+            xdg_data = Path(root) / "xdg-data"
+            pi_auth = home / ".pi" / "agent" / "auth.json"
+            pi_auth.parent.mkdir(parents=True)
+            pi_auth.write_text(json.dumps({"opencode-go": {"type": "api_key", "key": "pi-key"}}))
+
+            opencode_auth = xdg_data / "opencode" / "auth.json"
+            opencode_auth.parent.mkdir(parents=True)
+            opencode_auth.write_text(json.dumps({"opencode": {"type": "api", "key": "oc-key"}}))
+
+            herdroom_key = xdg_config / "herdroom" / "opencode-go.key"
+            herdroom_key.parent.mkdir(parents=True)
+            herdroom_key.write_text("\n  stored-key  \n")
+
+            base_env = {
+                "HOME": str(home),
+                "XDG_CONFIG_HOME": str(xdg_config),
+                "XDG_DATA_HOME": str(xdg_data),
+            }
+
+            with patch.dict(quota.os.environ, {**base_env, "OPENCODE_GO_API_KEY": "go-env", "OPENCODE_API_KEY": "oc-env"}, clear=True):
+                self.assertEqual(quota.opencode_go_api_key(), "go-env")
+            with patch.dict(quota.os.environ, {**base_env, "OPENCODE_API_KEY": "oc-env"}, clear=True):
+                self.assertEqual(quota.opencode_go_api_key(), "oc-env")
+            with patch.dict(quota.os.environ, base_env, clear=True):
+                self.assertEqual(quota.opencode_go_api_key(), "stored-key")
+
+            herdroom_key.unlink()
+            with patch.dict(quota.os.environ, base_env, clear=True):
+                self.assertEqual(quota.opencode_go_api_key(), "oc-key")
+
+            opencode_auth.write_text(
+                json.dumps(
+                    {
+                        "opencode": {"type": "api", "key": "oc-key"},
+                        "opencode-go": {"type": "api", "key": "oc-go-key"},
+                    }
+                )
+            )
+            with patch.dict(quota.os.environ, base_env, clear=True):
+                self.assertEqual(quota.opencode_go_api_key(), "oc-go-key")
+
+            opencode_auth.unlink()
+            with patch.dict(quota.os.environ, base_env, clear=True):
+                self.assertEqual(quota.opencode_go_api_key(), "pi-key")
+
+            pi_auth.unlink()
+            with patch.dict(quota.os.environ, base_env, clear=True):
+                self.assertIsNone(quota.opencode_go_api_key())
+
+    def test_opencode_go_reads_opencode_db_and_console_credentials(self):
+        with tempfile.TemporaryDirectory() as root:
+            home = Path(root) / "home"
+            xdg_config = Path(root) / "xdg-config"
+            xdg_data = Path(root) / "xdg-data"
+            env = {
+                "HOME": str(home),
+                "XDG_CONFIG_HOME": str(xdg_config),
+                "XDG_DATA_HOME": str(xdg_data),
+            }
+            future_ms = int((time.time() + 3600) * 1000)
+            past_ms = int((time.time() - 3600) * 1000)
+
+            db_path = xdg_data / "opencode" / "opencode.db"
+            db_path.parent.mkdir(parents=True)
+            conn = sqlite3.connect(db_path)
+            try:
+                conn.execute(
+                    """
+                    CREATE TABLE credential (
+                        id TEXT PRIMARY KEY,
+                        integration_id TEXT NOT NULL,
+                        value TEXT NOT NULL,
+                        active INTEGER NOT NULL,
+                        time_updated INTEGER NOT NULL
+                    )
+                    """
+                )
+                conn.execute(
+                    "INSERT INTO credential VALUES (?, ?, ?, ?, ?)",
+                    ("c1", "opencode", json.dumps({"type": "oauth", "access": "inactive-tok", "expires": future_ms}), 0, 200),
+                )
+                conn.execute(
+                    "INSERT INTO credential VALUES (?, ?, ?, ?, ?)",
+                    ("c2", "opencode", json.dumps({"type": "oauth", "access": "db-old-tok", "expires": future_ms}), 1, 100),
+                )
+                conn.execute(
+                    "INSERT INTO credential VALUES (?, ?, ?, ?, ?)",
+                    ("c3", "opencode", json.dumps({"type": "oauth", "access": "db-new-tok", "expires": future_ms}), 1, 150),
+                )
+                conn.commit()
+            finally:
+                conn.close()
+
+            console_cred = xdg_data / "opencode-console" / "credential.json"
+            console_cred.parent.mkdir(parents=True)
+            console_cred.write_text(
+                json.dumps({"type": "oauth", "access": "console-tok", "expires": future_ms})
+            )
+
+            with patch.dict(quota.os.environ, env, clear=True):
+                self.assertEqual(quota.opencode_go_api_key(), "db-new-tok")
+
+            # opencode-go takes precedence over opencode in opencode.db.
+            conn = sqlite3.connect(db_path)
+            try:
+                conn.execute(
+                    "INSERT INTO credential VALUES (?, ?, ?, ?, ?)",
+                    ("c4", "opencode-go", json.dumps({"type": "api", "key": "db-go-key"}), 1, 50),
+                )
+                conn.commit()
+            finally:
+                conn.close()
+            with patch.dict(quota.os.environ, env, clear=True):
+                self.assertEqual(quota.opencode_go_api_key(), "db-go-key")
+
+            # Expired db token falls through to a fresh console token.
+            conn = sqlite3.connect(db_path)
+            try:
+                conn.execute("DELETE FROM credential")
+                conn.execute(
+                    "INSERT INTO credential VALUES (?, ?, ?, ?, ?)",
+                    ("c5", "opencode", json.dumps({"type": "oauth", "access": "db-expired", "expires": past_ms}), 1, 100),
+                )
+                conn.commit()
+            finally:
+                conn.close()
+            with patch.dict(quota.os.environ, env, clear=True):
+                self.assertEqual(quota.opencode_go_api_key(), "console-tok")
+
+            # When all tokens are expired, still return the first expired token so 401 surfaces.
+            console_cred.unlink()
+            with patch.dict(quota.os.environ, env, clear=True):
+                self.assertEqual(quota.opencode_go_api_key(), "db-expired")
+
+            # Corrupt opencode.db falls through to console key credential.
+            db_path.write_bytes(b"not a sqlite database")
+            console_cred.write_text(json.dumps({"type": "key", "key": "console-api-key"}))
+            with patch.dict(quota.os.environ, env, clear=True):
+                self.assertEqual(quota.opencode_go_api_key(), "console-api-key")
+
+    def test_opencode_go_skips_non_utf8_key_files(self):
+        with tempfile.TemporaryDirectory() as root:
+            home = Path(root) / "home"
+            xdg_config = Path(root) / "xdg-config"
+            xdg_data = Path(root) / "xdg-data"
+
+            herdroom_key = xdg_config / "herdroom" / "opencode-go.key"
+            herdroom_key.parent.mkdir(parents=True)
+            herdroom_key.write_bytes(b"\xff")
+
+            opencode_auth = xdg_data / "opencode" / "auth.json"
+            opencode_auth.parent.mkdir(parents=True)
+            opencode_auth.write_bytes(b"\xff")
+
+            pi_auth = home / ".pi" / "agent" / "auth.json"
+            pi_auth.parent.mkdir(parents=True)
+            pi_auth.write_text(json.dumps({"opencode-go": {"type": "api_key", "key": "pi-key"}}))
+
+            env = {
+                "HOME": str(home),
+                "XDG_CONFIG_HOME": str(xdg_config),
+                "XDG_DATA_HOME": str(xdg_data),
+            }
+            with patch.dict(quota.os.environ, env, clear=True):
+                self.assertEqual(quota.opencode_go_api_key(), "pi-key")
+
+    def test_query_opencode_go_quota_reads_http_and_reports_errors(self):
+        class FakeResponse:
+            def __init__(self, body: str):
+                self._body = body.encode("utf-8")
+
+            def read(self):
+                return self._body
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *args):
+                return False
+
+        body = json.dumps(
+            {"usage": {"rolling": {"status": "ok", "percent": 25, "resetsAt": "2026-12-16T22:00:00Z"}}}
+        )
+        seen = {}
+
+        def fake_urlopen(req, timeout=0):
+            seen["url"] = req.full_url
+            seen["auth"] = req.get_header("Authorization")
+            seen["timeout"] = timeout
+            return FakeResponse(body)
+
+        with patch.object(quota.urllib.request, "urlopen", side_effect=fake_urlopen):
+            rows = quota.query_opencode_go_quota("secret-key")
+        self.assertEqual(seen["url"], quota.OPENCODE_GO_USAGE_URL)
+        self.assertEqual(seen["auth"], "Bearer secret-key")
+        self.assertEqual(rows[0].remaining, 0.75)
+
+        http_err = quota.urllib.error.HTTPError(
+            quota.OPENCODE_GO_USAGE_URL,
+            403,
+            "Forbidden",
+            {},
+            io.BytesIO(b'{"type":"error","error":{"message":"OpenCode Go subscription required."}}'),
+        )
+        with patch.object(quota.urllib.request, "urlopen", side_effect=http_err):
+            with self.assertRaisesRegex(quota.QuotaError, "HTTP 403: OpenCode Go subscription required."):
+                quota.query_opencode_go_quota("secret-key")
+
+        with patch.object(quota.urllib.request, "urlopen", side_effect=quota.urllib.error.URLError("dns failed")):
+            with self.assertRaisesRegex(quota.QuotaError, "dns failed"):
+                quota.query_opencode_go_quota("secret-key")
+
+        long_html = "<html>\n  <body>" + ("x" * 250) + "</body>\n</html>"
+        compact = quota.opencode_go_error_message(long_html)
+        self.assertNotIn("\n", compact)
+        self.assertEqual(len(compact), 200)
+        self.assertTrue(compact.endswith("…"))
+
+    def test_query_opencode_go_quota_reports_http_client_errors(self):
+        with patch.object(
+            quota.urllib.request, "urlopen", side_effect=http.client.IncompleteRead(b"partial")
+        ):
+            with self.assertRaisesRegex(quota.QuotaError, "IncompleteRead"):
+                quota.query_opencode_go_quota("secret-key")
+
+        class BrokenBody(io.BytesIO):
+            def read(self, *args):
+                raise http.client.IncompleteRead(b"")
+
+        http_err = quota.urllib.error.HTTPError(
+            quota.OPENCODE_GO_USAGE_URL, 403, "Forbidden", {}, BrokenBody()
+        )
+        with patch.object(quota.urllib.request, "urlopen", side_effect=http_err):
+            with self.assertRaisesRegex(quota.QuotaError, r"^HTTP 403$"):
+                quota.query_opencode_go_quota("secret-key")
+
+    def test_query_opencode_go_quota_rejects_unencodable_or_multiline_keys(self):
+        for bad_key in ("sk-…", "bad\nkey"):
+            with self.subTest(bad_key=bad_key), self.assertRaises(quota.QuotaError) as error:
+                quota.query_opencode_go_quota(bad_key)
+            self.assertNotIn(bad_key, str(error.exception))
+
+    def test_main_queries_opencode_go_when_key_is_present(self):
+        row = quota.QuotaRow("opencode-go", "weekly", 0.6, None, "")
+        stdout = io.StringIO()
+        stderr = io.StringIO()
+        with patch.object(quota, "installed_commands", return_value=set()), \
+             patch.object(quota, "opencode_go_api_key", return_value="secret"), \
+             patch.object(quota, "query_opencode_go_quota", return_value=[row]) as query_go, \
+             patch.object(quota.sys, "stdout", stdout), \
+             patch.object(quota.sys, "stderr", stderr):
+            self.assertEqual(quota.main(), 0)
+        query_go.assert_called_once_with("secret")
+        self.assertEqual(json.loads(stdout.getvalue())[0]["agent"], "opencode-go")
+        self.assertEqual(stderr.getvalue(), "")
 
     def test_tmux_query_kills_the_session_when_grok_never_becomes_ready(self):
         calls = []

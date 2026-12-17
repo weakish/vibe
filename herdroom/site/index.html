@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Herdroom — Grok, Antigravity, and Codex in the menu bar</title>
-  <meta name="description" content="Herdroom is a macOS menu bar app that shows remaining Grok, Antigravity, and Codex quota without cookies or private APIs. Compared with Headroom, CodexBar, and QuotaBar.">
+  <title>Herdroom — Grok, Antigravity, Codex, and OpenCode Go in the menu bar</title>
+  <meta name="description" content="Herdroom is a macOS menu bar app that shows remaining Grok, Antigravity, Codex, and OpenCode Go quota without cookies or private APIs. Compared with Headroom, CodexBar, and QuotaBar.">
   <link rel="canonical" href="https://herdroom.mmap.page/">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="site.css">
@@ -49,17 +49,17 @@
     <header class="intro">
       <div>
         <h1 class="word">Herdroom</h1>
-        <p class="lede">Remaining quota for Grok, Antigravity, and Codex, in one macOS menu bar item.</p>
+        <p class="lede">Remaining quota for Grok, Antigravity, Codex, and OpenCode Go, in one macOS menu bar item.</p>
       </div>
       <p class="aside">
         <strong>Up to three quota meters in one icon.</strong>
-        Fill height shows weekly quota used. Color shows 5-hour quota remaining. Blue means above 50%, amber means 20% to 50%, red means below 20%, and gray means unavailable. Hover over or select the quota icon above to try the demo with sample data.
+        Fill height shows weekly quota used. Color shows 5-hour quota remaining. Bar width shows monthly quota remaining when a provider reports one (thinner as less remains). During OpenCode Go peak hours (weekdays 01:00–04:00 and 06:00–10:00 UTC), its bar becomes a steep triangle. Blue means above 50%, amber means 20% to 50%, red means below 20%, and gray means unavailable. Hover over or select the quota icon above to try the demo with sample data.
       </p>
     </header>
 
     <main>
       <h2>Where the numbers come from</h2>
-      <p>Herdroom reads quota through the official CLIs you’re already signed into, avoiding browser cookies, dashboard scraping, and direct calls to private vendor APIs.</p>
+      <p>Herdroom reads quota through official CLIs and documented public usage endpoints, avoiding browser cookies, dashboard scraping, and private vendor APIs.</p>
       <ul class="sources">
         <li>
           <h3>Grok</h3>
@@ -73,8 +73,12 @@
           <h3>Codex</h3>
           <p>A local <code>codex app-server</code> answers <code>account/rateLimits/read</code>. Herdroom does not open <code>~/.codex/auth.json</code>. Codex keeps the session.</p>
         </li>
+        <li>
+          <h3>OpenCode Go</h3>
+          <p>Direct <code>GET https://opencode.ai/inference/go/v1/usage</code> with a Go API key or OAuth token (from <code>OPENCODE_GO_API_KEY</code> / <code>OPENCODE_API_KEY</code>, Keychain or <code>~/.config/herdroom/opencode-go.key</code>, OpenCode or Pi <code>auth.json</code>, OpenCode’s <code>opencode.db</code> credential store, or OpenCode Console’s <code>credential.json</code>).</p>
+        </li>
       </ul>
-      <p>Herdroom silently skips agents it cannot find on <code>PATH</code>. There is no notification, pace estimate, or usage history.</p>
+      <p>Herdroom silently skips agents it cannot find on <code>PATH</code> and skips OpenCode Go when no API key is configured. There is no notification, pace estimate, or usage history.</p>
 
       <h2>Beside the other menu bar apps</h2>
       <div class="table-scroll">
@@ -92,7 +96,7 @@
           <tbody>
             <tr>
               <th>Providers</th>
-              <td>Grok, Antigravity, Codex</td>
+              <td>Grok, Antigravity, Codex, OpenCode Go</td>
               <td>Antigravity, Claude Code, Codex, Grok</td>
               <td>116+ providers, including Codex, Claude, Grok, Antigravity, and Cursor.</td>
               <td>34 services, including Grok, Antigravity, Codex, Claude, and Cursor.</td>
@@ -119,8 +123,15 @@
               <td>Local language server, <code>agy</code> CLI quota report, or saved Google OAuth for Cloud Code quota.</td>
             </tr>
             <tr>
+              <th>OpenCode Go fetch</th>
+              <td>Direct <code>GET https://opencode.ai/inference/go/v1/usage</code> with a Go API key or OAuth token (env var, Keychain / <code>opencode-go.key</code>, OpenCode/Pi <code>auth.json</code>, <code>opencode.db</code>, or Console <code>credential.json</code>). No cookies or private APIs.</td>
+              <td>Not supported.</td>
+              <td>Usage API / Console status via OpenCode CLI login, API keys, or <code>opencode.ai</code> browser cookies, plus local <code>opencode.db</code> history.</td>
+              <td>Reuses local CLI/app sign-in on this Mac (plus local OpenCode session logs for project cost).</td>
+            </tr>
+            <tr>
               <th>Menu bar</th>
-              <td>Up to three selectable meters. Height shows weekly quota used, and fill color shows 5-hour quota remaining.</td>
+              <td>Up to three selectable meters. Height shows weekly quota used, fill color shows 5-hour quota remaining, bar width narrows as monthly quota drains, and OpenCode Go shifts to a steep triangle during weekday peak hours.</td>
               <td>Up to three horizontal bars (one per enabled tool), filled by remaining quota for the most constrained window.</td>
               <td>Tiny usage meter per provider (or merged icon switcher) with incident badges.</td>
               <td>Several icon styles, including rings and a percent.</td>
@@ -165,7 +176,7 @@
       </div>
 
       <h2>Build</h2>
-      <p><code>make app</code> produces a self-contained <code>macos/Herdroom.app</code> you can move to <code>/Applications</code>. Herdroom looks for <code>grok</code>, <code>agy</code>, and <code>codex</code> in your login shell <code>PATH</code> as well as <code>/opt/homebrew/bin</code>, <code>/usr/local/bin</code>, <code>~/.local/bin</code>, and <code>~/bin</code>.</p>
+      <p><code>make app</code> produces a self-contained <code>macos/Herdroom.app</code> you can move to <code>/Applications</code>. Herdroom looks for <code>grok</code>, <code>agy</code>, and <code>codex</code> in your login shell <code>PATH</code> as well as <code>/opt/homebrew/bin</code>, <code>/usr/local/bin</code>, <code>~/.local/bin</code>, and <code>~/bin</code>. OpenCode Go uses a stored Go API key or OAuth token instead of a <code>PATH</code> entry; set a key from the menu bar item, <code>OPENCODE_GO_API_KEY</code> / <code>OPENCODE_API_KEY</code>, or <code>~/.config/herdroom/opencode-go.key</code>, or reuse an existing OpenCode/Pi sign-in (<code>auth.json</code>, <code>opencode.db</code>, or <code>credential.json</code>).</p>
       <p>There is no prebuilt binary release — vibe beats shipping.</p>
       <pre class="build"><span># on a Mac</span>
 git clone https://github.com/weakish/vibe.git
@@ -184,7 +195,7 @@ herdroom | jq '.'</pre>
 
     <footer>
       <p class="warning"><strong>Warning:</strong> 100% vibe coding, 0% human review.</p>
-      <p>Herdroom is independently developed without referencing Headroom’s code or documentation during development, though it is heavily inspired by Headroom’s “never reads your credentials” idea. Herdroom is not affiliated with Headroom, xAI, Google, OpenAI, or Herdr.</p>
+      <p>Herdroom is independently developed without referencing Headroom’s code or documentation during development, though it is heavily inspired by Headroom’s “never reads your credentials” idea. Herdroom is not affiliated with Headroom, xAI, Google, OpenAI, OpenCode, or Herdr.</p>
     </footer>
   </div>
 

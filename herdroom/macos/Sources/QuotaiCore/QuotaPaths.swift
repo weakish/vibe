@@ -167,3 +167,116 @@ public func joinPath(_ directory: String, _ name: String) -> String {
 private func pathEntries(_ path: String) -> [String] {
     path.split(separator: ":", omittingEmptySubsequences: false).map(String.init)
 }
+
+public func environmentWithOpenCodeGoKey(
+    _ environment: [String: String],
+    keychainKey: String?
+) -> [String: String] {
+    guard !hasNonEmptyEnv(environment, names: ["OPENCODE_GO_API_KEY", "OPENCODE_API_KEY"]),
+          let trimmed = keychainKey?.trimmingCharacters(in: .whitespacesAndNewlines),
+          !trimmed.isEmpty else {
+        return environment
+    }
+    var updated = environment
+    updated["OPENCODE_GO_API_KEY"] = trimmed
+    return updated
+}
+
+public func hasOpenCodeGoKey(
+    environment: [String: String],
+    hasKeychainKey: Bool,
+    home: String,
+    fileText: (String) -> String?,
+    hasOpenCodeDatabaseCredential: (String) -> Bool = { _ in false }
+) -> Bool {
+    if hasNonEmptyEnv(environment, names: ["OPENCODE_GO_API_KEY", "OPENCODE_API_KEY"]) || hasKeychainKey {
+        return true
+    }
+    if let configKey = openCodeGoConfigKeyPath(environment: environment, home: home),
+       let text = fileText(configKey),
+       hasNonEmptyLine(text) {
+        return true
+    }
+    if let opencodeAuth = openCodeDataFilePath("opencode/auth.json", environment: environment, home: home),
+       let text = fileText(opencodeAuth),
+       jsonAuthHasKey(text, sections: ["opencode-go", "opencode"]) {
+        return true
+    }
+    if let opencodeDatabase = openCodeDataFilePath("opencode/opencode.db", environment: environment, home: home),
+       hasOpenCodeDatabaseCredential(opencodeDatabase) {
+        return true
+    }
+    if let consoleCredential = openCodeDataFilePath("opencode-console/credential.json", environment: environment, home: home),
+       let text = fileText(consoleCredential),
+       jsonCredentialHasToken(text) {
+        return true
+    }
+    if !home.isEmpty,
+       let text = fileText(joinPath(home, ".pi/agent/auth.json")),
+       jsonAuthHasKey(text, sections: ["opencode-go"]) {
+        return true
+    }
+    return false
+}
+
+public func jsonCredentialHasToken(_ text: String) -> Bool {
+    guard let data = text.data(using: .utf8),
+          let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+        return false
+    }
+    return authEntryHasToken(object)
+}
+
+private func hasNonEmptyEnv(_ environment: [String: String], names: [String]) -> Bool {
+    names.contains { name in
+        guard let value = environment[name] else { return false }
+        return !value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+}
+
+private func openCodeGoConfigKeyPath(environment: [String: String], home: String) -> String? {
+    if let xdg = environment["XDG_CONFIG_HOME"], !xdg.isEmpty {
+        return joinPath(xdg, "herdroom/opencode-go.key")
+    }
+    guard !home.isEmpty else { return nil }
+    return joinPath(home, ".config/herdroom/opencode-go.key")
+}
+
+private func openCodeDataFilePath(_ relativePath: String, environment: [String: String], home: String) -> String? {
+    if let xdg = environment["XDG_DATA_HOME"], !xdg.isEmpty {
+        return joinPath(xdg, relativePath)
+    }
+    guard !home.isEmpty else { return nil }
+    return joinPath(home, ".local/share/\(relativePath)")
+}
+
+private func hasNonEmptyLine(_ text: String) -> Bool {
+    text.split(whereSeparator: \.isNewline).contains {
+        !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+}
+
+private func authEntryHasToken(_ entry: [String: Any]) -> Bool {
+    for field in ["key", "access"] {
+        if let value = entry[field] as? String,
+           !value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            return true
+        }
+    }
+    return false
+}
+
+private func jsonAuthHasKey(_ text: String, sections: [String]) -> Bool {
+    guard let data = text.data(using: .utf8),
+          let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+        return false
+    }
+    for section in sections {
+        guard let entry = object[section] as? [String: Any],
+              authEntryHasToken(entry) else {
+            continue
+        }
+        return true
+    }
+    return false
+}

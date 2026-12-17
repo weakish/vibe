@@ -32,6 +32,7 @@ public enum QuotaMenuAction: Equatable, Sendable {
     case setRefreshSchedule(RefreshSchedule)
     case toggleRefreshOnOpen
     case toggleMenuBarPool(QuotaPoolID)
+    case configureOpenCodeGoKey
 }
 
 public enum QuotaMenuEntry: Equatable, Sendable {
@@ -100,6 +101,7 @@ public func menuEntries(
     refreshSelection: RefreshSchedule? = .interval(defaultRefreshInterval),
     refreshOnOpen: Bool = false,
     poolSubmenu: QuotaMenuEntry? = nil,
+    openCodeGoKeyEntry: QuotaMenuEntry? = nil,
     now: Date = Date()
 ) -> [QuotaMenuEntry] {
     var entries: [QuotaMenuEntry] = []
@@ -124,6 +126,9 @@ public func menuEntries(
     entries.append(refreshScheduleSubmenu(selection: refreshSelection, refreshOnOpen: refreshOnOpen))
     if let poolSubmenu {
         entries.append(poolSubmenu)
+    }
+    if let openCodeGoKeyEntry {
+        entries.append(openCodeGoKeyEntry)
     }
     if let latestUpdate = presentation.updatedByAgent.values.max() {
         let age = updateAge(since: latestUpdate, now: now)
@@ -371,7 +376,7 @@ private func isQuotaErrorLine(_ line: String) -> Bool {
     if line == "no quota agents available" || line.hasPrefix("quota.py ") {
         return true
     }
-    for agent in ["grok", "agy", "codex"] where line.hasPrefix("\(agent): ") {
+    for agent in QuotaPoolID.agents where line.hasPrefix("\(agent): ") {
         return true
     }
     return false
