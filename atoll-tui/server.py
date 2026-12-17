@@ -260,11 +260,12 @@ def validated_item(domain, raw):
 
 
 class Instance:
-    def __init__(self, data_dir, domain, name, summary=""):
+    def __init__(self, data_dir, domain, name, summary="", *, upstream_compatible=False):
         self.domain = peer_domain(domain)
         self.origin = f"https://{self.domain}"
         self.name = clean_string(name or domain, 100, "Name", required=True)
         self.summary = clean_string(summary, 1000, "Summary")
+        self.upstream_compatible = upstream_compatible
         data_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
         self.path = data_dir / "state.json"
         self.lock = threading.RLock()
@@ -442,7 +443,9 @@ class Instance:
         if not post or post["_atoll"].get("deleted"):
             return None
         record = next((entry for entry in post.get("attachments", ()) if entry["id"] == identifier), None)
-        if record is None or not self._visible(post, reader, snapshot, {}):
+        if record is None or (
+            not self.upstream_compatible and not self._visible(post, reader, snapshot, {})
+        ):
             return None
         return self._open_local_attachment(record)
 
@@ -1086,7 +1089,14 @@ class Instance:
         snapshot = self.snapshot()
         item = snapshot["items"].get(identifier)
         group_cache = {}
-        if item and self._visible(item, reader, snapshot, group_cache):
+        compatible_reaction = (
+            self.upstream_compatible
+            and item is not None
+            and types(item) == "reaction"
+            and item["_atoll"].get("disclosed") is True
+            and item.get("audience", {}).get("kind") == "direct"
+        )
+        if item and (compatible_reaction or self._visible(item, reader, snapshot, group_cache)):
             return self._wire_item(item, reader, snapshot, group_cache, reply_index(snapshot))
         return None
 

@@ -7,6 +7,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
+from atoll import arguments
 from server import AtollHTTPServer, GroupUnavailable, Instance, InvalidAction, missing
 
 
@@ -107,6 +108,51 @@ class InstanceTests(unittest.TestCase):
         self.assertIsNone(self.instance.item(reaction["id"], ""))
         self.assertIsNone(self.instance.item(reaction["id"], "carol.example"))
         self.assertTrue(self.instance.item(reaction["id"], "bob.example")["_atoll"]["disclosed"])
+
+    def test_upstream_compatible_mode_matches_upstream_access(self):
+        args = arguments([
+            "serve", "--data", str(self.path), "--domain", "alice.example", "--upstream-compatible",
+        ])
+        self.assertTrue(args.upstream_compatible)
+        compatible = Instance(
+            self.path / "compatible", "alice.example", "Alice", upstream_compatible=True,
+        )
+        content = b"\x89PNG\r\n\x1a\nimage"
+        upload = compatible.media_store.upload(io.BytesIO(content), len(content), "Example.png")
+        identifier = upload["id"]
+        message = compatible.action({
+            "action": "post", "text": "Private", "visibility": "direct",
+            "domains": ["bob.example"], "attachments": [identifier],
+        })
+        url = message.removeprefix("Published ")
+        post = next(post for post in compatible.state()["posts"] if post["url"] == url)
+        for reader in ("", "carol.example"):
+            file, _metadata = compatible.federation_media(post["id"], identifier, reader)
+            with file:
+                self.assertEqual(file.read(), content)
+
+        target = "https://bob.example/posts/target"
+        parent = {
+            "id": "target", "content_text": "Bob's post",
+            "date_published": "2026-01-01T00:00:00Z", "_atoll": {"visibility": "restricted"},
+        }
+        with patch.object(compatible.federation, "get", return_value=(200, parent)):
+            compatible.action({"action": "react", "url": target, "text": "🐦", "public": True})
+        reaction = next(
+            post for post in compatible.state()["posts"]
+            if any(ref["url"] == target for ref in post["_atoll"].get("refs", []))
+        )
+        self.assertEqual(compatible.item(reaction["id"], "carol.example")["content_text"], "🐦")
+
+        private_target = "https://bob.example/posts/other"
+        private_parent = {**parent, "id": "other"}
+        with patch.object(compatible.federation, "get", return_value=(200, private_parent)):
+            compatible.action({"action": "react", "url": private_target, "text": "🐦", "public": False})
+        private_reaction = next(
+            post for post in compatible.state()["posts"]
+            if any(ref["url"] == private_target for ref in post["_atoll"].get("refs", []))
+        )
+        self.assertIsNone(compatible.item(private_reaction["id"], "carol.example"))
 
     def test_reaction_shortcodes_resolve_only_picker_emojis(self):
         target = "https://bob.example/posts/target"

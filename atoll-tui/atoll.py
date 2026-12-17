@@ -67,6 +67,8 @@ def arguments(argv: list[str] | None = None) -> argparse.Namespace:
                        help="enable a separate federation listener")
     serve.add_argument("--tls-cert", type=Path, help="federation certificate chain (PEM)")
     serve.add_argument("--tls-key", type=Path, help="federation private key (PEM)")
+    serve.add_argument("--upstream-compatible", action="store_true",
+                       help="match upstream media and reaction access behavior")
 
     args = parser.parse_args(argv)
     if args.command == "serve":
@@ -140,7 +142,10 @@ def serve(args: argparse.Namespace) -> None:
 
     tls = federation_tls(args)
     with lock_data_directory(args.data), ExitStack() as servers:
-        instance = Instance(args.data, args.domain, args.name or args.domain, args.summary)
+        instance = Instance(
+            args.data, args.domain, args.name or args.domain, args.summary,
+            upstream_compatible=args.upstream_compatible,
+        )
         owner = servers.enter_context(
             AtollHTTPServer((OWNER_HOST, args.owner_port), instance, owner=True)
         )

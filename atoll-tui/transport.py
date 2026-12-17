@@ -34,6 +34,9 @@ _V6_GLOBAL_UNICAST = ipaddress.ip_network("2000::/3")
 _SPECIAL_NETWORKS = tuple(map(ipaddress.ip_network, (
     "192.0.0.0/24", "192.88.99.0/24", "2001::/23", "2002::/16", "3fff::/20",
 )))
+SIGNATURE_LIFETIME = 300
+SIGNATURE_CLOCK_SKEW = 60
+MAX_SIGNATURE_LIFETIME = 1800
 
 
 def valid_domain(value):
@@ -250,7 +253,7 @@ class Federation:
             headers["Content-Digest"] = f"sha-256=:{_b64(hashlib.sha256(body).digest())}:"
             covered.append('"content-digest"')
         params = (
-            f'({" ".join(covered)});created={now};expires={now + 120};'
+            f'({" ".join(covered)});created={now};expires={now + SIGNATURE_LIFETIME};'
             f'keyid="{self._public_key["kid"]}";tag="web-bot-auth"'
         )
         components = [(component, *_COMPONENT.fullmatch(component).groups()) for component in covered]
@@ -423,8 +426,9 @@ class Federation:
         if not all(re.fullmatch(r"[0-9]{1,12}", value) for value in (created, expires)):
             raise ValueError("Missing signature times")
         now = int(time())
-        if not (int(created) <= now + 30 and now <= int(expires)
-                and 0 < int(expires) - int(created) <= 1800):
+        if not (int(created) <= now + SIGNATURE_CLOCK_SKEW
+                and now - SIGNATURE_CLOCK_SKEW <= int(expires)
+                and 0 < int(expires) - int(created) <= MAX_SIGNATURE_LIFETIME):
             raise ValueError("Signature outside validity window")
         if attributes.get("tag") != '"web-bot-auth"':
             raise ValueError("Unsupported signature tag")

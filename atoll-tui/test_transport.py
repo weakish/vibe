@@ -5,7 +5,10 @@ from unittest.mock import patch
 
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
-from transport import Federation, KEY_DIRECTORY, _PublicHTTPSConnection, parse_peer_url
+from transport import (
+    Federation, KEY_DIRECTORY, SIGNATURE_CLOCK_SKEW, SIGNATURE_LIFETIME,
+    _PublicHTTPSConnection, parse_peer_url,
+)
 
 
 class FederationTests(unittest.TestCase):
@@ -43,12 +46,21 @@ class FederationTests(unittest.TestCase):
     def test_expired_partial_and_anonymous_requests(self):
         with patch("transport.time", return_value=1000):
             headers = self.alice._signed_headers("GET", "https://bob.example/feed.json", None)
-        with patch("transport.time", return_value=1121):
+        with patch.object(self.bob, "_request", side_effect=self.key_response):
+            with patch("transport.time", return_value=1000 + SIGNATURE_LIFETIME + SIGNATURE_CLOCK_SKEW):
+                self.assertEqual(self.bob.requester("GET", "/feed.json", headers, b""), "alice.example")
+            with patch("transport.time", return_value=1000 - SIGNATURE_CLOCK_SKEW):
+                self.assertEqual(self.bob.requester("GET", "/feed.json", headers, b""), "alice.example")
+        with patch("transport.time", return_value=1000 + SIGNATURE_LIFETIME + SIGNATURE_CLOCK_SKEW + 1):
             with self.assertRaises(ValueError):
                 self.bob.requester("GET", "/feed.json", headers, b"")
-        with self.assertRaises(ValueError):
-            self.bob.requester("GET", "/feed.json", {"Signature": headers["Signature"]}, b"")
-        self.assertEqual(self.bob.requester("GET", "/feed.json", {}, b""), "")
+        with patch("transport.time", return_value=1000 - SIGNATURE_CLOCK_SKEW - 1):
+            with self.assertRaises(ValueError):
+                self.bob.requester("GET", "/feed.json", headers, b"")
+        with patch("transport.time", return_value=1000):
+            with self.assertRaises(ValueError):
+                self.bob.requester("GET", "/feed.json", {"Signature": headers["Signature"]}, b"")
+            self.assertEqual(self.bob.requester("GET", "/feed.json", {}, b""), "")
 
     def test_bogus_signer_directory_is_rejected_without_fetching(self):
         headers = self.alice._signed_headers("GET", "https://bob.example/feed.json", None)
