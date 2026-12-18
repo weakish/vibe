@@ -310,6 +310,7 @@ p { max-width: 42rem; }
 }
 
 .sources li {
+  min-width: 0;
   padding: 1rem 1rem 1.1rem;
   background: var(--paper-2);
   border-top: 3px solid var(--ink);
@@ -325,6 +326,7 @@ p { max-width: 42rem; }
   margin: 0;
   color: var(--muted);
   font-size: 1rem;
+  overflow-wrap: anywhere;
 }
 
 .table-scroll {
