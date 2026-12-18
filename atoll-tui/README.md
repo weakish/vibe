@@ -43,6 +43,12 @@ The TUI lists attachments in the post details. To download one, select its post,
 
 Media on public posts is available to anonymous readers. A peer fetching a restricted attachment from this server must sign its request and qualify for the post’s current audience, unless the server runs with `--upstream-compatible`. When you save peer media, your instance fetches it over HTTPS and signs the request only if the attachment is on a restricted post and hosted by the post’s author.
 
+## Profile details
+
+Use the local owner API to edit profile details. Authenticate with the bearer token from `owner.token`. Read `profile_details` from `GET /api/state`, then send the full edited list as `details` in a JSON `POST /api/action` with `"action": "profile-details"`. An empty list clears the profile details.
+
+Each entry needs a `field` and a `value`. **Details default to public.** To restrict an entry, set `visibility` to `following`, `direct` with a `domains` list, or `group` with a `group` URL. Entries returned by the owner API already contain an `audience` object. Keep it to preserve access or replace it with the new visibility settings.
+
 ## Enable federation
 
 Point your domain’s DNS at the public HTTPS endpoint. Use a reverse proxy with a trusted certificate on port 443 and keep the federation listener on loopback.
@@ -66,7 +72,7 @@ For direct HTTPS, bind the federation listener to an IPv4 interface on port 443 
 
 By default, restricted attachments and restricted non-group reactions require audience-checked signed requests. Start the server with `--upstream-compatible` to match upstream Atoll’s bearer behavior: published attachments are readable by URL, and disclosed reactions to restricted non-group posts are readable by ID. This relaxes those two protections for compatibility with upstream clients.
 
-The public listener redirects `/` to `/llms.txt` and serves `/llms.txt`, `/.well-known/atoll`, `/.well-known/http-message-signatures-directory`, `/feed.json`, `/followers.json`, `/following.json`, `/posts/ID.json`, `/groups/SLUG.json`, `/media/POST_ID/MEDIA_ID`, and `/webmention`. Public content is available anonymously. Domain signatures authenticate federation requests for restricted content and interactions.
+The public listener redirects `/` to `/llms.txt` and serves `/llms.txt`, `/.well-known/atoll`, `/.well-known/http-message-signatures-directory`, `/feed.json`, `/followers.json`, `/following.json`, `/profile.json`, `/posts/ID.json`, `/groups/SLUG.json`, `/media/POST_ID/MEDIA_ID`, and `/webmention`. Public content is available anonymously. Domain signatures authenticate federation requests for restricted content and interactions.
 
 ## Move an instance
 
@@ -86,7 +92,7 @@ The old follow stays in place. Posts, media, and group memberships remain associ
 
 ## Scope
 
-- Supports notes, articles, replies, reactions, notifications, group membership, and public, following, direct, and group audiences. Follows are private by default.
+- Supports notes, articles, replies, reactions, notifications, profile details, group membership, and public, following, direct, and group audiences. Follows are private by default.
 - Refreshes recent followed feeds in the background and on demand. `--refresh-interval` sets the background interval in seconds. Delivery is queued on disk and retried. Feed sync is bounded to recent history.
 - Unsupported features include DHT discovery, HTML views, and webmentions from non-Atoll HTML pages.
 
@@ -98,7 +104,7 @@ A disclosed reaction to a direct post is relayed by the target author to the pos
 
 This table lists only items where this implementation adds protections or still carries residual risk; upstream behavior that is intentional and handled similarly here is omitted.
 
-| Item | Atoll upstream (`main` at `59fc11b`) | This implementation (`atoll-tui`) | Difference and impact |
+| Item | Atoll upstream (`v0.2.0`) | This implementation (`atoll-tui`) | Difference and impact |
 |---|---|---|---|
 | Restricted attachments by URL | Published attachments are readable by anyone with the URL, regardless of the post’s audience; media responses use `public, max-age=86400` (intentional upstream design). | By default, `/media/...` requires a signed requester who currently qualifies for a restricted post’s audience; public-post attachments are anonymous; media responses use `private, no-store`. `--upstream-compatible` serves published attachments by URL regardless of audience. | **Additional protection by default**: self-hosted restricted attachments require an audience check; use `--upstream-compatible` to match upstream. Attachments hosted by third parties and copies already saved by recipients remain outside this boundary. |
 | Restricted reactions by ID | A public reaction to a restricted non-group post is returned by ID to anyone; it is omitted from feeds but readable by anyone who has the ID (intentional upstream design). | By default, a reaction targeting a restricted non-group post, or a private (undisclosed) reaction targeting a group post, is readable only by the target author’s domain; a disclosed reaction targeting a group post follows that group’s audience. A third party cannot fetch the reaction from this server even with the URL, and the target author relays disclosed reactions in the audience-checked reply list. `--upstream-compatible` serves disclosed reactions to restricted non-group posts by ID to anyone. | **Additional protection by default**: the reaction item itself is restricted by audience; use `--upstream-compatible` to match upstream. |

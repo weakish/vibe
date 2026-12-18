@@ -362,7 +362,7 @@ class InstanceTests(unittest.TestCase):
     def add_group_invitation(self):
         url = "https://bob.example/groups/birds"
         group = {
-            "atoll": 1, "id": url, "owner": "bob.example", "visibility": "private",
+            "atoll": 2, "id": url, "owner": "bob.example", "visibility": "private",
             "name": "Birds", "summary": "Field notes", "join": "invite", "members": [],
         }
         with self.instance.change():
@@ -674,9 +674,105 @@ class InstanceTests(unittest.TestCase):
         self.assertIn("> Notes\n> from home", text)
         self.assertIn("This instance has announced a move to @alice.new.example.", text)
         self.assertIn("https://alice.example/.well-known/atoll", text)
+        self.assertIn("https://alice.example/profile.json", text)
         self.assertIn("https://alice.example/feed.json", text)
+
+        instance.action({"action": "profile-details", "details": [
+            {"field": "language", "value": "en"},
+            {"field": "location", "value": "Lisbon", "visibility": "following"},
+        ]})
+        connection.request("GET", "/profile.json")
+        response = connection.getresponse()
+        self.assertEqual(response.status, 200)
+        self.assertEqual(response.getheader("Cache-Control"), "private, no-store")
+        self.assertEqual(json.loads(response.read()), {"details": [{"field": "language", "value": "en"}]})
 
         connection.request("POST", "/llms.txt", body=b"", headers={"Content-Length": "0"})
         response = connection.getresponse()
         response.read()
         self.assertEqual(response.status, 404)
+
+    def test_protocol_version_two_and_profile_details(self):
+        self.assertEqual(self.instance.profile()["atoll"], 2)
+        self.instance.action({"action": "group-create", "slug": "climbers", "name": "Climbers", "visibility": "private"})
+        self.assertEqual(self.instance.group("climbers", "alice.example")["atoll"], 2)
+        with self.instance.change():
+            self.instance.data["following"]["bob.example"] = ""
+            self.instance.data["groups"]["climbers"]["members"].append("carol.example")
+
+        self.instance.action({
+            "action": "profile-details",
+            "details": [
+                {"field": "location", "value": "Lisbon, Portugal"},
+                {"field": "birthday", "value": "1990-05-14", "visibility": "following"},
+                {"field": "link", "value": "https://github.com/alice", "visibility": "direct", "domains": ["bob.example"]},
+                {
+                    "field": "x-favourite-crag",
+                    "label": "Favourite crag",
+                    "value": "Sintra, Portugal",
+                    "visibility": "group",
+                    "group": "https://alice.example/groups/climbers",
+                },
+            ],
+        })
+
+        self.assertEqual(self.instance.profile_details(None), {
+            "details": [{"field": "location", "value": "Lisbon, Portugal"}],
+        })
+        self.assertEqual(self.instance.profile_details("bob.example"), {
+            "details": [
+                {"field": "location", "value": "Lisbon, Portugal"},
+                {"field": "birthday", "value": "1990-05-14", "visibility": "restricted"},
+                {"field": "link", "value": "https://github.com/alice", "visibility": "restricted"},
+            ],
+        })
+        self.assertEqual(self.instance.profile_details("carol.example"), {
+            "details": [
+                {"field": "location", "value": "Lisbon, Portugal"},
+                {
+                    "field": "x-favourite-crag",
+                    "label": "Favourite crag",
+                    "value": "Sintra, Portugal",
+                    "visibility": "restricted",
+                },
+            ],
+        })
+
+        with self.assertRaises(InvalidAction):
+            self.instance.action({"action": "profile-details", "details": [{"field": "unknown", "value": "x"}]})
+        with self.assertRaises(InvalidAction):
+            self.instance.action({"action": "profile-details", "details": [{"field": "x-custom", "value": "x"}]})
+        with self.assertRaises(InvalidAction):
+            self.instance.action({"action": "profile-details", "details": [{"field": "birthday", "value": "May 14"}]})
+        with self.assertRaises(InvalidAction):
+            self.instance.action({"action": "profile-details", "details": [{"field": "link", "value": "not-a-url"}]})
+
+        with patch.object(self.instance.federation, "get", return_value=(200, {"atoll": 2, "domain": "dave.example"})):
+            self.assertEqual(self.instance.action({"action": "follow", "domain": "dave.example"}), "Following dave.example")
+
+    def test_profile_owner_round_trip_preserves_restrictions(self):
+        detail = {"field": "location", "value": "Lisbon", "visibility": "direct", "domains": ["bob.example"]}
+        self.instance.action({"action": "profile-details", "details": [detail]})
+        saved = self.instance.state()["profile_details"]
+        self.instance.action({"action": "profile-details", "details": saved})
+        self.assertEqual(self.instance.profile_details(None), {"details": []})
+        self.assertEqual(self.instance.profile_details("bob.example")["details"][0]["value"], "Lisbon")
+        for invalid in ({"visibility": None}, {"visibility": ["direct"]}, {"visibility": "group"},
+                        {"audience": {}}, {"audience": {"kind": "group"}},
+                        {"audience": {"kind": "public", "visibility": "direct"}}, {"group": ""},
+                        {**saved[0], "visibility": "public"}):
+            with self.subTest(invalid=invalid), self.assertRaises(InvalidAction):
+                self.instance.action({"action": "profile-details", "details": [{"field": "location", "value": "Paris", **invalid}]})
+        self.assertEqual(self.instance.state()["profile_details"], saved)
+
+    def test_profile_value_validation(self):
+        valid = [("birthday", "--02-29"), ("birthday", "2000"), ("language", "en-GB"),
+                 ("timezone", "Europe/Lisbon"), ("link", "mailto:alice@example.com")]
+        self.instance.action({"action": "profile-details", "details": [
+            {"field": field, "value": value} for field, value in valid
+        ]})
+        for field, value in (("birthday", "2023-02-29"), ("birthday", "--13-01"), ("timezone", "Mars/Olympus"),
+                             ("language", "en_US"), ("language", "bad tag"), ("link", "https://"),
+                             ("link", "https://example.com:bad")):
+            with self.subTest(field=field, value=value), self.assertRaises(InvalidAction):
+                self.instance.action({"action": "profile-details", "details": [{"field": field, "value": value}]})

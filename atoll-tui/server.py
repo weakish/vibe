@@ -18,16 +18,25 @@ from datetime import datetime, timedelta, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from time import time
 from urllib.parse import parse_qs, quote, unquote, urlencode, urlsplit
+from zoneinfo import available_timezones
 
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+from langcodes import tag_is_valid
 
 from media import MAX_UPLOAD, MEDIA_ID, MediaStore
 from migration import INSTANCE_DOCUMENT, Migration, matches_instance_document
 from transport import KEY_DIRECTORY, Federation, parse_peer_url, valid_domain
 
 LOG = logging.getLogger(__name__)
+PROTOCOL_VERSION = 2
 ITEM_ID = r"[a-zA-Z0-9_-]{1,64}"
 GROUP_SLUG = r"[a-z0-9-]{1,64}"
+PROFILE_CUSTOM_FIELD = r"x-[a-z0-9-]{1,62}"
+PROFILE_FIELDS = frozenset({
+    "alt-name", "gender", "birthday", "location", "hometown", "timezone",
+    "job-title", "company", "school", "major", "language", "link",
+})
+MAX_PROFILE_DETAILS = 50
 MAX_ATTACHMENTS = 8
 UPLOAD_RETENTION = 24 * 60 * 60
 PUBLIC = {"kind": "public"}
@@ -210,6 +219,44 @@ def clean_tags(raw):
     return cleaned
 
 
+def clean_profile_detail(entry, resolve_audience):
+    if not isinstance(entry, dict):
+        raise InvalidAction("Each profile detail must be an object")
+    field = clean_string(entry.get("field"), 64, "Field", required=True).strip()
+    custom = bool(re.fullmatch(PROFILE_CUSTOM_FIELD, field))
+    if field not in PROFILE_FIELDS and not custom:
+        raise InvalidAction("Unknown profile field")
+    value = clean_string(entry.get("value"), 500, "Value", required=True).strip()
+    if field == "birthday":
+        if not re.fullmatch(r"(?:[0-9]{4}(?:-[0-9]{2}-[0-9]{2})?|--[0-9]{2}-[0-9]{2})", value):
+            raise InvalidAction("Birthday must be YYYY, --MM-DD, or YYYY-MM-DD")
+        # A yearless birthday can include February 29.
+        date = "2000" + value[1:] if value.startswith("--") else value
+        try:
+            datetime.fromisoformat(date + "-01-01" if len(date) == 4 else date)
+        except ValueError as error:
+            raise InvalidAction("Invalid birthday") from error
+    if field == "timezone" and value not in available_timezones():
+        raise InvalidAction("Expected an IANA time zone")
+    if field == "language" and ("_" in value or not tag_is_valid(value)):
+        raise InvalidAction("Expected a BCP 47 language tag")
+    if field == "link":
+        try:
+            parts = urlsplit(value)
+            parts.port  # Accessing the port validates its syntax and range.
+        except ValueError as error:
+            raise InvalidAction("Invalid link") from error
+        if (not parts.scheme or not (parts.hostname or parts.path)
+                or (parts.scheme in ("http", "https") and not parts.hostname)
+                or re.search(r"[\s\x00-\x1f\x7f]", value)):
+            raise InvalidAction("Expected a URL")
+    audience = resolve_audience(entry)
+    result = {"field": field, "value": value, "audience": audience}
+    if custom:
+        result["label"] = clean_string(entry.get("label"), 100, "Label", required=True).strip()
+    return result
+
+
 def mention_refs(text, audience, self_domain):
     mentions = dict.fromkeys(re.findall(r"(?<![\w@])@([a-z0-9][a-z0-9.-]*\.[a-z][a-z0-9-]*)", text))
     refs = []
@@ -369,9 +416,24 @@ class Instance:
 
     def profile(self):
         return {
-            "atoll": 1, "domain": self.domain, "name": self.name, "summary": self.summary,
+            "atoll": PROTOCOL_VERSION, "domain": self.domain, "name": self.name, "summary": self.summary,
             **self.migration.profile_fields(),
         }
+
+    def profile_details(self, reader):
+        snapshot = self.snapshot()
+        group_cache = {}
+        details = []
+        for entry in snapshot.get("profile_details", []):
+            if not self._visible(entry, reader, snapshot, group_cache):
+                continue
+            item = {"field": entry["field"], "value": entry["value"]}
+            if entry["field"].startswith("x-") and entry.get("label"):
+                item["label"] = entry["label"]
+            if entry["audience"]["kind"] != "public":
+                item["visibility"] = "restricted"
+            details.append(item)
+        return {"details": details}
 
     def llms_txt(self):
         profile = self.profile()
@@ -391,6 +453,7 @@ class Instance:
             "## Endpoints",
             "",
             f"- [Instance profile]({self.origin}{INSTANCE_DOCUMENT}): Atoll instance metadata (JSON)",
+            f"- [Profile details]({self.origin}/profile.json): Owner profile details (JSON)",
             f"- [Public feed]({self.origin}/feed.json): Recent public posts in JSON Feed 1.1 format",
             f"- [Public following]({self.origin}/following.json): Publicly announced follows (JSON)",
             f"- [Public followers]({self.origin}/followers.json): Publicly announced followers (JSON)",
@@ -552,29 +615,29 @@ class Instance:
         if visibility not in ("public", "private"):
             raise InvalidAction("Invalid group visibility")
         return {
-            "atoll": 1, "id": url, "owner": host, "visibility": visibility,
+            "atoll": PROTOCOL_VERSION, "id": url, "owner": host, "visibility": visibility,
             "name": clean_string(group.get("name", slug), 100, "Group name", required=True),
             "summary": clean_string(group.get("summary", ""), 1000, "Group summary"),
             "join": "request" if group.get("join") == "request" and visibility == "public" else "invite",
             "members": list(dict.fromkeys(members)),
         }
 
-    def _post_audience(self, action):
+    def _audience(self, action, *, post=False):
         kind = action.get("visibility") or "public"
         group = action.get("group") or ""
         if kind == "group" or group:
             definition = self._fetch_group(group)
             if self.domain not in definition["members"]:
-                raise InvalidAction("Only group members can post in this group")
-            if definition["visibility"] == "public" and action.get("public") is not True:
+                raise InvalidAction("Only group members can use this group as an audience")
+            if post and definition["visibility"] == "public" and action.get("public") is not True:
                 raise InvalidAction("This group is public. Choose a public group post to share with everyone.")
-            return (PUBLIC if definition["visibility"] == "public" else {"kind": "group", "group": group}), group
-        if kind in {"public", "following"}:
-            return {"kind": kind}, ""
+            return PUBLIC if post and definition["visibility"] == "public" else {"kind": "group", "group": group}
+        if kind in ("public", "following"):
+            return {"kind": kind}
         domains = action.get("domains", [])
         if kind != "direct" or not isinstance(domains, list) or not 1 <= len(domains) <= 100:
             raise InvalidAction("Choose public, following, direct recipients or a group")
-        return {"kind": "direct", "domains": sorted({peer_domain(domain) for domain in domains})}, ""
+        return {"kind": "direct", "domains": sorted({peer_domain(domain) for domain in domains})}
 
     def _visible(self, item, reader, snapshot, group_cache):
         if reader and reader in snapshot["blocked"]:
@@ -745,7 +808,32 @@ class Instance:
             "followers": sorted(snapshot["followers"]), "groups": groups,
             "invited": invited, "posts": visible_posts, "notices": notices + sync_errors,
             "blocked": snapshot["blocked"], "migration": migration,
+            "profile_details": snapshot.get("profile_details", []),
         }
+
+    def _detail_audience(self, entry):
+        if "audience" in entry:
+            audience = entry["audience"]
+            if (not isinstance(audience, dict)
+                    or not set(audience) <= {"kind", "group", "domains"}
+                    or any(key in entry for key in ("visibility", "group", "domains"))):
+                raise InvalidAction("Invalid or conflicting profile audience")
+            entry = {**audience, "visibility": audience.get("kind")}
+        kind = entry.get("visibility", "group" if "group" in entry else "public")
+        if (not kind or (kind == "group" and not entry.get("group"))
+                or ("group" in entry and kind != "group")
+                or ("domains" in entry and kind != "direct")):
+            raise InvalidAction("Invalid or conflicting profile audience")
+        return self._audience(entry)
+
+    def _set_profile_details(self, request):
+        raw = request.get("details")
+        if not isinstance(raw, list) or len(raw) > MAX_PROFILE_DETAILS:
+            raise InvalidAction(f"Details must be a list of at most {MAX_PROFILE_DETAILS} entries")
+        cleaned = [clean_profile_detail(entry, self._detail_audience) for entry in raw]
+        with self.change():
+            self.data["profile_details"] = cleaned
+        return "Profile details updated"
 
     def action(self, request):
         action = clean_string(request.get("action"), 40, "Action", required=True)
@@ -754,6 +842,8 @@ class Instance:
             return "Feed refresh queued"
         if action == "thread":
             return self._load_thread(request.get("url"))
+        if action == "profile-details":
+            return self._set_profile_details(request)
         if action in {"post", "reply", "react", "unreact"}:
             return self._publish(action, request)
         if action in {"edit", "delete", "hide-reply"}:
@@ -790,7 +880,8 @@ class Instance:
         tags = []
         requested = clean_type(request.get("type")) if action != "react" else ""
         if action == "post":
-            audience, group = self._post_audience(request)
+            audience = self._audience(request, post=True)
+            group = request.get("group") or ""
             kind = requested or ("article" if title else "note")
             tags = clean_tags(request.get("tags"))
         else:
@@ -1027,7 +1118,7 @@ class Instance:
                     raise InvalidAction("This group already exists")
                 group_url = f"{self.origin}/groups/{slug}"
                 self.data["groups"][slug] = {
-                    "atoll": 1, "id": group_url, "owner": self.domain, "name": name, "summary": summary,
+                    "atoll": PROTOCOL_VERSION, "id": group_url, "owner": self.domain, "name": name, "summary": summary,
                     "visibility": visibility, "join": "request" if visibility == "public" else "invite",
                     "members": [self.domain], "invites": [], "requests": [],
                 }
@@ -1189,6 +1280,7 @@ class Instance:
         if group["visibility"] == "private" and not member and reader not in group["invites"]:
             return None
         result = {key: value for key, value in group.items() if key not in {"invites", "requests", "members"}}
+        result["atoll"] = PROTOCOL_VERSION
         if member or group["visibility"] == "public":
             result["members"] = group["members"]
         return result
@@ -1860,6 +1952,9 @@ class AtollHandler(BaseHTTPRequestHandler):
             return
         if path == "/feed.json":
             self.document(200, instance.feed(reader, parse_qs(parts.query, max_num_fields=16)))
+            return
+        if path == "/profile.json":
+            self.document(200, instance.profile_details(reader))
             return
         if path in {"/followers.json", "/following.json"}:
             self.document(200, instance.follows(path == "/following.json", parse_qs(parts.query, max_num_fields=8)))

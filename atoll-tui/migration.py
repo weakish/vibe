@@ -12,7 +12,7 @@ MAX_PREVIOUS_DOMAINS = 100
 def matches_instance_document(document, domain):
     return (
         isinstance(document, dict)
-        and type(document.get("atoll")) is int and document["atoll"] == 1
+        and type(document.get("atoll")) is int and document["atoll"] >= 1
         and document.get("domain") == domain
     )
 
