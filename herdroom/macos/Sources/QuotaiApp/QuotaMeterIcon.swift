@@ -71,7 +71,7 @@ private func steepTrianglePath(in rect: NSRect) -> NSBezierPath {
 
 private func color(for window: QuotaMeter.ShortWindowColor) -> NSColor {
     switch window {
-    case .neutral: return NSColor.secondaryLabelColor
+    case .neutral: return NSColor.labelColor
     case .cool: return NSColor.systemBlue
     case .amber: return NSColor.systemOrange
     case .warm: return NSColor.systemRed

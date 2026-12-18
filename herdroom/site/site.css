@@ -8,7 +8,7 @@
   --bar: #2a2622;
   --bar-text: #f3eadc;
   --bar-dim: #b7aa9a;
-  --meter-neutral: #b7aa9a;
+  --meter-neutral: var(--bar-text);
   --meter-cool: #8db4ee;
   --meter-amber: #f0b267;
   --meter-warm: #e06c65;
