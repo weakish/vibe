@@ -149,6 +149,10 @@ def types(item):
     return item["_atoll"].get("type", "note")
 
 
+def action_item(item):
+    return any(link.get("rel") in {"follow", "invite", "join", "leave"} for link in item["_atoll"].get("refs", []))
+
+
 def match_refs(item, rel, target):
     return ref(rel, target) in item["_atoll"].get("refs", [])
 
@@ -156,6 +160,54 @@ def match_refs(item, rel, target):
 def invitation_source(group):
     order = group.get("invitation_order")
     return order[1] if order else None
+
+
+def clean_type(raw):
+    value = clean_string("" if raw is None else raw, 32, "Type").strip()
+    if value in {"", "note", "article"}:
+        return value
+    if not re.fullmatch(r"x-[a-z0-9_-]{1,30}", value):
+        raise InvalidAction("Type must be note, article or a custom type that starts with x- and is a short lowercase name")
+    return value
+
+
+def _utf8_text(value):
+    if not isinstance(value, str):
+        return False
+    try:
+        value.encode("utf-8")
+    except UnicodeError:
+        return False
+    return True
+
+
+def normalize_tags(tags, limit=None):
+    cleaned, seen = [], set()
+    for tag in tags:
+        tag = " ".join(tag.strip().lstrip("#").split())[:60].rstrip()
+        key = tag.casefold()
+        if tag and key not in seen:
+            seen.add(key)
+            cleaned.append(tag)
+            if limit is not None and len(cleaned) >= limit:
+                break
+    return cleaned
+
+
+def clean_tags(raw):
+    if raw is None:
+        raw = []
+    if not isinstance(raw, list):
+        raise InvalidAction("Tags must be a list")
+    for tag in raw:
+        if not isinstance(tag, str):
+            raise InvalidAction("Each tag must be text")
+        if not _utf8_text(tag):
+            raise InvalidAction("Tags contain invalid Unicode")
+    cleaned = normalize_tags(raw, limit=11)
+    if len(cleaned) > 10:
+        raise InvalidAction("At most 10 tags")
+    return cleaned
 
 
 def mention_refs(text, audience, self_domain):
@@ -256,6 +308,11 @@ def validated_item(domain, raw):
             if type(entry.get("size_in_bytes")) is int and 0 <= entry["size_in_bytes"] <= 2**53:
                 metadata["size_in_bytes"] = entry["size_in_bytes"]
             item["attachments"].append(metadata)
+    raw_tags = raw.get("tags")
+    if isinstance(raw_tags, list):
+        tags = normalize_tags((tag for tag in raw_tags if _utf8_text(tag)), limit=10)
+        if tags:
+            item["tags"] = tags
     return item
 
 
@@ -390,6 +447,7 @@ class Instance:
         item["content_text"] = ""
         item.pop("title", None)
         item.pop("attachments", None)
+        item.pop("tags", None)
         item["date_modified"] = item["changed"] = now()
         item["_atoll"] = {"deleted": True, "visibility": visible}
         if group:
@@ -627,7 +685,7 @@ class Instance:
         for item in snapshot["threads"].values():
             posts[item["url"]] = item
         for item in snapshot["items"].values():
-            if item["_atoll"].get("deleted") or types(item) in {"follow", "membership"}:
+            if item["_atoll"].get("deleted") or types(item) in {"follow", "membership"} or action_item(item):
                 continue
             own = self._wire_item(item, self.domain, snapshot, {}, index, owner=True)
             own["local"] = True
@@ -638,7 +696,7 @@ class Instance:
             item for item in posts.values()
             if not item["_atoll"].get("deleted")
             and types(item) not in {"follow", "membership"}
-            and not any(link["rel"] in {"invite", "join", "leave"} for link in item["_atoll"].get("refs", []))
+            and not action_item(item)
         ]
         migration = self.migration.state(snapshot)
         notices = [f"@{old} announced a move to @{new}" for old, new in migration["offers"].items()]
@@ -729,9 +787,12 @@ class Instance:
         title = clean_string(request.get("title", ""), 250, "Title")
         refs = []
         disclosed = False
+        tags = []
+        requested = clean_type(request.get("type")) if action != "react" else ""
         if action == "post":
             audience, group = self._post_audience(request)
-            kind = "article" if title else "note"
+            kind = requested or ("article" if title else "note")
+            tags = clean_tags(request.get("tags"))
         else:
             target = request.get("url")
             target_host, _ = peer_ref(target, "posts")
@@ -744,7 +805,8 @@ class Instance:
                     raise InvalidAction("Only group members can participate")
                 target_public = target_public and definition["visibility"] == "public"
             if action == "reply":
-                kind = "article" if title else "note"
+                kind = requested or ("article" if title else "note")
+                tags = clean_tags(request.get("tags"))
                 refs = [ref("reply", target)]
                 if request.get("public") is True and target_public:
                     audience = PUBLIC
@@ -775,7 +837,7 @@ class Instance:
                     audience = {"kind": "direct", "domains": [target_host]}
                     group = ""
 
-        if kind in {"note", "article"}:
+        if kind not in {"reaction", "follow"}:
             refs.extend(mention_refs(text, audience, self.domain))
 
         with self.change():
@@ -794,6 +856,8 @@ class Instance:
                         return "Reaction updated"
             item = self._new_item(text, audience, title=title, kind=kind, group=group, refs=refs,
                                   disclosed=disclosed, attachments=attachments)
+            if tags:
+                item["tags"] = tags
         return f"Published {item['url']}"
 
     def _moderate(self, action, request):
@@ -813,7 +877,12 @@ class Instance:
         identifier = clean_string(request.get("id"), 64, "Post ID", required=True)
         with self.change():
             item = self.data["items"].get(identifier)
-            if not item or item["_atoll"].get("deleted") or types(item) not in {"note", "article"}:
+            if (
+                not item
+                or item["_atoll"].get("deleted")
+                or action_item(item)
+                or (types(item) not in {"note", "article"} and not types(item).startswith("x-"))
+            ):
                 raise InvalidAction("Your post was not found")
             if action == "delete":
                 self._erase(item)
@@ -827,13 +896,24 @@ class Instance:
             item["content_text"] = clean_string(
                 request.get("text", item["content_text"]), MAX_TEXT, "Text", required=not item.get("attachments"),
             )
+            had_title = bool(item.get("title"))
             if "title" in request:
                 title = clean_string(request["title"], 250, "Title")
                 if title:
                     item["title"] = title
                 else:
                     item.pop("title", None)
-            item["_atoll"]["type"] = "article" if item.get("title") else "note"
+            if "type" in request:
+                requested = clean_type(request["type"])
+                item["_atoll"]["type"] = requested or ("article" if item.get("title") else "note")
+            elif not types(item).startswith("x-") and bool(item.get("title")) != had_title:
+                item["_atoll"]["type"] = "article" if item.get("title") else "note"
+            if "tags" in request:
+                tags = clean_tags(request["tags"])
+                if tags:
+                    item["tags"] = tags
+                else:
+                    item.pop("tags", None)
             previous = item["_atoll"].get("refs", [])
             item["_atoll"]["refs"] = [link for link in previous if link["rel"] != "mention"]
             item["_atoll"]["refs"].extend(mention_refs(item["content_text"], item["audience"], self.domain))
@@ -989,7 +1069,7 @@ class Instance:
                     self._drop_group_cache(group_url)
                 self._clear_group_invitation(group_url)
                 rel = "join" if joining else "leave"
-                self._new_item("", {"kind": "direct", "domains": [owner]}, kind="membership", refs=[ref(rel, group_url)])
+                self._new_item("", {"kind": "direct", "domains": [owner]}, refs=[ref(rel, group_url)])
             if joining:
                 return "Join sent. Refresh for membership status"
             return "Decline sent" if invitation else "Leave sent"
@@ -1008,7 +1088,7 @@ class Instance:
                         raise InvalidAction("Invitation limit reached")
                     group["invites"].append(domain)
                     self._new_item(
-                        "", {"kind": "direct", "domains": [domain]}, kind="membership",
+                        "", {"kind": "direct", "domains": [domain]},
                         refs=[ref("invite", group_url), ref("mention", f"https://{domain}/")],
                     )
             elif action == "group-remove":

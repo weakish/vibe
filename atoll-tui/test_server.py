@@ -8,7 +8,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from atoll import arguments
-from server import AtollHTTPServer, GroupUnavailable, Instance, InvalidAction, missing
+from server import AtollHTTPServer, GroupUnavailable, Instance, InvalidAction, missing, validated_item
 
 
 class InstanceTests(unittest.TestCase):
@@ -39,6 +39,68 @@ class InstanceTests(unittest.TestCase):
         reopened = Instance(self.path, "alice.example", "Alice")
         self.assertEqual(reopened.item(identifier, "bob.example"), marker)
         self.assertEqual(reopened.token, self.instance.token)
+
+    def test_custom_type_post_keeps_extension_type_and_tags(self):
+        post = self.post(
+            "https://routing.openstreetmap.de/example @bob.example",
+            title="19 Dec 2026 motorbike ride",
+            type="x-route",
+            tags=["#motorbike", "Chiang Mai", "motorbike"],
+        )
+        self.assertEqual(post["_atoll"]["type"], "x-route")
+        self.assertEqual(post["title"], "19 Dec 2026 motorbike ride")
+        self.assertEqual(post["tags"], ["motorbike", "Chiang Mai"])
+        self.assertIn({"rel": "mention", "url": "https://bob.example/"}, post["_atoll"]["refs"])
+        self.instance.action({"action": "edit", "id": post["id"], "title": "Updated ride", "tags": ["#new"]})
+        edited = next(item for item in self.instance.state()["posts"] if item["url"] == post["url"])
+        self.assertEqual(edited["_atoll"]["type"], "x-route")
+        self.assertEqual(edited["title"], "Updated ride")
+        self.assertEqual(edited["tags"], ["new"])
+        self.instance.action({"action": "edit", "id": post["id"], "text": "Updated body"})
+        preserved = next(item for item in self.instance.state()["posts"] if item["url"] == post["url"])
+        self.assertEqual(preserved["tags"], ["new"])
+        self.instance.action({"action": "edit", "id": post["id"], "type": "", "tags": []})
+        reset = next(item for item in self.instance.state()["posts"] if item["url"] == post["url"])
+        self.assertEqual(reset["_atoll"]["type"], "article")
+        self.assertNotIn("tags", reset)
+        self.instance.action({"action": "delete", "id": post["id"]})
+        self.assertNotIn("tags", self.instance.snapshot()["items"][post["id"]])
+        explicit_note = self.post("Hello", title="Titled note", type="note")
+        self.assertEqual(explicit_note["_atoll"]["type"], "note")
+        self.instance.action({"action": "edit", "id": explicit_note["id"], "title": "Still a note", "text": "Updated"})
+        edited_note = next(item for item in self.instance.state()["posts"] if item["url"] == explicit_note["url"])
+        self.assertEqual(edited_note["_atoll"]["type"], "note")
+        explicit_article = self.post("Hello", type="article")
+        self.assertEqual(explicit_article["_atoll"]["type"], "article")
+        self.instance.action({"action": "edit", "id": explicit_article["id"], "text": "Updated"})
+        edited_article = next(item for item in self.instance.state()["posts"] if item["url"] == explicit_article["url"])
+        self.assertEqual(edited_article["_atoll"]["type"], "article")
+        with self.assertRaisesRegex(InvalidAction, "x-"):
+            self.post("Hello", type="route")
+        with self.assertRaisesRegex(InvalidAction, "Unicode"):
+            self.post("Hello", tags=["\ud800"])
+        trimmed = self.post("Hello", tags=["alpha " * 15])
+        self.assertFalse(trimmed["tags"][0].endswith(" "))
+        self.assertLessEqual(len(trimmed["tags"][0]), 60)
+
+    def test_reply_accepts_extension_type_and_tags(self):
+        parent = self.post("Parent")
+        message = self.instance.action({
+            "action": "reply", "url": parent["url"], "text": "Child", "type": "x-note", "tags": ["#child"],
+        })
+        url = message.removeprefix("Published ")
+        reply = next(item for item in self.instance.state()["posts"] if item["url"] == url)
+        self.assertEqual(reply["_atoll"]["type"], "x-note")
+        self.assertEqual(reply["tags"], ["child"])
+
+    def test_remote_item_keeps_at_most_ten_tags(self):
+        item = validated_item("bob.example", {
+            "id": "tagged", "content_text": "Hello", "date_published": "2026-01-01T00:00:00Z",
+            "_atoll": {"type": "x-route"},
+            "tags": ["#one", "ONE", 7, "\ud800"] + [f"tag{index}" for index in range(11)],
+        })
+        self.assertEqual(item["_atoll"]["type"], "x-route")
+        self.assertEqual(item["tags"], ["one"] + [f"tag{index}" for index in range(9)])
 
     def test_public_group_post_requires_explicit_consent(self):
         self.instance.action({"action": "group-create", "slug": "birds", "name": "Birds", "visibility": "public"})
@@ -332,6 +394,26 @@ class InstanceTests(unittest.TestCase):
             self.instance.action({"action": "group-invitation", "group": url, "response": "accept"})
         self.assertEqual(self.instance.state()["invited"], {})
         self.assertIn(url, self.instance.snapshot()["joined"])
+        join_item = next(iter(self.instance.snapshot()["items"].values()))
+        self.assertEqual(join_item["_atoll"]["type"], "note")
+        self.assertEqual(join_item["_atoll"]["refs"], [{"rel": "join", "url": url}])
+        self.assertEqual(self.instance.state()["posts"], [])
+        with self.assertRaisesRegex(InvalidAction, "not found"):
+            self.instance.action({"action": "delete", "id": join_item["id"]})
+
+    def test_group_invite_publishes_hidden_action_note(self):
+        self.instance.action({"action": "group-create", "slug": "birds", "name": "Birds", "visibility": "private"})
+        url = "https://alice.example/groups/birds"
+        self.instance.action({"action": "group-invite", "group": url, "domain": "bob.example"})
+        invite_item = next(iter(self.instance.snapshot()["items"].values()))
+        self.assertEqual(invite_item["_atoll"]["type"], "note")
+        self.assertEqual(
+            invite_item["_atoll"]["refs"],
+            [{"rel": "invite", "url": url}, {"rel": "mention", "url": "https://bob.example/"}],
+        )
+        self.assertEqual(self.instance.state()["posts"], [])
+        with self.assertRaisesRegex(InvalidAction, "not found"):
+            self.instance.action({"action": "edit", "id": invite_item["id"], "text": "Edited"})
 
     def test_declining_pending_group_invitation_queues_leave(self):
         url = self.add_group_invitation()["id"]
@@ -342,7 +424,12 @@ class InstanceTests(unittest.TestCase):
         self.assertNotIn(url, snapshot["joined"])
         self.assertEqual([entry["target"] for entry in snapshot["outgoing"].values()], [url])
         item = next(iter(snapshot["items"].values()))
+        self.assertEqual(item["_atoll"]["type"], "note")
         self.assertEqual(item["_atoll"]["refs"], [{"rel": "leave", "url": url}])
+        for action in ("edit", "delete"):
+            with self.assertRaisesRegex(InvalidAction, "not found"):
+                self.instance.action({"action": action, "id": item["id"], "text": "Edited"})
+        self.assertEqual(self.instance.snapshot()["items"][item["id"]]["content_text"], "")
 
     def test_declining_stale_or_repeated_invitation_preserves_join(self):
         group = self.add_group_invitation()
