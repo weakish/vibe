@@ -22,7 +22,7 @@ func quotaMeterIcon(_ meters: [QuotaMeter], now: Date = Date()) -> NSImage {
             let track = NSRect(x: x, y: 1, width: barWidth, height: height)
             let peak = meter.isPeak(at: now)
             let trackPath = peak
-                ? steepTrianglePath(in: track)
+                ? pointedBarPath(in: track)
                 : NSBezierPath(roundedRect: track, xRadius: radius, yRadius: radius)
             NSColor.labelColor.withAlphaComponent(0.25).setFill()
             trackPath.fill()
@@ -60,11 +60,14 @@ func quotaMeterIcon(_ meters: [QuotaMeter], now: Date = Date()) -> NSImage {
     return image
 }
 
-private func steepTrianglePath(in rect: NSRect) -> NSBezierPath {
+private func pointedBarPath(in rect: NSRect) -> NSBezierPath {
+    let shoulderY = rect.minY + rect.height * (2.0 / 3.0)
     let path = NSBezierPath()
     path.move(to: NSPoint(x: rect.minX, y: rect.minY))
     path.line(to: NSPoint(x: rect.maxX, y: rect.minY))
+    path.line(to: NSPoint(x: rect.maxX, y: shoulderY))
     path.line(to: NSPoint(x: rect.midX, y: rect.maxY))
+    path.line(to: NSPoint(x: rect.minX, y: shoulderY))
     path.close()
     return path
 }
